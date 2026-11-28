@@ -10,7 +10,8 @@ plan.
 The application keeps running exactly as before: add one `-javaagent` flag. No source changes, no rebuild, no
 migration. SwingPilot works with existing Java 7/8 desktop software **and** with current Swing applications.
 
-**Start here:** [Try the five-minute demo](#try-it-with-the-demo) ·
+**Start here:** [Download v0.1.0](https://github.com/dbuedenbender/swingpilot/releases/tag/v0.1.0) ·
+[Try the five-minute demo](#try-it-with-the-demo) ·
 [Connect your own Swing application](#connecting-your-own-application) ·
 [Security model](SECURITY.md)
 
@@ -75,7 +76,7 @@ takes about five minutes.
 
 ## Status
 
-Pre-release (0.1.0). The agent reads and drives the UI: clicks, text, keys, selections, menus, context menus,
+0.1.0 (released 2026-11-28). The agent reads and drives the UI: clicks, text, keys, selections, menus, context menus,
 tables, trees, tabs, windows and modal dialogs, with recording and replay. Contract tests run over HTTP against
 the demo on a Java 7 JVM, and SwingPilot has been used against a large legacy Swing application (Java 7, Oracle
 BC4J/JClient bindings). Known limitations are listed in [CHANGELOG.md](CHANGELOG.md).
@@ -150,8 +151,8 @@ scripts\install-claude-code.cmd -Jar swingpilot-mcp\target\swingpilot.jar -Java 
 scripts\install-claude-desktop.cmd -Jar swingpilot-mcp\target\swingpilot.jar -Java C:\path\to\jdk-11\bin\java.exe
 ```
 
-Without `-Jar` the installers download the published version from its GitHub release and check its SHA-256. 0.1.0 is
-not published yet, so for now pass `-Jar`. Then ask the agent to call `swing_health`.
+Without `-Jar` the installers download the published version from its GitHub release and check its SHA-256. Pass
+`-Jar` instead when you want to run a local build. Then ask the agent to call `swing_health`.
 
 The demo is only the warm-up. The same `-javaagent` flag works with your existing Java 7/8 desktop application or
 your current Swing application – see [Connecting your own application](#connecting-your-own-application).

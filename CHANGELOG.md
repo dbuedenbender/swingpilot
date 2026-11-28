@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (not published yet)
+## 0.1.0 (2026-11-28)
 
 First version. Derived from FxPilot 1.1.1 (security release, commit `b3f204f`); see NOTICE.
 
