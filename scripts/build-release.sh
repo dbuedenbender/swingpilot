@@ -17,6 +17,15 @@ for jar in swingpilot-agent/target/swingpilot-agent.jar swingpilot-mcp/target/sw
 done
 cp "$root"/LICENSE "$root"/NOTICE "$root"/README.md "$root"/CHANGELOG.md "$out/"
 cp -R "$root"/docs "$root"/examples/plans "$root"/scripts "$out/"
+
+# Pin the copied launchers to this package's version and jar hash, so the zip is usable as-is.
+jar_hash="$(sha256sum "$out/swingpilot.jar" | cut -c1-64)"
+sed -i 's|^\$SwingPilotDefaultVersion = "[^"]*"|$SwingPilotDefaultVersion = "'"$version"'"|' "$out/scripts/swingpilot-jar.ps1"
+sed -i 's|^\$SwingPilotDefaultSha256 = "[^"]*"|$SwingPilotDefaultSha256 = "'"$jar_hash"'"|' "$out/scripts/swingpilot-jar.ps1"
+sed -i 's|^set "DEFAULT_VERSION=.*"|set "DEFAULT_VERSION='"$version"'"|' "$out/scripts/swingpilot-mcp.cmd"
+sed -i 's|^set "DEFAULT_SHA256=.*"|set "DEFAULT_SHA256='"$jar_hash"'"|' "$out/scripts/swingpilot-mcp.cmd"
+sed -i 's|^DEFAULT_VERSION=.*|DEFAULT_VERSION="'"$version"'"|' "$out/scripts/swingpilot-mcp.sh"
+sed -i 's|^DEFAULT_SHA256=.*|DEFAULT_SHA256="'"$jar_hash"'"|' "$out/scripts/swingpilot-mcp.sh"
 if [ -f "$root/target/bom.json" ]; then
   cp "$root/target/bom.json" "$out/swingpilot-sbom.json"
 fi

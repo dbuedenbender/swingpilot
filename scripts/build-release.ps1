@@ -32,6 +32,24 @@ Copy-Item (Join-Path $root "docs") $out -Recurse
 Copy-Item (Join-Path $root "examples\plans") $out -Recurse
 Copy-Item (Join-Path $root "scripts") $out -Recurse
 
+# Pin the copied launchers to this package's version and jar hash, so the zip is usable as-is.
+$jarHash = (Get-FileHash (Join-Path $out "swingpilot.jar") -Algorithm SHA256).Hash.ToLowerInvariant()
+$launcher = Join-Path $out "scripts\swingpilot-jar.ps1"
+$text = [IO.File]::ReadAllText($launcher)
+$text = [regex]::Replace($text, '(?m)^\$SwingPilotDefaultVersion = "[^"]*"', { param($m) '$SwingPilotDefaultVersion = "' + $Version + '"' })
+$text = [regex]::Replace($text, '(?m)^\$SwingPilotDefaultSha256 = "[^"]*"', { param($m) '$SwingPilotDefaultSha256 = "' + $jarHash + '"' })
+[IO.File]::WriteAllText($launcher, $text, (New-Object System.Text.UTF8Encoding($false)))
+$cmd = Join-Path $out "scripts\swingpilot-mcp.cmd"
+$text = [IO.File]::ReadAllText($cmd)
+$text = [regex]::Replace($text, '(?m)^set "DEFAULT_VERSION=.*"', { param($m) 'set "DEFAULT_VERSION=' + $Version + '"' })
+$text = [regex]::Replace($text, '(?m)^set "DEFAULT_SHA256=.*"', { param($m) 'set "DEFAULT_SHA256=' + $jarHash + '"' })
+[IO.File]::WriteAllText($cmd, $text, (New-Object System.Text.UTF8Encoding($false)))
+$sh = Join-Path $out "scripts\swingpilot-mcp.sh"
+$text = [IO.File]::ReadAllText($sh)
+$text = [regex]::Replace($text, '(?m)^DEFAULT_VERSION=.*', { param($m) 'DEFAULT_VERSION="' + $Version + '"' })
+$text = [regex]::Replace($text, '(?m)^DEFAULT_SHA256=.*', { param($m) 'DEFAULT_SHA256="' + $jarHash + '"' })
+[IO.File]::WriteAllText($sh, $text, (New-Object System.Text.UTF8Encoding($false)))
+
 $bom = Join-Path $root "target\bom.json"
 if (Test-Path $bom) {
     Copy-Item $bom (Join-Path $out "swingpilot-sbom.json")
