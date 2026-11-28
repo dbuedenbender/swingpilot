@@ -1,0 +1,38 @@
+param(
+    [string]$Version = "",
+    [string]$Sha256 = "",
+    [string]$Url = "http://127.0.0.1:8766",
+    [string]$Jar = "",
+    [string]$Java = "java",
+    [string]$Token = ""
+)
+
+$ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "swingpilot-jar.ps1")
+if (-not $Version) {
+    $Version = $SwingPilotDefaultVersion
+}
+
+if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
+    throw "Claude Code CLI ('claude') is not installed or not on PATH."
+}
+
+Assert-Java11 $Java
+$jar = Resolve-SwingPilotJar -Jar $Jar -Version $Version -Sha256 $Sha256
+
+$remove = @("mcp", "remove", "--scope", "user", "swingpilot")
+& claude @remove 2>$null | Out-Null
+
+$argsList = @("mcp", "add", "--scope", "user", "swingpilot", "-e", "SWINGPILOT_URL=$Url")
+if ($Token) {
+    $argsList += @("-e", "SWINGPILOT_TOKEN=$Token")
+}
+$argsList += @("--", $Java, "-jar", $jar)
+
+& claude @argsList
+if ($LASTEXITCODE -ne 0) {
+    throw "claude mcp add failed with exit code $LASTEXITCODE"
+}
+
+Write-Host "[swingpilot] jar: $jar"
+Write-Host "[swingpilot] registered for Claude Code; run 'claude mcp list' to verify"

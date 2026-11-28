@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest a tool, selector or workflow
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Which workflow is hard today?
+      description: Describe the application and the step that fails or takes too long
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: Tool name, parameters, expected result
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Can `swing_exec`, a selector, `swing_batch` or a recorded plan already solve it?

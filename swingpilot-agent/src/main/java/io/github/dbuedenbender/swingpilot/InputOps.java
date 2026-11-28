@@ -1,0 +1,358 @@
+/*
+ * Copyright 2026 SwingPilot contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.dbuedenbender.swingpilot;
+
+import java.awt.AWTException;
+import java.awt.Component;
+import java.awt.GraphicsEnvironment;
+import java.awt.KeyboardFocusManager;
+import java.awt.Point;
+import java.awt.Robot;
+import java.awt.Window;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import javax.swing.AbstractButton;
+import javax.swing.KeyStroke;
+import javax.swing.RootPaneContainer;
+import javax.swing.SwingUtilities;
+
+/**
+ * Mouse, keyboard and robot input. Events are dispatched directly to the target component, so they work while
+ * the application window is in the background; the robot operations move the real mouse instead.
+ */
+final class InputOps {
+
+    private static final Map<String, String> KEY_ALIASES = new HashMap<>();
+
+    static {
+        KEY_ALIASES.put("ESC", "ESCAPE");
+        KEY_ALIASES.put("RETURN", "ENTER");
+        KEY_ALIASES.put("DEL", "DELETE");
+        KEY_ALIASES.put("INS", "INSERT");
+        KEY_ALIASES.put("BACKSPACE", "BACK_SPACE");
+        KEY_ALIASES.put("PGUP", "PAGE_UP");
+        KEY_ALIASES.put("PAGEUP", "PAGE_UP");
+        KEY_ALIASES.put("PGDN", "PAGE_DOWN");
+        KEY_ALIASES.put("PAGEDOWN", "PAGE_DOWN");
+        KEY_ALIASES.put("ARROW_UP", "UP");
+        KEY_ALIASES.put("ARROW_DOWN", "DOWN");
+        KEY_ALIASES.put("ARROW_LEFT", "LEFT");
+        KEY_ALIASES.put("ARROW_RIGHT", "RIGHT");
+    }
+
+    private InputOps() {
+    }
+
+    // ---------------------------------------------------------------- mouse
+
+    /**
+     * {@code mode=fire} (default) clicks buttons and menu items through {@link AbstractButton#doClick}; other
+     * components, other buttons, double clicks and modifiers use synthetic mouse events ({@code mode=mouse}).
+     */
+    static Map<String, Object> click(final Map<String, String> p) {
+        final int clicks = Math.max(1, Math.min(3, Params.intVal(p, "clicks", 1)));
+        final int button = button(p.get("button"));
+        final int modifiers = modifiers(p.get("modifiers"));
+        final String mode = p.get("mode") == null ? "fire" : p.get("mode").trim().toLowerCase(Locale.ROOT);
+        if (!mode.equals("fire") && !mode.equals("mouse")) {
+            throw new SwingPilotException(400, Codes.INVALID_VALUE, "mode must be fire or mouse");
+        }
+        final boolean hasPoint = Params.has(p, "x") || Params.has(p, "y");
+        final int x = Params.intVal(p, "x", -1);
+        final int y = Params.intVal(p, "y", -1);
+        return Params.action(p, new Edt.Action() {
+            @Override
+            public void run(Component c) {
+                if (!c.isEnabled()) {
+                    throw new SwingPilotException(409, Codes.NODE_DISABLED, "Component is disabled");
+                }
+                boolean plain = clicks == 1 && button == MouseEvent.BUTTON1 && modifiers == 0 && !hasPoint;
+                if (mode.equals("fire") && plain && c instanceof AbstractButton) {
+                    ((AbstractButton) c).doClick(0);
+                } else {
+                    mouseClick(c, button, clicks, modifiers, hasPoint ? x : c.getWidth() / 2, hasPoint ? y : c.getHeight() / 2);
+                }
+            }
+        });
+    }
+
+    static void mouseClick(Component c, int button, int clicks, int modifiers, int x, int y) {
+        int mask = modifiers | buttonMask(button);
+        boolean secondary = button == MouseEvent.BUTTON3;
+        // Windows reports the popup trigger on release, the other platforms on press
+        boolean triggerOnRelease = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
+        long now = System.currentTimeMillis();
+        dispatch(c, new MouseEvent(c, MouseEvent.MOUSE_ENTERED, now, modifiers, x, y, 0, false, MouseEvent.NOBUTTON));
+        for (int n = 1; n <= clicks; n++) {
+            dispatch(c, new MouseEvent(c, MouseEvent.MOUSE_PRESSED, now, mask, x, y, n, secondary && !triggerOnRelease, button));
+            dispatch(c, new MouseEvent(c, MouseEvent.MOUSE_RELEASED, now, modifiers, x, y, n, secondary && triggerOnRelease, button));
+            dispatch(c, new MouseEvent(c, MouseEvent.MOUSE_CLICKED, now, modifiers, x, y, n, false, button));
+        }
+    }
+
+    static void hover(Component c) {
+        long now = System.currentTimeMillis();
+        int x = c.getWidth() / 2;
+        int y = c.getHeight() / 2;
+        dispatch(c, new MouseEvent(c, MouseEvent.MOUSE_ENTERED, now, 0, x, y, 0, false, MouseEvent.NOBUTTON));
+        dispatch(c, new MouseEvent(c, MouseEvent.MOUSE_MOVED, now, 0, x, y, 0, false, MouseEvent.NOBUTTON));
+    }
+
+    private static void dispatch(Component c, java.awt.AWTEvent e) {
+        c.dispatchEvent(e);
+    }
+
+    static int button(String raw) {
+        String b = raw == null ? "PRIMARY" : raw.trim().toUpperCase(Locale.ROOT);
+        switch (b) {
+            case "PRIMARY": case "LEFT": return MouseEvent.BUTTON1;
+            case "MIDDLE": return MouseEvent.BUTTON2;
+            case "SECONDARY": case "RIGHT": return MouseEvent.BUTTON3;
+            default: throw new SwingPilotException(400, Codes.INVALID_VALUE, "button must be PRIMARY, SECONDARY or MIDDLE");
+        }
+    }
+
+    private static int buttonMask(int button) {
+        return button == MouseEvent.BUTTON1 ? InputEvent.BUTTON1_DOWN_MASK
+                : button == MouseEvent.BUTTON2 ? InputEvent.BUTTON2_DOWN_MASK : InputEvent.BUTTON3_DOWN_MASK;
+    }
+
+    /** "CTRL,SHIFT" or "CTRL+SHIFT" as extended modifier mask. */
+    static int modifiers(String raw) {
+        int mask = 0;
+        if (Config.isBlank(raw)) {
+            return mask;
+        }
+        for (String part : raw.split("[,+\\s]+")) {
+            switch (part.trim().toUpperCase(Locale.ROOT)) {
+                case "": break;
+                case "SHIFT": mask |= InputEvent.SHIFT_DOWN_MASK; break;
+                case "CTRL": case "CONTROL": mask |= InputEvent.CTRL_DOWN_MASK; break;
+                case "ALT": mask |= InputEvent.ALT_DOWN_MASK; break;
+                case "META": case "CMD": case "COMMAND": case "WIN": mask |= InputEvent.META_DOWN_MASK; break;
+                case "ALTGR": case "ALT_GRAPH": mask |= InputEvent.ALT_GRAPH_DOWN_MASK; break;
+                default: throw new SwingPilotException(400, Codes.INVALID_KEY, "unknown modifier '" + part + "'");
+            }
+        }
+        return mask;
+    }
+
+    // ---------------------------------------------------------------- keyboard
+
+    /** Key name as in KeyEvent without VK_ (ENTER, TAB, F2, A, 7), plus a few aliases (ESC, DEL, PGUP ...). */
+    static KeyStroke keyStroke(String key, int modifiers) {
+        if (Config.isBlank(key)) {
+            throw new SwingPilotException(400, Codes.INVALID_KEY, "key is required");
+        }
+        String name = key.trim().toUpperCase(Locale.ROOT);
+        if (name.startsWith("VK_")) {
+            name = name.substring(3);
+        }
+        if (KEY_ALIASES.containsKey(name)) {
+            name = KEY_ALIASES.get(name);
+        }
+        KeyStroke ks = name.matches("[A-Z0-9_]+") ? KeyStroke.getKeyStroke("pressed " + name) : null;
+        if (ks == null) {
+            throw new SwingPilotException(400, Codes.INVALID_KEY, "unknown key '" + key + "'. Use names like ENTER, "
+                    + "TAB, ESCAPE, F2, DELETE, UP, A or 7");
+        }
+        return KeyStroke.getKeyStroke(ks.getKeyCode(), modifiers);
+    }
+
+    /** The character a key produces without ctrl/alt/meta, or CHAR_UNDEFINED. */
+    static char typedChar(KeyStroke ks) {
+        int m = ks.getModifiers();
+        if ((m & (InputEvent.CTRL_DOWN_MASK | InputEvent.ALT_DOWN_MASK | InputEvent.META_DOWN_MASK)) != 0) {
+            return KeyEvent.CHAR_UNDEFINED;
+        }
+        int code = ks.getKeyCode();
+        boolean shift = (m & InputEvent.SHIFT_DOWN_MASK) != 0;
+        if (code >= KeyEvent.VK_A && code <= KeyEvent.VK_Z) {
+            char c = (char) ('a' + code - KeyEvent.VK_A);
+            return shift ? Character.toUpperCase(c) : c;
+        }
+        if (code >= KeyEvent.VK_0 && code <= KeyEvent.VK_9 && !shift) {
+            return (char) ('0' + code - KeyEvent.VK_0);
+        }
+        switch (code) {
+            case KeyEvent.VK_SPACE: return ' ';
+            case KeyEvent.VK_ENTER: return '\n';
+            case KeyEvent.VK_TAB: return '\t';
+            case KeyEvent.VK_BACK_SPACE: return '\b';
+            case KeyEvent.VK_ESCAPE: return (char) 27;
+            case KeyEvent.VK_DELETE: return (char) 127;
+            default: return KeyEvent.CHAR_UNDEFINED;
+        }
+    }
+
+    /** KEY_PRESSED, KEY_TYPED (when the key produces a character) and KEY_RELEASED to the target. */
+    static void sendKey(Component target, KeyStroke ks) {
+        long now = System.currentTimeMillis();
+        int m = ks.getModifiers();
+        char ch = typedChar(ks);
+        dispatchKey(target, new KeyEvent(target, KeyEvent.KEY_PRESSED, now, m, ks.getKeyCode(), ch));
+        if (ch != KeyEvent.CHAR_UNDEFINED) {
+            dispatchKey(target, new KeyEvent(target, KeyEvent.KEY_TYPED, now, m, KeyEvent.VK_UNDEFINED, ch));
+        }
+        dispatchKey(target, new KeyEvent(target, KeyEvent.KEY_RELEASED, now, m, ks.getKeyCode(), ch));
+    }
+
+    /** One character as the keyboard would deliver it. */
+    static void sendChar(Component target, char ch) {
+        long now = System.currentTimeMillis();
+        int code = KeyEvent.getExtendedKeyCodeForChar(ch);
+        int m = Character.isUpperCase(ch) ? InputEvent.SHIFT_DOWN_MASK : 0;
+        dispatchKey(target, new KeyEvent(target, KeyEvent.KEY_PRESSED, now, m, code, ch));
+        dispatchKey(target, new KeyEvent(target, KeyEvent.KEY_TYPED, now, m, KeyEvent.VK_UNDEFINED, ch));
+        dispatchKey(target, new KeyEvent(target, KeyEvent.KEY_RELEASED, now, m, code, ch));
+    }
+
+    /**
+     * Through the KeyboardFocusManager when the target can own the focus, so focus traversal (TAB) works as on
+     * the keyboard. The manager drops key events for components that are not on screen (a hidden tab, or no
+     * window at all); those get the event directly, without traversal.
+     */
+    static void dispatchKey(Component target, KeyEvent e) {
+        if (target.isShowing() && target.isFocusable()) {
+            target.dispatchEvent(e);
+        } else {
+            KeyboardFocusManager.getCurrentKeyboardFocusManager().redispatchEvent(target, e);
+        }
+    }
+
+    static Map<String, Object> pressKey(Map<String, String> p) {
+        return key(p, keyStroke(Params.req(p, "key"), modifiers(p.get("modifiers"))));
+    }
+
+    /** {@code keys=CTRL+S}: the last part is the key, the others are modifiers. */
+    static Map<String, Object> hotkey(Map<String, String> p) {
+        String keys = Params.req(p, "keys").trim();
+        int plus = keys.lastIndexOf('+');
+        String key = plus < 0 ? keys : keys.substring(plus + 1);
+        return key(p, keyStroke(key, plus < 0 ? 0 : modifiers(keys.substring(0, plus))));
+    }
+
+    /**
+     * Without a selector the key goes to the focus owner of the window ({@code window} parameter, default: the
+     * focused window), so ENTER, ESCAPE, accelerators and mnemonics behave as on the keyboard.
+     */
+    private static Map<String, Object> key(final Map<String, String> p, final KeyStroke ks) {
+        return Edt.interact(new Callable<Map<String, Object>>() {
+            @Override
+            public Map<String, Object> call() {
+                Component target;
+                if (Params.has(p, "selector")) {
+                    target = Selectors.find(p.get("selector"), p.get("within"), p.get("nth"));
+                } else {
+                    target = focusTarget(Selectors.window(p.get("window")));
+                }
+                DenyList.checkKey(target, ks);
+                if (Params.has(p, "selector")) {
+                    target.requestFocusInWindow();
+                }
+                sendKey(target, ks);
+                Map<String, Object> result = new LinkedHashMap<>();
+                result.put("status", "done");
+                result.put("key", ks.toString());
+                result.put("target", Selectors.path(target));
+                return result;
+            }
+        });
+    }
+
+    static Component focusTarget(Window w) {
+        Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        if (owner != null && (owner == w || SwingUtilities.getWindowAncestor(owner) == w)) {
+            return owner;
+        }
+        if (w.getMostRecentFocusOwner() != null) {
+            return w.getMostRecentFocusOwner();
+        }
+        return w instanceof RootPaneContainer ? ((RootPaneContainer) w).getRootPane() : w;
+    }
+
+    // ---------------------------------------------------------------- robot
+
+    static Map<String, Object> robotClick(Map<String, String> p) {
+        Params.req(p, "x");
+        Params.req(p, "y");
+        final double x = Params.doubleParam(p, "x", Double.NaN);
+        final double y = Params.doubleParam(p, "y", Double.NaN);
+        final String window = p.get("window");
+        Point screen = screenPoint(window, x, y);
+        Robot robot = robot();
+        robot.mouseMove(screen.x, screen.y);
+        robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
+        robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+        return done();
+    }
+
+    static Map<String, Object> robotDrag(Map<String, String> p) {
+        for (String k : new String[]{"x1", "y1", "x2", "y2"}) {
+            Params.req(p, k);
+        }
+        String window = p.get("window");
+        Point from = screenPoint(window, Params.doubleParam(p, "x1", Double.NaN),
+                Params.doubleParam(p, "y1", Double.NaN));
+        Point to = screenPoint(window, Params.doubleParam(p, "x2", Double.NaN),
+                Params.doubleParam(p, "y2", Double.NaN));
+        Robot robot = robot();
+        robot.mouseMove(from.x, from.y);
+        robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
+        int steps = 10;
+        for (int i = 1; i <= steps; i++) {
+            robot.mouseMove(from.x + (to.x - from.x) * i / steps, from.y + (to.y - from.y) * i / steps);
+            robot.delay(15);
+        }
+        robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+        return done();
+    }
+
+    /** Checked on the EDT; the robot itself runs on the HTTP thread, because it waits for the screen. */
+    private static Point screenPoint(final String window, final double x, final double y) {
+        return Edt.query(new Callable<Point>() {
+            @Override
+            public Point call() {
+                return DenyList.checkPoint(Selectors.window(window), x, y);
+            }
+        });
+    }
+
+    private static Robot robot() {
+        if (GraphicsEnvironment.isHeadless()) {
+            throw new SwingPilotException(409, Codes.ACTION_FAILED, "no screen for the robot (headless JVM)");
+        }
+        try {
+            Robot robot = new Robot();
+            robot.setAutoDelay(20);
+            return robot;
+        } catch (AWTException e) {
+            throw new SwingPilotException(409, Codes.ACTION_FAILED, "robot not available: " + e.getMessage());
+        }
+    }
+
+    private static Map<String, Object> done() {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("status", "done");
+        return result;
+    }
+}

@@ -1,0 +1,9 @@
+SwingPilot
+Copyright 2026 SwingPilot contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Parts of SwingPilot are derived from FxPilot 1.1.1 (commit b3f204f),
+https://github.com/dbuedenbender/fxpilot
+Copyright 2026 FxPilot contributors, licensed under the Apache License, Version 2.0.
+The derived files say so in their header.

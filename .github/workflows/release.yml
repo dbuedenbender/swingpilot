@@ -1,0 +1,73 @@
+# Release for GitHub Actions. Builds and tests the tagged version, creates the distribution zip
+# (jars, demo, docs, plans, scripts, SBOM, checksums), signs the jars/SBOM with cosign, attests provenance
+# and attaches everything to a draft GitHub release. Publish the draft, then run scripts/pin-release.
+name: release
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+
+      - name: Ref must be the release tag
+        # A workflow_dispatch from a branch must not publish whatever the branch holds; only the tag that
+        # matches project.version may.
+        run: |
+          VERSION="$(./mvnw -q -DforceStdout help:evaluate -Dexpression=project.version)"
+          echo "ref=${GITHUB_REF_TYPE} '${GITHUB_REF_NAME}', project.version=${VERSION}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ] || [ "v${VERSION}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::A release publishes only the tag v${VERSION}; this run is ${GITHUB_REF_TYPE} '${GITHUB_REF_NAME}'."
+            exit 1
+          fi
+          case "$VERSION" in *-SNAPSHOT) echo "::error::$VERSION is a snapshot"; exit 1;; esac
+
+      - name: Build and test
+        run: xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B -Psbom clean verify
+
+      - name: Resolve version
+        id: version
+        run: echo "version=$(./mvnw -q -DforceStdout help:evaluate -Dexpression=project.version)" >> "$GITHUB_OUTPUT"
+
+      - name: Build release package
+        run: bash scripts/build-release.sh "${{ steps.version.outputs.version }}"
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign release jars and SBOM
+        run: |
+          for f in dist/${{ steps.version.outputs.version }}/*.jar dist/${{ steps.version.outputs.version }}/swingpilot-sbom.json; do
+            cosign sign-blob --yes --bundle "$f.bundle" "$f"
+          done
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'dist/${{ steps.version.outputs.version }}/*.jar'
+
+      - name: Attach to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1 \
+            || gh release create "${GITHUB_REF_NAME}" --draft --title "SwingPilot ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
+          gh release upload "${GITHUB_REF_NAME}" "dist/swingpilot-${{ steps.version.outputs.version }}.zip" --clobber
+          gh release upload "${GITHUB_REF_NAME}" dist/${{ steps.version.outputs.version }}/* --clobber

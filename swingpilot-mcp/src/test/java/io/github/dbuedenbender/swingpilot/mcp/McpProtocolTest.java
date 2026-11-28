@@ -1,0 +1,161 @@
+/*
+ * Copyright 2026 SwingPilot contributors
+ * Derived from FxPilot 1.1.1 (https://github.com/dbuedenbender/fxpilot), Copyright 2026 FxPilot contributors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.dbuedenbender.swingpilot.mcp;
+
+import io.github.dbuedenbender.swingpilot.internal.Json;
+import org.junit.jupiter.api.Test;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.net.ServerSocket;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class McpProtocolTest {
+
+    @Test
+    void classifiesReadsAndWritesForParallelExecution() {
+        assertTrue(SwingPilotMcpServer.readOnlyRequest(Map.of("method", "tools/list")));
+        assertTrue(SwingPilotMcpServer.readOnlyRequest(Map.of("method", "tools/call",
+                "params", Map.of("name", "swing_health"))));
+        assertTrue(SwingPilotMcpServer.readOnlyRequest(Map.of("method", "tools/call",
+                "params", Map.of("name", "swing_wait_for"))));
+        assertFalse(SwingPilotMcpServer.readOnlyRequest(Map.of("method", "tools/call",
+                "params", Map.of("name", "swing_click"))));
+        assertFalse(SwingPilotMcpServer.readOnlyRequest(Map.of("method", "tools/call",
+                "params", Map.of("name", "swing_exec"))));
+        assertFalse(SwingPilotMcpServer.readOnlyRequest(Map.of("method", "tools/call",
+                "params", Map.of("name", "swing_batch"))));
+    }
+
+    @Test
+    void negotiatesTheProtocolVersion() {
+        assertEquals("2025-06-18", SwingPilotMcpServer.negotiate("2025-06-18"));
+        assertEquals("2024-11-05", SwingPilotMcpServer.negotiate("2024-11-05"));
+        String newest = SwingPilotMcpServer.SUPPORTED_PROTOCOLS.get(0);
+        assertEquals(newest, SwingPilotMcpServer.negotiate("1999-01-01"), "unknown versions get the newest supported one");
+        assertEquals(newest, SwingPilotMcpServer.negotiate(null));
+    }
+
+    @Test
+    void initializeAdvertisesToolsAndInstructions() throws Exception {
+        Map<?, ?> r = (Map<?, ?>) SwingPilotMcpServer.dispatch("initialize", Map.of("protocolVersion", "2099-01-01"));
+        assertEquals(SwingPilotMcpServer.SUPPORTED_PROTOCOLS.get(0), r.get("protocolVersion"));
+        assertTrue(((Map<?, ?>) r.get("capabilities")).containsKey("tools"));
+        assertEquals("swingpilot", ((Map<?, ?>) r.get("serverInfo")).get("name"));
+        assertTrue(String.valueOf(r.get("instructions")).contains("swing_health"));
+        assertTrue(String.valueOf(r.get("instructions")).contains("java -jar swingpilot.jar --replay"));
+    }
+
+    @Test
+    void instructionsNameOnlyExistingTools() throws Exception {
+        String text = SwingPilotMcpServer.instructions();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("swing_[a-z_]+").matcher(text);
+        List<String> names = new ArrayList<>();
+        for (ToolCatalog.Entry e : ToolCatalog.entries()) {
+            names.add(e.name);
+        }
+        while (m.find()) {
+            assertTrue(names.contains(m.group()), "instructions name unknown tool " + m.group());
+        }
+    }
+
+    @Test
+    void instructionsNameTheActiveToolProfile() throws Exception {
+        try {
+            ToolCatalog.configure(ToolCatalog.Profile.STANDARD, true);
+            String standard = String.valueOf(((Map<?, ?>) SwingPilotMcpServer.dispatch("initialize", Map.of()))
+                    .get("instructions"));
+            assertTrue(standard.contains("offers the standard tool profile"), standard);
+            assertTrue(standard.contains("SWINGPILOT_TOOLS=all"), standard);
+            ToolCatalog.configure(ToolCatalog.Profile.ALL, true);
+            String all = String.valueOf(((Map<?, ?>) SwingPilotMcpServer.dispatch("initialize", Map.of()))
+                    .get("instructions"));
+            assertFalse(all.contains("SWINGPILOT_TOOLS=all"), "the all profile offers every tool, so no note is needed");
+        } finally {
+            ToolCatalog.configure(ToolCatalog.Profile.STANDARD, true);
+        }
+    }
+
+    @Test
+    void unknownMethodIsAJsonRpcError() {
+        RpcError e = assertThrows(RpcError.class, () -> SwingPilotMcpServer.dispatch("resources/list", Map.of()));
+        assertEquals(-32601, e.code);
+    }
+
+    @Test
+    void writesNonFiniteNumbersAsNull() {
+        assertEquals("[null,null,1.5]", Json.write(List.of(Double.NaN, Float.POSITIVE_INFINITY, 1.5)));
+        assertEquals(List.of(1L, 2.5), Json.parse("[1, 2.5]"));
+    }
+
+    /**
+     * Smoke test of the real process: stdout carries only JSON-RPC, and a tool call without a running app
+     * is a tool error instead of a crash.
+     */
+    @Test
+    void stdioServerAnswersWithoutARunningApp() throws Exception {
+        int freePort;
+        try (ServerSocket s = new ServerSocket(0)) {
+            freePort = s.getLocalPort();
+        }
+        List<String> command = new ArrayList<>();
+        command.add(System.getProperty("java.home") + File.separator + "bin" + File.separator + "java");
+        command.add("-cp");
+        command.add(System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")));
+        command.add(SwingPilotMcpServer.class.getName());
+        ProcessBuilder pb = new ProcessBuilder(command);
+        pb.environment().put("SWINGPILOT_URL", "http://127.0.0.1:" + freePort);
+        pb.environment().remove("SWINGPILOT_TOKEN");
+        pb.redirectError(ProcessBuilder.Redirect.DISCARD);
+        Process p = pb.start();
+        try (Writer in = new OutputStreamWriter(p.getOutputStream(), StandardCharsets.UTF_8);
+             BufferedReader out = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+            in.write("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\"}}\n");
+            in.write("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n");
+            in.write("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}\n");
+            in.write("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"swing_health\",\"arguments\":{}}}\n");
+            in.flush();
+            Map<?, ?> init = (Map<?, ?>) Json.parse(out.readLine());
+            assertEquals(1L, init.get("id"));
+            assertEquals("2025-06-18", ((Map<?, ?>) init.get("result")).get("protocolVersion"));
+            Map<?, ?> list = (Map<?, ?>) Json.parse(out.readLine());
+            assertEquals(2L, list.get("id"));
+            assertEquals(ToolCatalog.list().size(), ((List<?>) ((Map<?, ?>) list.get("result")).get("tools")).size());
+            Map<?, ?> call = (Map<?, ?>) Json.parse(out.readLine());
+            assertEquals(3L, call.get("id"));
+            Map<?, ?> result = (Map<?, ?>) call.get("result");
+            assertEquals(true, result.get("isError"));
+            String text = Results.textOf(Results.asMap(result));
+            assertTrue(text.contains("Cannot reach the app") || text.contains("cannot create the HTTP client"), text);
+        } finally {
+            p.destroy();
+            p.waitFor(10, TimeUnit.SECONDS);
+        }
+    }
+}

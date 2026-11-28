@@ -1,0 +1,59 @@
+# Architecture
+
+```
+MCP client (Claude, IDE, ...)
+   |  JSON-RPC over stdio
+   v
+swingpilot-mcp  (Java 11, own process)
+   |  HTTP on 127.0.0.1 + token
+   v
+swingpilot-agent (Java 7, inside the Swing app)
+   |  EDT
+   v
+Swing components
+```
+
+## Modules
+
+- `swingpilot-agent` – endpoint, agent and reusable library. Compiled for Java 7, no runtime dependencies.
+- `swingpilot-mcp` – MCP server, tool catalog, record/replay and replay CLI. Compiled for Java 11.
+- `examples/swing-demo` – Java 7 demo and contract-test target.
+- `contract-tests` – black-box HTTP tests against a running demo.
+
+`swingpilot-mcp` depends on `swingpilot-agent` only for the shared `internal.Json`/`TokenFiles` classes; the shade
+filter copies only `internal/**` and leaves the endpoint out. If this contract grows, extract a small
+`swingpilot-common` module instead of widening the filter.
+
+## Agent layers
+
+| Layer | Classes |
+|---|---|
+| Lifecycle / HTTP | `SwingPilotAgent`, `SwingPilotServer` |
+| Configuration | `Config`, `Params` |
+| Dispatch | `Operations` (single registry for `/exec` and direct endpoints) |
+| EDT | `Edt` (timeouts, pending answers) |
+| Selectors | `Selectors`, `ComponentRegistry` (`uid`) |
+| Read model | `NodeInfo`, `TreeInfo`, `CellText`, `WindowInfo`, `Screenshots` |
+| Actions | `Actions`, `InputOps`, `MenuOps`, `TableOps`, `WindowOps` |
+| Security | `DenyList`, `Policy`, `TokenFile` |
+| Shared | `internal/Json`, `internal/TokenFiles` |
+
+The agent package is intentionally flat: most classes are package-private, which keeps the API surface small.
+Subpackages would force public classes and widen the API.
+
+## MCP layers
+
+- `SwingPilotMcpServer` – stdio JSON-RPC, lifecycle, read/write scheduling, cancellation.
+- `ToolCatalog` – 38 tool definitions, profiles and annotations.
+- `ToolHandlers` – composite tools (wait, screenshot, batch, retry, menus); read operations go through `/exec`.
+- `ToolSchemas` / `ToolPolicy` – schema helpers and dangerous/path policy.
+- `Recorder` / `NodeAssert` / `Replayer` / `ReplayCli` / `Plan` – recording, assertions, replay and CLI.
+- `EndpointClient` – HTTP client and token lookup.
+
+## Design decisions
+
+- **Java 7 agent** so old applications can load it unchanged; Java 11 for the MCP process.
+- **No dependencies in the agent** – custom `Json` and `com.sun.net.httpserver` keep the injected jar small.
+- **Loopback + token + Host/Origin checks** – the endpoint is local, but not reachable from web pages.
+- **One operation registry** – direct endpoints and `/exec` cannot drift apart.
+- **Package-private agent** – only the agent and server entry points are public.

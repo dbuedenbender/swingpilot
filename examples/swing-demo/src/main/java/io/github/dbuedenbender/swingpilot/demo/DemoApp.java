@@ -1,0 +1,221 @@
+/*
+ * Copyright 2026 SwingPilot contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.dbuedenbender.swingpilot.demo;
+
+import java.awt.BorderLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.KeyEvent;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPasswordField;
+import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
+import javax.swing.JTabbedPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.JTree;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.DefaultTreeModel;
+
+/**
+ * Demo app for SwingPilot, Java 7 and plain Swing only. Start it with the agent:
+ * {@code java -javaagent:swingpilot-agent.jar=port=8766 -jar swing-demo.jar}. Components carry names
+ * ({@code setName}) where a real app would, and some deliberately do not, as in many older apps.
+ */
+public final class DemoApp {
+
+    private DemoApp() {
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                createAndShow();
+            }
+        });
+    }
+
+    static JFrame createAndShow() {
+        final JFrame frame = new JFrame("SwingPilot Demo");
+        frame.setName("mainFrame");
+        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+
+        final JLabel status = new JLabel("Ready");
+        status.setName("status");
+        status.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.setName("tabs");
+        tabs.addTab("Customer", customerPanel(status));
+        tabs.addTab("Orders", ordersPanel());
+        tabs.addTab("Nested", nestedPanel(status));
+
+        frame.setJMenuBar(menuBar(frame, status));
+        frame.getContentPane().add(tabs, BorderLayout.CENTER);
+        frame.getContentPane().add(status, BorderLayout.SOUTH);
+        frame.setSize(560, 380);
+        frame.setLocationByPlatform(true);
+        frame.setVisible(true);
+        return frame;
+    }
+
+    private static JMenuBar menuBar(final JFrame frame, final JLabel status) {
+        JMenuBar bar = new JMenuBar();
+        JMenu file = new JMenu("File");
+        file.setMnemonic(KeyEvent.VK_F);
+        JMenuItem save = new JMenuItem("Save");
+        save.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, java.awt.event.InputEvent.CTRL_MASK));
+        save.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                status.setText("Saved");
+            }
+        });
+        JMenuItem exit = new JMenuItem("Exit");
+        exit.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                frame.dispose();
+            }
+        });
+        file.add(save);
+        file.addSeparator();
+        file.add(exit);
+        bar.add(file);
+        return bar;
+    }
+
+    private static JPanel customerPanel(final JLabel status) {
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setName("customerPanel");
+        GridBagConstraints c = new GridBagConstraints();
+        c.insets = new Insets(4, 8, 4, 8);
+        c.anchor = GridBagConstraints.WEST;
+
+        final JTextField name = new JTextField(20);
+        name.setName("nameField");
+        JLabel nameLabel = new JLabel("Name:");
+        nameLabel.setLabelFor(name);
+
+        // no setName: reachable only through its label, as in many older apps
+        final JPasswordField password = new JPasswordField(20);
+        JLabel passwordLabel = new JLabel("Password:");
+        passwordLabel.setLabelFor(password);
+
+        final JComboBox<String> country = new JComboBox<>(new String[]{"Germany", "Austria", "Switzerland"});
+        country.setName("countryCombo");
+        JLabel countryLabel = new JLabel("Country:");
+        countryLabel.setLabelFor(country);
+
+        final JCheckBox newsletter = new JCheckBox("Newsletter");
+        newsletter.setName("newsletterCheck");
+
+        JButton save = new JButton("Save");
+        save.setName("saveButton");
+        save.setMnemonic(KeyEvent.VK_S);
+        save.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                status.setText("Saved " + name.getText() + " (" + country.getSelectedItem() + ")"
+                        + (newsletter.isSelected() ? " with newsletter" : ""));
+            }
+        });
+
+        addRow(panel, c, 0, nameLabel, name);
+        addRow(panel, c, 1, passwordLabel, password);
+        addRow(panel, c, 2, countryLabel, country);
+        c.gridx = 1;
+        c.gridy = 3;
+        panel.add(newsletter, c);
+        c.gridy = 4;
+        panel.add(save, c);
+        return panel;
+    }
+
+    private static void addRow(JPanel panel, GridBagConstraints c, int row, JLabel label, java.awt.Component field) {
+        c.gridx = 0;
+        c.gridy = row;
+        panel.add(label, c);
+        c.gridx = 1;
+        panel.add(field, c);
+    }
+
+    private static JPanel ordersPanel() {
+        DefaultTableModel model = new DefaultTableModel(new Object[][]{
+            {"1001", "Gearbox", 2, "Open"},
+            {"1002", "Bearing", 10, "Shipped"},
+            {"1003", "Shaft", 1, "Open"},
+        }, new Object[]{"Order", "Item", "Quantity", "Status"});
+        JTable table = new JTable(model);
+        table.setName("ordersTable");
+        table.setAutoCreateRowSorter(true);
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.add(new JScrollPane(table), BorderLayout.CENTER);
+        return panel;
+    }
+
+    /** Nested tree/table plus a modal dialog for the dialog/pending path of the contract tests. */
+    private static JPanel nestedPanel(final JLabel status) {
+        DefaultMutableTreeNode root = new DefaultMutableTreeNode("Root");
+        DefaultMutableTreeNode child = new DefaultMutableTreeNode("Child");
+        child.add(new DefaultMutableTreeNode("Leaf"));
+        root.add(child);
+        JTree tree = new JTree(new DefaultTreeModel(root));
+        tree.setName("nestedTree");
+        tree.expandRow(1);
+
+        DefaultTableModel model = new DefaultTableModel(new Object[][]{
+            {"A", "1"}, {"B", "2"}
+        }, new Object[]{"Key", "Value"});
+        JTable table = new JTable(model);
+        table.setName("nestedTable");
+
+        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(tree), new JScrollPane(table));
+        split.setName("nestedSplit");
+
+        JButton dialog = new JButton("Open dialog");
+        dialog.setName("openDialogButton");
+        dialog.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                JOptionPane.showMessageDialog(null, "Nested dialog", "Demo", JOptionPane.INFORMATION_MESSAGE);
+                status.setText("Dialog closed");
+            }
+        });
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setName("nestedPanel");
+        panel.add(split, BorderLayout.CENTER);
+        panel.add(dialog, BorderLayout.SOUTH);
+        return panel;
+    }
+}

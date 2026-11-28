@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.dbuedenbender</groupId>
+        <artifactId>swingpilot-parent</artifactId>
+        <version>0.1.0</version>
+    </parent>
+
+    <artifactId>swingpilot-agent</artifactId>
+    <packaging>jar</packaging>
+
+    <name>SwingPilot agent</name>
+    <description>Endpoint inside the Swing application: Java agent and library, Java 7, no dependencies.</description>
+
+    <properties>
+        <!-- Loaded into the target application, which may run on Java 7. Tests are compiled for 7 as well. -->
+        <maven.compiler.release>7</maven.compiler.release>
+        <!-- measured with display in phase 3: 84 % in the endpoint package, 99 % in internal; the gate is
+             FxPilot's 78 %. Without a display the window tests are skipped and the gate fails. -->
+        <jacoco.minimum>0.78</jacoco.minimum>
+        <test.headless>false</test.headless>
+        <test.excludedGroups></test.excludedGroups>
+        <test.laf></test.laf>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>junit</groupId>
+            <artifactId>junit</artifactId>
+            <version>${junit4.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>swingpilot-agent</finalName>
+        <resources>            <resource>
+                <directory>${project.basedir}/..</directory>
+                <targetPath>META-INF</targetPath>
+                <includes>
+                    <include>LICENSE</include>
+                    <include>NOTICE</include>
+                </includes>
+            </resource>
+        </resources>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <excludedGroups>${test.excludedGroups}</excludedGroups>
+                    <systemPropertyVariables>
+                        <!-- the window tests (*UiTest) need a display: on Windows the desktop, on Linux CI
+                             xvfb-run. -Pheadless excludes them and lowers the coverage gate. -->
+                        <java.awt.headless>${test.headless}</java.awt.headless>
+                        <test.laf>${test.laf}</test.laf>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <Premain-Class>io.github.dbuedenbender.swingpilot.SwingPilotAgent</Premain-Class>
+                            <Agent-Class>io.github.dbuedenbender.swingpilot.SwingPilotAgent</Agent-Class>
+                            <Automatic-Module-Name>io.github.dbuedenbender.swingpilot</Automatic-Module-Name>
+                            <Implementation-Version>${project.version}</Implementation-Version>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-source-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>attach-sources</id>
+                        <goals>
+                            <goal>jar-no-fork</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-javadoc-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>attach-javadocs</id>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>com.github.spotbugs</groupId>
+                <artifactId>spotbugs-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!-- Build without a display: unit tests only, with a lower coverage gate (UI tests need Xvfb/desktop). -->
+        <profile>
+            <id>headless</id>
+            <properties>
+                <test.headless>true</test.headless>
+                <test.excludedGroups>io.github.dbuedenbender.swingpilot.UiTest</test.excludedGroups>
+                <jacoco.minimum>0.60</jacoco.minimum>
+            </properties>
+        </profile>
+    </profiles>
+</project>

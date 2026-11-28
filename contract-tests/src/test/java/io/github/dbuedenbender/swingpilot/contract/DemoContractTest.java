@@ -1,0 +1,173 @@
+/*
+ * Copyright 2026 SwingPilot contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.dbuedenbender.swingpilot.contract;
+
+import io.github.dbuedenbender.swingpilot.internal.Json;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+
+import static io.github.dbuedenbender.swingpilot.contract.Target.assertError;
+import static io.github.dbuedenbender.swingpilot.contract.Target.q;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Reads, selectors, error codes, actions and the deny list against examples/swing-demo. The runner starts the
+ * demo with {@code -Dswingpilot.deny=text=Exit}, so the menu entry that closes it is locked. Each test sets the
+ * state it checks, so the order does not matter.
+ */
+class DemoContractTest {
+
+    private static Target t;
+
+    @BeforeAll
+    static void target() throws Exception {
+        t = Target.main();
+    }
+
+    // ---------------------------------------------------------------- reads
+
+    @Test
+    void nestedTreeAndTableAreReadable() throws Exception {
+        Map<?, ?> tree = (Map<?, ?>) t.read("/node?selector=nestedTree");
+        assertTrue(((Number) tree.get("rowCount")).intValue() >= 3, tree.toString());
+        Map<?, ?> table = (Map<?, ?>) t.read("/node?selector=nestedTable");
+        assertEquals(2, ((Number) table.get("rowCount")).intValue());
+    }
+
+    @Test
+    void healthAndWindowsDescribeTheDemo() throws Exception {
+        Map<?, ?> health = (Map<?, ?>) t.read("/health");
+        assertEquals("ok", health.get("status"));
+        assertTrue(((List<?>) health.get("titles")).contains("SwingPilot Demo"), health.toString());
+        Map<?, ?> window = (Map<?, ?>) ((List<?>) t.read("/windows")).get(0);
+        assertEquals("JFrame", window.get("type"));
+    }
+
+    @Test
+    void viewTreeAndNodeAgreeOnRefs() throws Exception {
+        String view = Json.write(t.read("/view?window=" + q("title:SwingPilot Demo")));
+        assertTrue(view.contains("\"name\":\"saveButton\""), view);
+        Map<?, ?> save = (Map<?, ?>) t.read("/node?selector=saveButton");
+        String ref = String.valueOf(save.get("ref"));
+        assertEquals("saveButton", ((Map<?, ?>) t.read("/node?selector=" + q("ref=" + ref))).get("name"));
+        Map<?, ?> tree = (Map<?, ?>) t.read("/tree?selector=customerPanel");
+        assertEquals("customerPanel", tree.get("name"));
+        assertEquals(200, t.get("/screenshot?selector=saveButton").statusCode());
+    }
+
+    @Test
+    void passwordFieldsNeverShowTheirContent() throws Exception {
+        t.ok("/setText", "selector=" + q("label=Password") + "&text=" + q("s3cret!"));
+        Map<?, ?> node = (Map<?, ?>) t.read("/node?selector=" + q("label=Password"));
+        assertEquals("***", node.get("text"));
+        assertEquals(true, node.get("redacted"));
+        for (String path : new String[]{"/view", "/tree", "/tree?full=true", "/matches?selector=JPasswordField"}) {
+            assertFalse(t.get(path).body().contains("s3cret!"), path);
+        }
+        assertEquals(0L, ((Map<?, ?>) t.read("/matches?selector=" + q("text=s3cret!"))).get("count"));
+    }
+
+    // ---------------------------------------------------------------- selectors and ambiguity
+
+    @Test
+    void ambiguousSelectorsAreResolvedWithNthAndWithin() throws Exception {
+        Map<?, ?> matches = (Map<?, ?>) t.read("/matches?selector=" + q("text=Save"));
+        assertEquals(2L, matches.get("count"), "the Save button and the Save menu item");
+        assertEquals("JButton", ((Map<?, ?>) t.read("/node?selector=" + q("text=Save"))).get("type"));
+        assertEquals("JMenuItem", ((Map<?, ?>) t.read("/node?selector=" + q("text=Save") + "&nth=1")).get("type"));
+        assertEquals("JButton", ((Map<?, ?>) t.read("/node?selector=" + q("text=Save") + "&within=customerPanel")).get("type"));
+        Map<?, ?> click = t.ok("/click", "selector=" + q("text=Save"));
+        assertEquals(2L, click.get("matches"));
+        assertTrue(String.valueOf(click.get("warning")).contains("used the first one"));
+        assertError(t.get("/node?selector=" + q("text=Save") + "&nth=5"), 404, "NODE_NOT_FOUND");
+    }
+
+    @Test
+    void labelsFindUnnamedComponents() throws Exception {
+        assertEquals("JPasswordField", ((Map<?, ?>) t.read("/node?selector=" + q("label=Password"))).get("type"));
+        assertEquals("nameField", ((Map<?, ?>) t.read("/node?selector=" + q("label=Name"))).get("name"));
+    }
+
+    // ---------------------------------------------------------------- error codes
+
+    @Test
+    void errorsCarryStableCodes() throws Exception {
+        assertError(t.get("/node?selector=missing"), 404, "NODE_NOT_FOUND");
+        assertError(t.get("/node?selector=" + q("#css")), 400, "INVALID_SELECTOR");
+        assertError(t.get("/node"), 400, "INVALID_SELECTOR");
+        assertError(t.get("/view?window=9"), 404, "WINDOW_NOT_FOUND");
+        assertError(t.get("/tree?maxDepth=deep"), 400, "INVALID_NUMBER");
+        assertError(t.get("/exec?op=teleport"), 400, "INVALID_OPERATION");
+        assertError(t.post("/setText", "selector=nameField"), 400, "BAD_REQUEST");
+        assertError(t.post("/select", "selector=countryCombo&value=Mars"), 404, "ITEM_NOT_FOUND");
+        assertError(t.post("/select", "selector=saveButton&value=x"), 400, "UNSUPPORTED_NODE");
+        assertError(t.post("/menu", "path=" + q("Edit > Undo")), 404, "MENU_NOT_FOUND");
+        assertError(t.post("/key", "key=HYPERSPACE"), 400, "INVALID_KEY");
+        assertError(t.post("/check", "selector=saveButton&checked=true"), 400, "UNSUPPORTED_NODE");
+    }
+
+    // ---------------------------------------------------------------- actions
+
+    @Test
+    void fillTheFormAndSave() throws Exception {
+        t.ok("/setText", "selector=nameField&text=Ada");
+        t.ok("/select", "selector=countryCombo&value=Switzerland");
+        t.ok("/check", "selector=newsletterCheck&checked=false");
+        t.ok("/click", "selector=saveButton");
+        assertEquals("Saved Ada (Switzerland)", t.status());
+        t.ok("/type", "selector=nameField&text=" + q(" Lovelace"));
+        t.ok("/check", "selector=newsletterCheck&checked=true");
+        t.ok("/key", "selector=saveButton&key=SPACE");
+        assertEquals("Saved Ada Lovelace (Switzerland) with newsletter", t.status());
+    }
+
+    @Test
+    void menuAndAccelerator() throws Exception {
+        t.ok("/menu", "path=" + q("File > Save"));
+        assertEquals("Saved", t.status());
+        t.ok("/setText", "selector=nameField&text=x");
+        t.ok("/click", "selector=saveButton");
+        t.ok("/exec", "op=hotkey&keys=" + q("CTRL+S"));
+        assertEquals("Saved", t.status());
+    }
+
+    @Test
+    void tabsAndTable() throws Exception {
+        t.ok("/select", "selector=tabs&value=Orders");
+        t.ok("/exec", "op=tableSelect&selector=ordersTable&row=2");
+        Map<?, ?> table = (Map<?, ?>) t.read("/node?selector=ordersTable");
+        assertEquals(2L, table.get("selectedIndex"));
+        assertEquals(3L, table.get("rowCount"));
+        Map<?, ?> cell = (Map<?, ?>) t.read("/exec?op=tableCell&selector=ordersTable&row=0&column=Item");
+        assertTrue(String.valueOf(cell.get("text")).length() > 0);
+        t.ok("/select", "selector=tabs&index=0");
+    }
+
+    // ---------------------------------------------------------------- deny list
+
+    @Test
+    void theDeniedMenuEntryCannotBeFired() throws Exception {
+        assertError(t.post("/menu", "path=" + q("File > Exit")), 403, "NODE_DENIED");
+        assertError(t.post("/click", "selector=" + q("text=Exit")), 403, "NODE_DENIED");
+        assertError(t.post("/exec", "op=click&selector=" + q("text=Exit")), 403, "NODE_DENIED");
+        assertEquals(1, ((List<?>) t.read("/windows")).size(), "the demo is still open");
+    }
+}

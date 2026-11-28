@@ -1,0 +1,16 @@
+{
+  "swingpilot": "0.1.0",
+  "name": "demo-orders",
+  "steps": [
+    {"tool": "swing_tab", "args": {"selector": "tabs", "tab": "Orders"}},
+    {"tool": "swing_assert", "args": {"selector": "ordersTable", "rowCount": 3, "visible": true}},
+    {"tool": "swing_select", "args": {"selector": "ordersTable", "value": "1002 | Bearing | 10 | Shipped"}},
+    {"tool": "swing_assert", "args": {"selector": "ordersTable", "selectedIndex": 1}},
+    {"tool": "swing_table", "args": {"selector": "ordersTable", "action": "sort", "column": "Order", "order": "DESCENDING"}},
+    {"tool": "swing_assert", "args": {"selector": "ordersTable", "selectedIndex": 1}},
+    {"tool": "swing_table", "args": {"selector": "ordersTable", "action": "sort", "column": "Order", "order": "UNSORTED"}},
+    {"tool": "swing_click_menu", "args": {"path": "File > Save"}},
+    {"tool": "swing_assert", "args": {"selector": "status", "text": "Saved"}},
+    {"tool": "swing_tab", "args": {"selector": "tabs", "index": 0}}
+  ]
+}

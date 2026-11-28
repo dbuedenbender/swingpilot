@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in SwingPilot does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please remove tokens, passwords and customer data from logs and screenshots.
+  - type: input
+    id: version
+    attributes:
+      label: SwingPilot version
+      description: Release, commit or "dev"
+    validations:
+      required: true
+  - type: input
+    id: java
+    attributes:
+      label: Java versions
+      description: Target application JVM and MCP server JVM
+      placeholder: Target 1.7.0_80, MCP 11.0.32
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and look and feel
+      placeholder: Windows 11, Windows L&F
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the tool/operation and the selector, not the private data behind it
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour and error code
+      description: The response, stderr lines and `swing_health` output (redacted)
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Application type, agent configuration, read-only/deny list, screenshots

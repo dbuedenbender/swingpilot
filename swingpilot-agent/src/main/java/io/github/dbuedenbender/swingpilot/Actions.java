@@ -1,0 +1,455 @@
+/*
+ * Copyright 2026 SwingPilot contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.dbuedenbender.swingpilot;
+
+import java.awt.Component;
+import java.awt.event.KeyEvent;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import javax.swing.AbstractButton;
+import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JComboBox;
+import javax.swing.JFormattedTextField;
+import javax.swing.JList;
+import javax.swing.JRadioButtonMenuItem;
+import javax.swing.JScrollBar;
+import javax.swing.JSlider;
+import javax.swing.JSpinner;
+import javax.swing.JTabbedPane;
+import javax.swing.JTable;
+import javax.swing.JToggleButton;
+import javax.swing.JTree;
+import javax.swing.SpinnerDateModel;
+import javax.swing.SpinnerListModel;
+import javax.swing.SpinnerModel;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.text.JTextComponent;
+import javax.swing.tree.TreeModel;
+import javax.swing.tree.TreePath;
+
+/**
+ * Actions on single components: text, selection, values, check state and trees. Each runs on the EDT through
+ * {@link Edt#action} and goes through the component's own API, so its listeners fire as for a user.
+ */
+final class Actions {
+
+    private Actions() {
+    }
+
+    // ---------------------------------------------------------------- text
+
+    /**
+     * Replaces the text of a text component (or the editor of an editable combo box), then sends KEY_RELEASED,
+     * because many older apps validate in key listeners. Formatted fields commit their value.
+     */
+    static void setText(Component c, String text) {
+        if (c instanceof JComboBox && ((JComboBox<?>) c).isEditable()) {
+            requireEnabled(c);
+            ((JComboBox<?>) c).setSelectedItem(text);
+            return;
+        }
+        JTextComponent t = textComponent(c);
+        t.setText(text);
+        if (t instanceof JFormattedTextField) {
+            try {
+                ((JFormattedTextField) t).commitEdit();
+            } catch (ParseException e) {
+                throw new SwingPilotException(400, Codes.INVALID_VALUE, "'" + (t instanceof javax.swing.JPasswordField ? "***" : text)
+                        + "' is not valid for this field: " + e.getMessage());
+            }
+        }
+        InputOps.dispatchKey(t, new KeyEvent(t, KeyEvent.KEY_RELEASED, System.currentTimeMillis(), 0,
+                KeyEvent.VK_UNDEFINED, KeyEvent.CHAR_UNDEFINED));
+    }
+
+    /** Types character by character at the end of the text, as key events. */
+    static void type(Component c, String text) {
+        JTextComponent t = textComponent(c);
+        t.requestFocusInWindow();
+        t.setCaretPosition(t.getDocument().getLength());
+        for (int i = 0; i < text.length(); i++) {
+            InputOps.sendChar(t, text.charAt(i));
+        }
+    }
+
+    private static JTextComponent textComponent(Component c) {
+        if (!(c instanceof JTextComponent)) {
+            throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, Selectors.typeName(c) + " is no text component");
+        }
+        JTextComponent t = (JTextComponent) c;
+        requireEnabled(c);
+        if (!t.isEditable()) {
+            throw new SwingPilotException(409, Codes.UNSUPPORTED_ACTION, "the text component is not editable");
+        }
+        return t;
+    }
+
+    static void requireEnabled(Component c) {
+        if (!c.isEnabled()) {
+            throw new SwingPilotException(409, Codes.NODE_DISABLED, Selectors.typeName(c) + " is disabled");
+        }
+    }
+
+    // ---------------------------------------------------------------- selection
+
+    /**
+     * Selects by {@code value} (the text the user sees; for tables the row text "cell | cell") or {@code index}
+     * in a combo box, list, table, tree or tabbed pane.
+     */
+    static void select(Component c, String value, String index) {
+        requireEnabled(c);
+        if (value == null && Config.isBlank(index)) {
+            throw new SwingPilotException(400, Codes.BAD_REQUEST, "value or index is required");
+        }
+        if (c instanceof JComboBox) {
+            JComboBox<?> combo = (JComboBox<?>) c;
+            List<String> items = new ArrayList<>();
+            for (int i = 0; i < combo.getItemCount(); i++) {
+                items.add(CellText.comboText(combo, combo.getItemAt(i), i));
+            }
+            combo.setSelectedIndex(pick(items, value, index, "item"));
+        } else if (c instanceof JList) {
+            JList<?> list = (JList<?>) c;
+            List<String> items = new ArrayList<>();
+            for (int i = 0; i < list.getModel().getSize(); i++) {
+                items.add(CellText.listText(list, i));
+            }
+            int i = pick(items, value, index, "item");
+            list.setSelectedIndex(i);
+            list.ensureIndexIsVisible(i);
+        } else if (c instanceof JTable) {
+            JTable table = (JTable) c;
+            List<String> rows = new ArrayList<>();
+            for (int r = 0; r < table.getRowCount(); r++) {
+                rows.add(CellText.rowText(table, r));
+            }
+            int row = pick(rows, value, index, "row");
+            table.setRowSelectionInterval(row, row);
+            table.scrollRectToVisible(table.getCellRect(row, 0, true));
+        } else if (c instanceof JTree) {
+            JTree tree = (JTree) c;
+            TreePath path = treePath(tree, value, index);
+            tree.setSelectionPath(path);
+            tree.scrollPathToVisible(path);
+        } else if (c instanceof JTabbedPane) {
+            JTabbedPane tabs = (JTabbedPane) c;
+            List<String> titles = new ArrayList<>();
+            for (int i = 0; i < tabs.getTabCount(); i++) {
+                titles.add(tabs.getTitleAt(i));
+            }
+            int i = pick(titles, value, index, "tab");
+            if (!tabs.isEnabledAt(i)) {
+                throw new SwingPilotException(409, Codes.NODE_DISABLED, "tab '" + titles.get(i) + "' is disabled");
+            }
+            DenyList.checkTab(tabs, i);
+            tabs.setSelectedIndex(i);
+        } else {
+            throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, "select does not support " + Selectors.typeName(c)
+                    + "; use it on JComboBox, JList, JTable, JTree or JTabbedPane");
+        }
+    }
+
+    /** Index of {@code value} (exact text) or of {@code index}; the error lists what exists. */
+    static int pick(List<String> items, String value, String index, String what) {
+        if (!Config.isBlank(index)) {
+            int i = Integer.parseInt(index.trim());
+            if (i < 0 || i >= items.size()) {
+                throw new SwingPilotException(404, notFound(what), what + " index " + i + " out of range (0.."
+                        + (items.size() - 1) + ")");
+            }
+            return i;
+        }
+        int i = items.indexOf(value);
+        if (i < 0) {
+            List<String> shown = items.size() > 20 ? items.subList(0, 20) : items;
+            throw new SwingPilotException(404, notFound(what), "no " + what + " '" + value + "'. Available: " + shown
+                    + (items.size() > 20 ? " ... (" + items.size() + ")" : ""));
+        }
+        return i;
+    }
+
+    private static String notFound(String what) {
+        switch (what) {
+            case "row": return Codes.ROW_NOT_FOUND;
+            case "tab": return Codes.TAB_NOT_FOUND;
+            case "tree item": return Codes.TREE_ITEM_NOT_FOUND;
+            default: return Codes.ITEM_NOT_FOUND;
+        }
+    }
+
+    /** Several rows or items: {@code indices=0,2,5} in a JList or JTable. */
+    static void selectRows(Component c, String indices) {
+        requireEnabled(c);
+        if (Config.isBlank(indices)) {
+            throw new SwingPilotException(400, Codes.BAD_REQUEST, "parameter 'indices' is required");
+        }
+        List<Integer> list = new ArrayList<>();
+        for (String part : indices.trim().split("[,;\\s]+")) {
+            if (!part.isEmpty()) {
+                list.add(Integer.parseInt(part));
+            }
+        }
+        if (c instanceof JList) {
+            JList<?> l = (JList<?>) c;
+            int[] arr = new int[list.size()];
+            for (int i = 0; i < arr.length; i++) {
+                arr[i] = checkIndex(list.get(i), l.getModel().getSize());
+            }
+            l.setSelectedIndices(arr);
+        } else if (c instanceof JTable) {
+            JTable t = (JTable) c;
+            t.clearSelection();
+            for (int row : list) {
+                checkIndex(row, t.getRowCount());
+                t.addRowSelectionInterval(row, row);
+            }
+        } else {
+            throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, "selectRows supports JList and JTable");
+        }
+    }
+
+    static void clearSelection(Component c) {
+        if (c instanceof JList) {
+            ((JList<?>) c).clearSelection();
+        } else if (c instanceof JTable) {
+            ((JTable) c).clearSelection();
+        } else if (c instanceof JTree) {
+            ((JTree) c).clearSelection();
+        } else {
+            throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, "clearSelection supports JList, JTable and JTree");
+        }
+    }
+
+    private static int checkIndex(int i, int size) {
+        if (i < 0 || i >= size) {
+            throw new SwingPilotException(404, Codes.ROW_NOT_FOUND, "index " + i + " out of range (0.." + (size - 1) + ")");
+        }
+        return i;
+    }
+
+    // ---------------------------------------------------------------- values
+
+    /** Slider and scroll bar (integer), spinner (number, list entry or ISO date), combo box (item text). */
+    static void setValue(Component c, String value) {
+        requireEnabled(c);
+        if (c instanceof JSlider) {
+            ((JSlider) c).setValue(Integer.parseInt(value.trim()));
+        } else if (c instanceof JScrollBar) {
+            ((JScrollBar) c).setValue(Integer.parseInt(value.trim()));
+        } else if (c instanceof JSpinner) {
+            ((JSpinner) c).setValue(spinnerValue(((JSpinner) c).getModel(), value));
+        } else if (c instanceof JComboBox) {
+            select(c, value, null);
+        } else if (c instanceof JTextComponent) {
+            setText(c, value);
+        } else {
+            throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, "set value does not support " + Selectors.typeName(c));
+        }
+    }
+
+    static Object spinnerValue(SpinnerModel model, String value) {
+        String v = value.trim();
+        if (model instanceof SpinnerNumberModel) {
+            Object current = model.getValue();
+            try {
+                if (current instanceof Integer) {
+                    return Integer.valueOf(v);
+                }
+                if (current instanceof Long) {
+                    return Long.valueOf(v);
+                }
+                if (current instanceof Short) {
+                    return Short.valueOf(v);
+                }
+                if (current instanceof Byte) {
+                    return Byte.valueOf(v);
+                }
+                if (current instanceof Float) {
+                    return Float.valueOf(v);
+                }
+                return Double.valueOf(v);
+            } catch (NumberFormatException e) {
+                throw new SwingPilotException(400, Codes.INVALID_VALUE, "'" + value + "' is not a number for this spinner");
+            }
+        }
+        if (model instanceof SpinnerListModel) {
+            for (Object o : ((SpinnerListModel) model).getList()) {
+                if (String.valueOf(o).equals(value)) {
+                    return o;
+                }
+            }
+            throw new SwingPilotException(404, Codes.ITEM_NOT_FOUND, "no entry '" + value + "' in "
+                    + ((SpinnerListModel) model).getList());
+        }
+        if (model instanceof SpinnerDateModel) {
+            try {
+                return new SimpleDateFormat(v.length() > 10 ? "yyyy-MM-dd'T'HH:mm:ss" : "yyyy-MM-dd").parse(v);
+            } catch (ParseException e) {
+                throw new SwingPilotException(400, Codes.INVALID_VALUE, "use an ISO date like 2026-11-27 or 2026-11-27T14:30:00");
+            }
+        }
+        throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, "spinner model " + model.getClass().getName() + " is not supported");
+    }
+
+    /** Clicks the button only when the state differs, so its listeners fire as for a user. */
+    static void setChecked(Component c, boolean checked) {
+        if (!(c instanceof JToggleButton || c instanceof JCheckBoxMenuItem || c instanceof JRadioButtonMenuItem)) {
+            throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, Selectors.typeName(c) + " cannot be checked");
+        }
+        requireEnabled(c);
+        AbstractButton b = (AbstractButton) c;
+        if (b.isSelected() != checked) {
+            b.doClick(0);
+        }
+        if (b.isSelected() != checked) {
+            throw new SwingPilotException(409, Codes.ACTION_FAILED, "the state did not change; a radio button in a "
+                    + "group is unchecked by checking another one");
+        }
+    }
+
+    // ---------------------------------------------------------------- trees
+
+    static void setExpanded(Component c, String value, String index, boolean expanded) {
+        JTree tree = tree(c);
+        TreePath path = treePath(tree, value, index);
+        if (expanded) {
+            tree.expandPath(path);
+        } else {
+            tree.collapsePath(path);
+        }
+    }
+
+    /** expand, collapse, expandAll, collapseAll, select. */
+    static void treeAction(Component c, Map<String, String> p) {
+        JTree tree = tree(c);
+        String action = Params.req(p, "action");
+        switch (action) {
+            case "expand":
+                setExpanded(c, p.get("value"), p.get("index"), true);
+                break;
+            case "collapse":
+                setExpanded(c, p.get("value"), p.get("index"), false);
+                break;
+            case "expandAll":
+                for (int row = 0; row < tree.getRowCount() && row < 10000; row++) {
+                    tree.expandRow(row);
+                }
+                break;
+            case "collapseAll":
+                // bottom up, so collapsing a parent does not shift the rows still to visit
+                for (int row = tree.getRowCount() - 1; row >= 0; row--) {
+                    tree.collapseRow(row);
+                }
+                break;
+            case "select":
+                select(c, p.get("value"), p.get("index"));
+                break;
+            default:
+                throw new SwingPilotException(400, Codes.UNSUPPORTED_ACTION,
+                        "tree action must be expand, collapse, expandAll, collapseAll or select");
+        }
+    }
+
+    private static JTree tree(Component c) {
+        if (!(c instanceof JTree)) {
+            throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, Selectors.typeName(c) + " is no JTree");
+        }
+        requireEnabled(c);
+        return (JTree) c;
+    }
+
+    /**
+     * By visible row index, by the text of a visible row, by a path "Root > Child > Leaf", or by the text of any
+     * node in the model (collapsed parents are expanded then).
+     */
+    static TreePath treePath(JTree tree, String value, String index) {
+        if (!Config.isBlank(index)) {
+            int row = Integer.parseInt(index.trim());
+            TreePath path = tree.getPathForRow(row);
+            if (path == null) {
+                throw new SwingPilotException(404, Codes.TREE_ITEM_NOT_FOUND, "no visible row " + row
+                        + " (" + tree.getRowCount() + " rows)");
+            }
+            return path;
+        }
+        if (value == null) {
+            throw new SwingPilotException(400, Codes.BAD_REQUEST, "value or index is required");
+        }
+        for (int row = 0; row < tree.getRowCount(); row++) {
+            if (value.equals(CellText.treeText(tree, row))) {
+                return tree.getPathForRow(row);
+            }
+        }
+        TreeModel model = tree.getModel();
+        Object root = model.getRoot();
+        TreePath found = null;
+        if (root != null && value.contains(" > ")) {
+            found = byPath(tree, root, value.split("\\s+>\\s+"));
+        } else if (root != null) {
+            found = search(tree, new TreePath(root), value, 0);
+        }
+        if (found == null) {
+            throw new SwingPilotException(404, Codes.TREE_ITEM_NOT_FOUND, "no tree item '" + value + "'");
+        }
+        tree.makeVisible(found);
+        return found;
+    }
+
+    /** The path may start at the root or below it (useful when the root is hidden). */
+    private static TreePath byPath(JTree tree, Object root, String[] parts) {
+        TreePath at = new TreePath(root);
+        int i = text(tree, root).equals(parts[0]) ? 1 : 0;
+        for (; i < parts.length; i++) {
+            Object node = at.getLastPathComponent();
+            Object hit = null;
+            for (int k = 0; k < tree.getModel().getChildCount(node) && hit == null; k++) {
+                Object child = tree.getModel().getChild(node, k);
+                if (text(tree, child).equals(parts[i])) {
+                    hit = child;
+                }
+            }
+            if (hit == null) {
+                return null;
+            }
+            at = at.pathByAddingChild(hit);
+        }
+        return at;
+    }
+
+    private static TreePath search(JTree tree, TreePath at, String value, int depth) {
+        Object node = at.getLastPathComponent();
+        if (text(tree, node).equals(value)) {
+            return at;
+        }
+        if (depth > 50) {
+            return null;
+        }
+        for (int k = 0; k < tree.getModel().getChildCount(node); k++) {
+            TreePath hit = search(tree, at.pathByAddingChild(tree.getModel().getChild(node, k)), value, depth + 1);
+            if (hit != null) {
+                return hit;
+            }
+        }
+        return null;
+    }
+
+    private static String text(JTree tree, Object node) {
+        return tree.convertValueToText(node, false, false, tree.getModel().isLeaf(node), -1, false);
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "swingpilot": "0.1.0",
+  "name": "demo-save",
+  "secrets": ["password"],
+  "steps": [
+    {"tool": "swing_set_text", "args": {"selector": "nameField", "text": "Ada"}},
+    {"tool": "swing_set_text", "args": {"selector": "label=Password", "text": "${password}"}},
+    {"tool": "swing_select", "args": {"selector": "countryCombo", "value": "Austria"}},
+    {"tool": "swing_set_checked", "args": {"selector": "newsletterCheck", "checked": true}},
+    {"tool": "swing_click", "args": {"selector": "saveButton"}},
+    {"tool": "swing_assert", "args": {"selector": "status", "text": "Saved Ada (Austria) with newsletter"}}
+  ]
+}

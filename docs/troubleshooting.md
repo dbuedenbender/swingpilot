@@ -1,0 +1,45 @@
+# Troubleshooting
+
+## The endpoint does not start
+
+- `swingpilot.port` / `SWINGPILOT_PORT` must be set; without it the endpoint stays off.
+- Check the stderr line `[swingpilot] listening on ...` or `could not start on port ...`.
+- A port can only be used once. Use `port=0` to let the JVM pick one in tests, or a free port.
+
+## `swing_health` says `UNAUTHORIZED`
+
+- Start the app with `token=auto` and let the MCP server read the token file, or pass the same
+  `SWINGPILOT_TOKEN` to both sides.
+- The token file lives in `%LOCALAPPDATA%\SwingPilot\ports` (Windows) or `~/.swingpilot/ports`; it is deleted
+  when the JVM exits.
+
+## `HOST_REJECTED` or `ORIGIN_REJECTED`
+
+The endpoint accepts only loopback requests with `Host: 127.0.0.1:<port>` (or `localhost`/`[::1]`) and no
+`Origin`. Use `http://127.0.0.1:<port>`, not a machine name or a proxy.
+
+## `NODE_NOT_FOUND` / `NODE_AMBIGUOUS`
+
+- Call `swing_get_view` or `swing_find` and use a `ref` or `uid` from the current state.
+- Refs are positional and can change when a popup/dialog opens; `uid` is stable for the component's lifetime.
+- The error details contain candidate components; use `nth=` or a more specific selector.
+- Older applications often do not call `setName()`; use `label=`, `text=`, `tooltip=` or `accessibility`.
+
+## The action answers `pending`
+
+The listener did not return within the configured timeout (default 2 s). If `dialogs` is present, answer the modal
+dialog first; otherwise wait and read the UI (`swing_idle`, `swing_get_view`, screenshot). Increase
+`swingpilot.actionTimeoutMs` for slow legacy listeners.
+
+## Java 7 / old JVM
+
+- The agent is compiled for Java 7, but the MCP server needs Java 11+.
+- JDK 20+ cannot build the project (`--release 7` was removed); use JDK 11–19 or the build container.
+- Java 7 is end-of-life; use the endpoint only where the agent is meant to drive the application.
+
+## Build and CI
+
+- `./mvnw -Pheadless verify` if no display is available.
+- `-Dtest.laf=javax.swing.plaf.nimbus.NimbusLookAndFeel` changes the look and feel.
+- Contract tests are skipped by default; set `-Dcontract.skip=false` and start the demo via
+  `contract-tests/run.ps1`/`run.sh`.

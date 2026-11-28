@@ -1,0 +1,104 @@
+# CI for GitHub Actions, like FxPilot. Actions are pinned by commit SHA (same pins as FxPilot).
+name: build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # JDK 11 is the reference: it builds the Java 7 agent (--release 7) and runs every test. The agent's window
+    # tests need a display, hence xvfb-run.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - name: Maven install
+        # retries download failures only; a failing test fails the job at once. install also proves that every
+        # published module assigns an artifact (verify alone would not catch a broken packaging configuration).
+        run: xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B clean install
+      - name: MCP server smoke test
+        run: bash .github/mcp-smoke.sh -jar swingpilot-mcp/target/swingpilot.jar
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  platform:
+    # Compile and unit-test on the other supported desktops without requiring a window session.
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - name: Maven verify without a display
+        shell: bash
+        run: ./mvnw -B -Pheadless verify
+
+  headless:
+    # Unit tests only: proves the -Pheadless profile works without a display (UI tests are excluded).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - name: Maven verify without a display
+        run: bash .github/retry-downloads.sh ./mvnw -B -Pheadless verify
+
+  ui-laf:
+    # Same window tests under two look-and-feels; no coverage gate here (the main build measures it).
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        laf:
+          - javax.swing.plaf.metal.MetalLookAndFeel
+          - javax.swing.plaf.nimbus.NimbusLookAndFeel
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - name: Window tests with ${{ matrix.laf }}
+        run: xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B -pl swingpilot-agent -am test -Dtest.laf=${{ matrix.laf }} -Djacoco.skip=true
+
+  contract:
+    # The demo runs on a real Java 7 JVM with the agent; the contract tests and the plan replays run from JDK 11.
+    # Not verified yet: that setup-java still serves Zulu 7. Fallback: a Docker image with JDK 7.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - id: java7
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: zulu
+          java-version: '7'
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - name: Contract tests and plan replays against the demo on Java 7
+        env:
+          JAVA7_HOME: ${{ steps.java7.outputs.path }}
+        run: xvfb-run -a bash .github/retry-downloads.sh bash contract-tests/run.sh

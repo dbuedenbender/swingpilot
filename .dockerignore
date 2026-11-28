@@ -1,0 +1,9 @@
+.git
+.idea
+.vscode
+target
+**/target
+dist
+*.log
+hs_err_pid*
+replay_pid*

@@ -1,0 +1,72 @@
+# Changelog
+
+## 0.1.0 (not published yet)
+
+First version. Derived from FxPilot 1.1.1 (security release, commit `b3f204f`); see NOTICE.
+
+### Endpoint (`swingpilot-agent.jar`, Java 7)
+
+- Java agent (`-javaagent:swingpilot-agent.jar=port=8766,token=auto`) and library (`SwingPilotServer.start`).
+- Reading: windows, component tree, compact view, single components, matches, screenshots (painted or robot).
+  Tables, lists, combo boxes and trees report the texts their renderers show.
+- Selectors: name, type (also subclasses), `text=` (also with the text's blanks trimmed), `text*=`, `tooltip=`
+  for icon-only buttons, `label=`, `accessible=`, `ref=`, plus `within` and `nth`.
+- Panels with a titled border show their caption as `title`, also in the compact view, and `title=` finds them,
+  e.g. as a scope: `within=title=Recipe`.
+- Actions: click, hover, set text, type, keys and key combinations, select, values, check boxes, trees, menus,
+  context menus, tables (read, edit through the cell editor, sort, select), tabs, windows, robot click and drag.
+- One operation registry backs both the direct action endpoints and `/exec`; `GET /operations` lists the read and
+  write operations, so clients do not have to hardcode which requests need POST.
+- Tables: columns report the header text the user sees (and the model name); combo boxes used as cell renderers
+  report their text instead of the value. `tableRows` reads all rows of tables that load rows only when shown
+  (database paging) by scrolling through them chunk by chunk, and restores the scroll position.
+- Table edits click into the cell first, so the table selects the row before the editor starts (data-bound
+  editors such as Oracle BC4J list bindings write into the selected row). Combo box editors pick the item by
+  the text they show, also when a panel of labels renders it; check box editors are not clicked.
+- Modal dialogs: an action that opens one answers `pending` with the open dialogs (title, message, buttons);
+  reads keep working, and `accept` / `dismiss` answer the dialog.
+- Security as in FxPilot 1.1.1: loopback only, Host and Origin checks against DNS rebinding, token with
+  `token=auto` (deleted on JVM exit), POST with client header, 1 MiB body limit, at most 8 request threads,
+  read-only mode, `Error` answered with 500 `INTERNAL_ERROR`.
+- Deny list (`swingpilot.deny`) that also covers menus, context menus, tabs, accelerators, mnemonics,
+  window-wide key bindings, the default button and robot clicks.
+- Stable `uid` handles that survive popups/dialogs; positional `ref` paths remain for compatibility.
+- Structured error details with candidate components for `NODE_NOT_FOUND`/`NODE_AMBIGUOUS`, and a configurable
+  action timeout (`swingpilot.actionTimeoutMs`).
+- Tree output is capped (`limit`, default 2000) and marked `truncated`; `/health` reports version, uptime and
+  request count.
+- Password fields are never returned and cannot be matched by text.
+
+### MCP server (`swingpilot.jar`, Java 11)
+
+- 38 `swing_*` tools in the profiles core, standard (default) and all; `swing_exec` reaches every operation.
+- Reads and writes run concurrently (read/write lock), while replies keep request order; `swing_retry` refuses
+  UI-changing tools unless `force=true`.
+- Record and replay with `${variables}`; plans carry `planVersion`, malformed plans fail before the first step,
+  and replay results include structured content. Text typed into password fields is stored as `${password}` and
+  must be passed on replay. Replay CLI: `java -jar swingpilot.jar --replay plan.json`.
+- `SWINGPILOT_URL`, `SWINGPILOT_TOKEN`, `SWINGPILOT_TOOLS`, `SWINGPILOT_DANGEROUS`.
+
+### Known limitations
+
+- Refs are positional: when a popup or a second dialog opens, refs fetched before can stop resolving. Fetch a
+  ref right before using it.
+- Window actions (`close`, `dismiss`) and clicks report `done` without checking that a dialog really closed.
+- Cell editors made of a panel with a button that opens a lookup dialog are not supported by table edit; click
+  the cell and the button instead.
+- `swing_click_menu` needs the menu bar set on the root pane; menu bars placed inside a panel are not found.
+- Text fields whose binding commits on Enter or focus loss need an explicit Enter after typing.
+- Dialogs an application opens later through `invokeLater` are not reported with the action's answer.
+- Icons are not reported, so icon-only state (e.g. arrow buttons) is visible only in screenshots.
+
+### Build and tests
+
+- Built with JDK 11 (reference); JDK 12-19 work too. The build fails fast at `validate` on other JDKs
+  (`maven-enforcer-plugin`), because JDK 20+ cannot compile for Java 7 any more.
+- `build.Dockerfile` pins JDK 11, Maven 3.9.16 and Xvfb for a reproducible build without a local JDK 11-19.
+- `-Pheadless` runs unit tests without a display; the default build runs the window tests.
+- SpotBugs, randomized parser/selector tests, a CycloneDX SBOM (`-Psbom`), cosign signatures and
+  build-provenance attestations support release hardening.
+- Agent and demo compiled with `--release 7`.
+- Contract tests over HTTP against the demo on a Java 7 JVM, plus replay of `examples/plans`; the normal build
+  skips them (`-Dcontract.skip=true`), the runners set `-Dcontract.skip=false`.

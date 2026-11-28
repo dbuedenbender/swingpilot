@@ -1,0 +1,10 @@
+target/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+hs_err_pid*
+replay_pid*
+*.log
+dist/
+PLAN.md

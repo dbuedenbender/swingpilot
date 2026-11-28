@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "swingpilot": {
+      "command": "java",
+      "args": [
+        "-jar",
+        "C:\\path\\to\\swingpilot.jar"
+      ],
+      "env": {
+        "SWINGPILOT_URL": "http://127.0.0.1:8766"
+      }
+    }
+  }
+}

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.dbuedenbender</groupId>
+        <artifactId>swingpilot-parent</artifactId>
+        <version>0.1.0</version>
+    </parent>
+
+    <artifactId>swingpilot-contract-tests</artifactId>
+    <packaging>jar</packaging>
+
+    <name>SwingPilot contract tests</name>
+    <description>HTTP tests against a running SwingPilot agent (the demo on a Java 7 JVM); skipped without a target.</description>
+
+    <properties>
+        <!-- Test-only module: the jar goal skips the empty jar, so install must not expect an artifact. -->
+        <maven.install.skip>true</maven.install.skip>
+        <maven.deploy.skip>true</maven.deploy.skip>
+        <!-- The tests need a running demo; run.ps1/run.sh set this to false. -->
+        <contract.skip>true</contract.skip>
+        <!-- Target of the tests; empty skips them. contract-tests/run.ps1 and run.sh start the demo and set these. -->
+        <contract.url></contract.url>
+        <contract.readonlyUrl></contract.readonlyUrl>
+        <contract.tokenDir></contract.tokenDir>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit5.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- Json and TokenFiles only; the tests talk to the agent over HTTP -->
+        <dependency>
+            <groupId>io.github.dbuedenbender</groupId>
+            <artifactId>swingpilot-agent</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!-- No main sources: incremental compilation would look for the missing target/classes. -->
+                    <useIncrementalCompilation>false</useIncrementalCompilation>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <skipTests>${contract.skip}</skipTests>
+                    <systemPropertyVariables>
+                        <swingpilot.contract.url>${contract.url}</swingpilot.contract.url>
+                        <swingpilot.contract.readonlyUrl>${contract.readonlyUrl}</swingpilot.contract.readonlyUrl>
+                        <swingpilot.tokenDir>${contract.tokenDir}</swingpilot.tokenDir>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <skipIfEmpty>true</skipIfEmpty>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

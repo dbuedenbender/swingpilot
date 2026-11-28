@@ -1,0 +1,90 @@
+/*
+ * Copyright 2026 SwingPilot contributors
+ * Derived from FxPilot 1.1.1 (https://github.com/dbuedenbender/fxpilot), Copyright 2026 FxPilot contributors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.dbuedenbender.swingpilot;
+
+import io.github.dbuedenbender.swingpilot.internal.TokenFiles;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+
+/**
+ * Token exchange for {@code swingpilot.token=auto}: the endpoint generates a random token and writes it to
+ * {@code <dir>/<port>.token}, where the MCP server reads it. The directory is per user
+ * ({@code %LOCALAPPDATA%\SwingPilot\ports} on Windows, {@code ~/.swingpilot/ports} elsewhere), and on POSIX
+ * systems the file is readable by the owner only. {@code swingpilot.tokenDir} / {@code SWINGPILOT_TOKEN_DIR}
+ * override the directory.
+ *
+ * <p>The directory itself comes from {@link TokenFiles}, which the MCP server uses as well.
+ */
+final class TokenFile {
+
+    static final String AUTO = "auto";
+
+    private static final char[] HEX = "0123456789abcdef".toCharArray();
+    private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
+
+    private TokenFile() {
+    }
+
+    /** 32 random bytes as 64 hex characters (java.util.Base64 is Java 8). */
+    static String generate() {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        char[] out = new char[bytes.length * 2];
+        for (int k = 0; k < bytes.length; k++) {
+            out[2 * k] = HEX[(bytes[k] >> 4) & 0xF];
+            out[2 * k + 1] = HEX[bytes[k] & 0xF];
+        }
+        return new String(out);
+    }
+
+    static Path path(int port) {
+        return TokenFiles.file(port);
+    }
+
+    static Path write(int port, String token) throws IOException {
+        Path file = path(port);
+        Files.createDirectories(file.getParent());
+        Path temp = Files.createTempFile(file.getParent(), ".token-", ".tmp");
+        try {
+            if (file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+                Files.setPosixFilePermissions(temp, PosixFilePermissions.fromString("rw-------"));
+            }
+            Files.write(temp, token.getBytes(StandardCharsets.UTF_8));
+            try {
+                Files.move(temp, file, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                Files.move(temp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+        return file;
+    }
+
+    static void delete(int port) {
+        try {
+            Files.deleteIfExists(path(port));
+        } catch (IOException e) {
+            System.err.println("[swingpilot] could not delete token file: " + e);
+        }
+    }
+}
