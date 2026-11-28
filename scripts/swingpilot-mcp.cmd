@@ -5,7 +5,7 @@ rem only against a file from the same server. Another SWINGPILOT_VERSION is chec
 rem it, against the .sha256 file attached to the GitHub release next to the jar.
 rem 0.1.0 is not published yet; the zero hash makes the launcher refuse it until pin-release sets the real one.
 set "DEFAULT_VERSION=0.1.0"
-set "DEFAULT_SHA256=0000000000000000000000000000000000000000000000000000000000000000"
+set "DEFAULT_SHA256=679919ed395e0696963e11491b502c61e2098c5163e8baffbae2ab98d17f8b79"
 
 if "%SWINGPILOT_VERSION%"=="" set "SWINGPILOT_VERSION=%DEFAULT_VERSION%"
 set "CACHE_DIR=%LOCALAPPDATA%\SwingPilot"

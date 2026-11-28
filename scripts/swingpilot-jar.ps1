@@ -4,7 +4,7 @@
 # only against a file from the same server. Keep in sync with swingpilot-mcp.cmd and swingpilot-mcp.sh.
 # 0.1.0 is not published yet; the zero hash makes the launcher refuse it until pin-release sets the real one.
 $SwingPilotDefaultVersion = "0.1.0"
-$SwingPilotDefaultSha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+$SwingPilotDefaultSha256 = "679919ed395e0696963e11491b502c61e2098c5163e8baffbae2ab98d17f8b79"
 
 # Returns the path of the cached jar. Another version is checked against $Sha256 or, without it, against the
 # .sha256 file attached to the GitHub release next to the jar.
