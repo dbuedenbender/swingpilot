@@ -64,6 +64,8 @@ First version. Derived from FxPilot 1.1.1 (security release, commit `b3f204f`); 
 - Built with JDK 11 (reference); JDK 12-19 work too. The build fails fast at `validate` on other JDKs
   (`maven-enforcer-plugin`), because JDK 20+ cannot compile for Java 7 any more.
 - `build.Dockerfile` pins JDK 11, Maven 3.9.16 and Xvfb for a reproducible build without a local JDK 11-19.
+- Release bundle (`scripts/build-release.ps1`/`.sh`) contains agent, MCP server, demo, docs, plans, scripts,
+  SBOM and per-file checksums; the release workflow signs jars/SBOM and attests provenance.
 - `-Pheadless` runs unit tests without a display; the default build runs the window tests.
 - SpotBugs, randomized parser/selector tests, a CycloneDX SBOM (`-Psbom`), cosign signatures and
   build-provenance attestations support release hardening.

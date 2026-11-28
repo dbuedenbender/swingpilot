@@ -26,6 +26,9 @@ fi
   find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort | while read -r file; do
     sha256sum "$file"
   done > SHA256SUMS
+  for jar in *.jar; do
+    sha256sum "$jar" | cut -c1-64 > "$jar.sha256"
+  done
 )
 
 rm -f "$root/dist/swingpilot-$version.zip"

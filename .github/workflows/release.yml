@@ -70,4 +70,8 @@ jobs:
           gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1 \
             || gh release create "${GITHUB_REF_NAME}" --draft --title "SwingPilot ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
           gh release upload "${GITHUB_REF_NAME}" "dist/swingpilot-${{ steps.version.outputs.version }}.zip" --clobber
-          gh release upload "${GITHUB_REF_NAME}" dist/${{ steps.version.outputs.version }}/* --clobber
+          gh release upload "${GITHUB_REF_NAME}" dist/${{ steps.version.outputs.version }}/*.jar \
+            dist/${{ steps.version.outputs.version }}/*.sha256 \
+            dist/${{ steps.version.outputs.version }}/*.bundle \
+            dist/${{ steps.version.outputs.version }}/SHA256SUMS \
+            dist/${{ steps.version.outputs.version }}/swingpilot-sbom.json --clobber

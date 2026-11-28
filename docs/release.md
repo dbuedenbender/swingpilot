@@ -54,7 +54,7 @@ GitHub release. Check the draft:
 Then publish the draft and run the installer pin:
 
 ```bat
-scripts\pin-release.cmd 0.1.0
+powershell -File scripts\pin-release.ps1 0.1.0
 ```
 
 After publishing, update `README.md` and `CHANGELOG.md` for the next development version.

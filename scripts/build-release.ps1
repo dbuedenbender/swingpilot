@@ -42,6 +42,10 @@ $hashes = Get-ChildItem $out -File | Where-Object { $_.Name -ne "SHA256SUMS" } |
     "$hash *$($_.Name)"
 }
 Set-Content -Path (Join-Path $out "SHA256SUMS") -Value $hashes -Encoding ASCII
+Get-ChildItem $out -Filter *.jar | ForEach-Object {
+    $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    Set-Content -Path "$($_.FullName).sha256" -Value $hash -Encoding ASCII
+}
 
 $zip = Join-Path $root "dist\swingpilot-$Version.zip"
 if (Test-Path $zip) {
