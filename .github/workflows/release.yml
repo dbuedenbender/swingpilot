@@ -74,4 +74,8 @@ jobs:
             dist/${{ steps.version.outputs.version }}/*.sha256 \
             dist/${{ steps.version.outputs.version }}/*.bundle \
             dist/${{ steps.version.outputs.version }}/SHA256SUMS \
-            dist/${{ steps.version.outputs.version }}/swingpilot-sbom.json --clobber
+            dist/${{ steps.version.outputs.version }}/swingpilot-sbom.json \
+            dist/${{ steps.version.outputs.version }}/README.md \
+            dist/${{ steps.version.outputs.version }}/CHANGELOG.md \
+            dist/${{ steps.version.outputs.version }}/LICENSE \
+            dist/${{ steps.version.outputs.version }}/NOTICE --clobber
