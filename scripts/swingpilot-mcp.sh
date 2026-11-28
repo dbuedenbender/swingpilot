@@ -2,11 +2,9 @@
 set -eu
 
 # SHA-256 of the published default version, so the jar is checked against a value from this repository and not
-# only against a file from the same server. Another SWINGPILOT_VERSION is checked against SWINGPILOT_SHA256 or, without
-# it, against the .sha256 file attached to the GitHub release next to the jar.
-# 0.1.0 is not published yet; the zero hash makes the launcher refuse it until pin-release sets the real one.
+# only against a file from the same server. pin-release updates this after a release.
 DEFAULT_VERSION="0.1.0"
-DEFAULT_SHA256="0000000000000000000000000000000000000000000000000000000000000000"
+DEFAULT_SHA256="679919ed395e0696963e11491b502c61e2098c5163e8baffbae2ab98d17f8b79"
 
 VERSION="${SWINGPILOT_VERSION:-$DEFAULT_VERSION}"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/swingpilot"
