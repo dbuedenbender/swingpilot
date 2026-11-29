@@ -102,7 +102,7 @@ jobs:
           java-version: '11'
       - name: Toolchain and Maven verify on JDK 21
         env:
-          JAVA_HOME: ${{ steps.jdk21.outputs.java-home }}
+          JAVA_HOME: ${{ steps.jdk21.outputs.path }}
         run: |
           export PATH="$JAVA_HOME/bin:$PATH"
           mkdir -p "$HOME/.m2"
@@ -112,7 +112,7 @@ jobs:
             <toolchain>
               <type>jdk</type>
               <provides><version>11</version></provides>
-              <configuration><jdkHome>${{ steps.jdk11.outputs.java-home }}</jdkHome></configuration>
+              <configuration><jdkHome>${{ steps.jdk11.outputs.path }}</jdkHome></configuration>
             </toolchain>
           </toolchains>
           EOF
