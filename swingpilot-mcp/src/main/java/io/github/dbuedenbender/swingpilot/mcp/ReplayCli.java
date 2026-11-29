@@ -38,7 +38,7 @@ final class ReplayCli {
         if (args.length < 2) {
             System.err.println("Usage: java -jar swingpilot.jar --replay <plan.json> "
                     + "[--port <n>] [--delay <ms>] [--continue-on-error] [--retry <n>] "
-                    + "[--screenshot-on-failure] [--report <xml>] [--var key=value]");
+                    + "[--screenshot-on-failure] [--report <xml>] [--var key=value] [--dry-run] [--list-steps]");
             return 2;
         }
         Map<String, Object> a = new LinkedHashMap<>();
@@ -61,6 +61,12 @@ final class ReplayCli {
                         break;
                     case "--screenshot-on-failure":
                         a.put("screenshotOnFailure", true);
+                        break;
+                    case "--dry-run":
+                        a.put("dryRun", true);
+                        break;
+                    case "--list-steps":
+                        a.put("listSteps", true);
                         break;
                     case "--report":
                         a.put("junitReport", args[++i]);

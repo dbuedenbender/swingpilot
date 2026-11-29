@@ -155,6 +155,27 @@ public class SwingPilotServerTest {
     }
 
     @Test
+    public void booleanParametersAreStrict() {
+        Map<String, String> p = new HashMap<>();
+        p.put("yes", "true");
+        p.put("no", " false ");
+        p.put("typo", "yes");
+        assertTrue(Params.bool(p, "yes", false));
+        assertFalse(Params.bool(p, "no", true));
+        assertTrue(Params.bool(p, "missing", true));
+        for (String bad : new String[]{"typo", "1", "0"}) {
+            p.put("value", bad);
+            try {
+                Params.bool(p, "value", false);
+                throw new AssertionError("expected INVALID_VALUE for " + bad);
+            } catch (SwingPilotException e) {
+                assertEquals(400, e.status);
+                assertEquals(Codes.INVALID_VALUE, e.code);
+            }
+        }
+    }
+
+    @Test
     public void operationsEndpointListsReadAndWriteKinds() throws Exception {
         SwingPilotServer.start(0, null);
         RawHttp r = RawHttp.get("/operations");

@@ -35,6 +35,8 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JToggleButton;
 import javax.swing.JTree;
+import javax.swing.ListSelectionModel;
+import javax.swing.KeyStroke;
 import javax.swing.SpinnerDateModel;
 import javax.swing.SpinnerListModel;
 import javax.swing.SpinnerModel;
@@ -59,6 +61,13 @@ final class Actions {
      * because many older apps validate in key listeners. Formatted fields commit their value.
      */
     static void setText(Component c, String text) {
+        setText(c, text, false);
+    }
+
+    /**
+     * Replaces the text and optionally commits it with ENTER, for bindings that write on Enter or focus loss.
+     */
+    static void setText(Component c, String text, boolean commit) {
         if (c instanceof JComboBox && ((JComboBox<?>) c).isEditable()) {
             requireEnabled(c);
             ((JComboBox<?>) c).setSelectedItem(text);
@@ -76,15 +85,25 @@ final class Actions {
         }
         InputOps.dispatchKey(t, new KeyEvent(t, KeyEvent.KEY_RELEASED, System.currentTimeMillis(), 0,
                 KeyEvent.VK_UNDEFINED, KeyEvent.CHAR_UNDEFINED));
+        if (commit) {
+            InputOps.sendKey(t, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
+        }
     }
 
     /** Types character by character at the end of the text, as key events. */
     static void type(Component c, String text) {
+        type(c, text, false);
+    }
+
+    static void type(Component c, String text, boolean commit) {
         JTextComponent t = textComponent(c);
         t.requestFocusInWindow();
         t.setCaretPosition(t.getDocument().getLength());
         for (int i = 0; i < text.length(); i++) {
             InputOps.sendChar(t, text.charAt(i));
+        }
+        if (commit) {
+            InputOps.sendKey(t, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
         }
     }
 
@@ -207,6 +226,10 @@ final class Actions {
         }
         if (c instanceof JList) {
             JList<?> l = (JList<?>) c;
+            if (l.getSelectionMode() == ListSelectionModel.SINGLE_SELECTION && list.size() > 1) {
+                throw new SwingPilotException(400, Codes.INVALID_VALUE,
+                        "the list uses SINGLE_SELECTION; select one index or use a multiple-selection list");
+            }
             int[] arr = new int[list.size()];
             for (int i = 0; i < arr.length; i++) {
                 arr[i] = checkIndex(list.get(i), l.getModel().getSize());
@@ -214,6 +237,10 @@ final class Actions {
             l.setSelectedIndices(arr);
         } else if (c instanceof JTable) {
             JTable t = (JTable) c;
+            if (t.getSelectionModel().getSelectionMode() == ListSelectionModel.SINGLE_SELECTION && list.size() > 1) {
+                throw new SwingPilotException(400, Codes.INVALID_VALUE,
+                        "the table uses SINGLE_SELECTION; select one row or use a multiple-selection table");
+            }
             t.clearSelection();
             for (int row : list) {
                 checkIndex(row, t.getRowCount());

@@ -83,6 +83,17 @@ public class NodeInfoTest {
     }
 
     @Test
+    public void iconOnlyButtonsReportIconMetadata() {
+        javax.swing.ImageIcon icon = new javax.swing.ImageIcon(
+                new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB), "save.png");
+        final javax.swing.JButton button = new javax.swing.JButton(icon);
+        Map<String, Object> info = info(button);
+        Map<?, ?> iconInfo = (Map<?, ?>) info.get("icon");
+        assertEquals("javax.swing.ImageIcon", iconInfo.get("class"));
+        assertEquals("save.png", iconInfo.get("description"));
+    }
+
+    @Test
     public void treeLimitedReportsTruncation() {
         final javax.swing.JPanel panel = new javax.swing.JPanel();
         for (int i = 0; i < 10; i++) {
