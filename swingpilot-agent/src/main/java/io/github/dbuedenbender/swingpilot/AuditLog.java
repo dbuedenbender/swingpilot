@@ -1,0 +1,116 @@
+/*
+ * Copyright 2026 SwingPilot contributors
+ * Derived from FxPilot 1.1.1 (https://github.com/dbuedenbender/fxpilot), Copyright 2026 FxPilot contributors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.dbuedenbender.swingpilot;
+
+import io.github.dbuedenbender.swingpilot.internal.Json;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Optional JSONL audit trail for write requests. Configured with {@code swingpilot.auditFile} /
+ * {@code SWINGPILOT_AUDIT_FILE}; disabled when the value is blank. Only request metadata is logged: never the
+ * token, request body, text field contents or password values.
+ */
+final class AuditLog {
+
+    private static final long MAX_BYTES = 8L * 1024 * 1024;
+
+    private final Path file;
+    private boolean failureLogged;
+
+    AuditLog(String raw) {
+        this.file = Config.isBlank(raw) ? null : Paths.get(raw.trim()).toAbsolutePath();
+    }
+
+    boolean enabled() {
+        return file != null;
+    }
+
+    /** One accepted write request; called after authentication and parameter parsing. */
+    void request(String method, String path, Map<String, String> p) {
+        if (file == null) {
+            return;
+        }
+        Map<String, Object> entry = base("request");
+        entry.put("method", method);
+        entry.put("path", path);
+        putIfPresent(entry, "op", p.get("op"));
+        putIfPresent(entry, "selector", p.get("selector"));
+        putIfPresent(entry, "window", p.get("window"));
+        putIfPresent(entry, "action", p.get("action"));
+        append(entry);
+    }
+
+    /** One failed write request; the message is omitted because it can contain typed text. */
+    void error(String path, String code) {
+        if (file == null) {
+            return;
+        }
+        Map<String, Object> entry = base("error");
+        entry.put("path", path);
+        putIfPresent(entry, "code", code);
+        append(entry);
+    }
+
+    private Map<String, Object> base(String event) {
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("time", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.ROOT).format(new Date()));
+        entry.put("timeMs", System.currentTimeMillis());
+        entry.put("event", event);
+        return entry;
+    }
+
+    private static void putIfPresent(Map<String, Object> entry, String key, String value) {
+        if (!Config.isBlank(value)) {
+            entry.put(key, value);
+        }
+    }
+
+    private synchronized void append(Map<String, Object> entry) {
+        if (file == null) {
+            return;
+        }
+        try {
+            Path parent = file.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            if (Files.exists(file) && Files.size(file) > MAX_BYTES) {
+                Path previous = file.resolveSibling(file.getFileName().toString() + ".1");
+                Files.move(file, previous, StandardCopyOption.REPLACE_EXISTING);
+            }
+            Files.write(file, (Json.write(entry) + "\n").getBytes(StandardCharsets.UTF_8),
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException | RuntimeException e) {
+            if (!failureLogged) {
+                failureLogged = true;
+                System.err.println("[swingpilot] audit log failed for " + file + ": " + e);
+            }
+        }
+    }
+}

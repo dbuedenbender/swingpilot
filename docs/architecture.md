@@ -35,7 +35,7 @@ filter copies only `internal/**` and leaves the endpoint out. If this contract g
 | Selectors | `Selectors`, `ComponentRegistry` (`uid`) |
 | Read model | `NodeInfo`, `TreeInfo`, `CellText`, `WindowInfo`, `Screenshots` |
 | Actions | `Actions`, `InputOps`, `MenuOps`, `TableOps`, `WindowOps` |
-| Security | `DenyList`, `Policy`, `TokenFile` |
+| Security | `DenyList`, `Policy`, `TokenFile`, `AuditLog` |
 | Shared | `internal/Json`, `internal/TokenFiles` |
 
 The agent package is intentionally flat: most classes are package-private, which keeps the API surface small.
@@ -58,5 +58,6 @@ Subpackages would force public classes and widen the API.
 - **Remote access over SSH stdio** – the MCP server runs on the application host and SSH carries its stdio;
   the endpoint stays on loopback and the agent gets no TLS or remote-bind mode. See
   [Remote access](remote-access.md).
-- **One operation registry** – direct endpoints and `/exec` cannot drift apart.
+- **One operation registry** – direct endpoints and `/exec` cannot drift apart. The MCP `swing_exec` tool is
+  disabled by default (`SWINGPILOT_EXEC=true`) so the normal profiles do not expose the raw registry.
 - **Package-private agent** – only the agent and server entry points are public.

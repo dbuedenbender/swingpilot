@@ -47,8 +47,8 @@ SwingPilot is built for the daily work on software that must keep running:
 - let the agent explore screens you did not write yourself;
 - keep regression knowledge in replayable plans instead of manual checklists.
 
-The deny list, read-only mode and `swingpilot.dangerous=false` keep the agent away from printing, posting,
-deleting or other real-world side effects while you build confidence.
+The deny list, read-only mode and `swingpilot.dangerous=false` (the default) keep the agent away from printing,
+posting, deleting or other real-world side effects while you build confidence.
 
 ### Current Swing applications
 
@@ -56,6 +56,7 @@ For new and actively developed Swing applications, SwingPilot is a fast feedback
 
 - ask the agent to walk through a screen, find a control and assert its state;
 - record a smoke test for a release and replay it with `java -jar swingpilot.jar --replay plan.json`;
+  `--list-steps` and `--dry-run` validate variables before any action runs;
 - connect Claude Code, Claude Desktop or another MCP client without vendor lock-in;
 - keep the agent outside the application process – the MCP server is a separate Java 11 process.
 
@@ -67,7 +68,8 @@ For new and actively developed Swing applications, SwingPilot is a fast feedback
 - **No rewrite.** The agent loads into the existing JVM with `-javaagent`; the application itself stays unchanged.
 - **Java 7 as a first-class target.** The agent runs inside old applications; the MCP server runs on Java 11+.
 - **One local endpoint.** Loopback-only HTTP, token, Host/Origin checks, read-only mode and a deny list.
-- **Built for agents.** 38 MCP tools, compact view, stable `uid` handles, structured errors and replayable plans.
+- **Built for agents.** 38 MCP tools (raw `swing_exec` opt-in), compact view, stable `uid` handles, structured
+  errors and replayable plans.
 - **No vendor lock-in.** Plain Java, Apache-2.0, no runtime dependencies in the agent.
 - **A sibling for JavaFX.** [FxPilot](https://github.com/dbuedenbender/fxpilot) does the same for JavaFX.
 
@@ -116,6 +118,10 @@ docker run --rm -v "%CD%:/workspace" -v swingpilot-m2:/root/.m2 swingpilot-build
 ```
 
 On Linux or macOS use `-v "$PWD:/workspace"` instead of `%CD%`.
+
+If Maven itself runs on JDK 20 or newer, keep `JAVA_HOME` there and select a JDK 11 toolchain with
+`-Pjdk11-toolchain`; see [Building with a JDK 11 toolchain](docs/build-toolchain.md). The release workflow still
+uses JDK 11 directly.
 
 The normal build skips the contract tests; `contract-tests/run.ps1` and `run.sh` start the demo and pass
 `-Dcontract.skip=false`.
@@ -187,8 +193,9 @@ ssh -T appuser@apphost /opt/swingpilot/scripts/swingpilot-mcp-ssh.sh
 ```
 
 On a Windows application host use `C:\SwingPilot\scripts\swingpilot-mcp-ssh.cmd`. The wrappers set
-`SWINGPILOT_WORKDIR` (`~/.swingpilot`), use the `standard` profile and `SWINGPILOT_DANGEROUS=false`, and accept
-`SWINGPILOT_JAR`, `SWINGPILOT_JAVA`, `SWINGPILOT_TOKEN` and `SWINGPILOT_TOKEN_DIR`.
+`SWINGPILOT_WORKDIR` (`~/.swingpilot`), use the `standard` profile, `SWINGPILOT_EXEC=false` and
+`SWINGPILOT_DANGEROUS=false`, and accept `SWINGPILOT_JAR`, `SWINGPILOT_JAVA`, `SWINGPILOT_TOKEN` and
+`SWINGPILOT_TOKEN_DIR`.
 
 Register the remote server with the installers:
 
@@ -223,7 +230,7 @@ entry, token handling, file paths and troubleshooting.
 | `swing_wait_for` | core | Waits until a component matches the same checks |
 | `swing_wait_for_window` | standard | Waits for a window whose title contains a text |
 | `swing_click` | core | Click; buttons and menu items via `doClick`, otherwise synthetic mouse events |
-| `swing_set_text`, `swing_type` | core | Replace text, or type it as key events |
+| `swing_set_text`, `swing_type` | core | Replace text, or type it as key events; `commit=true` sends ENTER for bindings that write on Enter/focus loss; `sensitive=true` keeps custom password values out of recordings |
 | `swing_press_key` | core | Key with modifiers to a component or the focus owner |
 | `swing_hotkey` | standard | Key combination such as `CTRL+S` |
 | `swing_select` | core | Item of a combo box, list, table, tree or tab, by visible text or index |
@@ -234,10 +241,10 @@ entry, token handling, file paths and troubleshooting.
 | `swing_context_menu` | standard | Open a context menu and fire an entry |
 | `swing_table` | standard | Read cells or all rows (also of tables that load rows on scrolling), edit, sort, select, scroll |
 | `swing_tab` | standard | Select a tab |
-| `swing_window` | standard | Focus, close, iconify, maximize, move, resize; accept or dismiss a dialog |
+| `swing_window` | standard | Focus, close, iconify, maximize, move, resize; accept or dismiss a dialog; reports `stillOpen` after close/dismiss |
 | `swing_focus`, `swing_selection`, `swing_hover`, `swing_idle` | standard | Focus, multi-selection, hover, wait for the event thread |
 | `swing_robot_click`, `swing_robot_drag` | all | Real mouse at window coordinates |
-| `swing_exec` | core | Any endpoint operation, also those whose tool the profile hides |
+| `swing_exec` | core, opt-in | Any endpoint operation, also those whose tool the profile hides; requires `SWINGPILOT_EXEC=true` |
 | `swing_batch` | core | Several tool calls in one request |
 | `swing_retry` | standard | Repeats a tool call until it succeeds |
 | `swing_record_start`, `swing_record_stop`, `swing_replay` | standard | Record and replay plans |
@@ -290,7 +297,8 @@ Endpoint (system property or environment variable):
 | `swingpilot.token` | `SWINGPILOT_TOKEN` | Required token, or `auto` for a token file |
 | `swingpilot.tokenDir` | `SWINGPILOT_TOKEN_DIR` | Directory of the token files |
 | `swingpilot.readonly` | `SWINGPILOT_READONLY` | `true` rejects every POST |
-| `swingpilot.dangerous` | `SWINGPILOT_DANGEROUS` | `false` disables dangerous operations |
+| `swingpilot.dangerous` | `SWINGPILOT_DANGEROUS` | `true` enables dangerous operations (closing windows, file tools outside the working directory); default `false` |
+| `swingpilot.auditFile` | `SWINGPILOT_AUDIT_FILE` | Optional JSONL audit log for write requests; blank disables it |
 | `swingpilot.notes` | | Notes for the agent, returned by `/health` |
 | `swingpilot.deny` | `SWINGPILOT_DENY` | Comma-separated selectors of components that must not be driven |
 | `swingpilot.strictSelectors` | `SWINGPILOT_STRICT` | `true` rejects actions whose selector matches several components |
@@ -301,10 +309,14 @@ The deny list takes names, types, `text=`, `label=` and `accessible=` selectors,
 child, its menu, the component that opens its context menu, its tab, its accelerator or mnemonic, ENTER on a
 denied default button, or a robot click at its position. An invalid pattern keeps the endpoint from starting.
 
+`swingpilot.auditFile` is optional: it appends one JSONL line per write request with time, path, operation,
+selector, window and action, plus an error line with the stable code. Tokens, request bodies and text field
+contents are never written.
+
 MCP server: `SWINGPILOT_URL` (default `http://127.0.0.1:8766`), `SWINGPILOT_TOKEN`,
-`SWINGPILOT_TOOLS` (`core`, `standard` or `all`, default `standard`) and `SWINGPILOT_DANGEROUS`.
-The launchers read `SWINGPILOT_JAVA` (Java 11+ executable, default `java`); the SSH wrappers also read
-`SWINGPILOT_JAR` and `SWINGPILOT_WORKDIR`.
+`SWINGPILOT_TOOLS` (`core`, `standard` or `all`, default `standard`), `SWINGPILOT_DANGEROUS` (default
+`false`) and `SWINGPILOT_EXEC` (default `false`, enables `swing_exec`). The launchers read `SWINGPILOT_JAVA`
+(Java 11+ executable, default `java`); the SSH wrappers also read `SWINGPILOT_JAR` and `SWINGPILOT_WORKDIR`.
 
 SwingPilot uses its own names and port 8766, so FxPilot (8765) and SwingPilot can run side by side in one agent.
 
@@ -312,6 +324,7 @@ SwingPilot uses its own names and port 8766, so FxPilot (8765) and SwingPilot ca
 
 - [HTTP API](docs/http-api.md) – endpoints, operations, selectors, errors and limits
 - [Architecture](docs/architecture.md) – modules, layers and design decisions
+- [Build with a JDK 11 toolchain](docs/build-toolchain.md) – build on JDK 20+ with an older compiler toolchain
 - [Remote access](docs/remote-access.md) – SSH stdio, token handling, file paths and troubleshooting
 - [Compatibility](docs/compatibility.md) – tested JDKs, operating systems and look-and-feels
 - [Release](docs/release.md) – release checklist and artifact layout

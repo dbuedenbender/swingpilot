@@ -104,6 +104,9 @@ public class SwingPilotServerTest {
         assertEquals("1", health.get("apiVersion"));
         assertTrue(((Number) health.get("uptimeMs")).longValue() >= 0);
         assertTrue(((Number) health.get("requests")).longValue() >= 1);
+        assertEquals(false, health.get("readonly"));
+        assertEquals(false, health.get("token"));
+        assertEquals(false, health.get("audit"));
         assertEquals(200, RawHttp.get("/").status);
     }
 
@@ -152,6 +155,27 @@ public class SwingPilotServerTest {
     }
 
     @Test
+    public void booleanParametersAreStrict() {
+        Map<String, String> p = new HashMap<>();
+        p.put("yes", "true");
+        p.put("no", " false ");
+        p.put("typo", "yes");
+        assertTrue(Params.bool(p, "yes", false));
+        assertFalse(Params.bool(p, "no", true));
+        assertTrue(Params.bool(p, "missing", true));
+        for (String bad : new String[]{"typo", "1", "0"}) {
+            p.put("value", bad);
+            try {
+                Params.bool(p, "value", false);
+                throw new AssertionError("expected INVALID_VALUE for " + bad);
+            } catch (SwingPilotException e) {
+                assertEquals(400, e.status);
+                assertEquals(Codes.INVALID_VALUE, e.code);
+            }
+        }
+    }
+
+    @Test
     public void operationsEndpointListsReadAndWriteKinds() throws Exception {
         SwingPilotServer.start(0, null);
         RawHttp r = RawHttp.get("/operations");
@@ -159,6 +183,24 @@ public class SwingPilotServerTest {
         Map<?, ?> body = (Map<?, ?>) Json.parse(r.body);
         assertEquals(new java.util.ArrayList<Object>(Operations.names(Operations.Kind.READ)), body.get("read"));
         assertEquals(new java.util.ArrayList<Object>(Operations.names(Operations.Kind.WRITE)), body.get("write"));
+    }
+
+    @Test
+    public void auditLogRecordsRequestsAndErrorsWithoutTheBody() throws Exception {
+        Path file = temp.newFile("audit.jsonl").toPath();
+        System.setProperty("swingpilot.auditFile", file.toString());
+        try {
+            SwingPilotServer.start(0, null);
+            RawHttp.post("/click", "selector=missing&text=must-not-be-logged", "X-SwingPilot-Client: test");
+        } finally {
+            System.clearProperty("swingpilot.auditFile");
+        }
+        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        assertEquals(2, lines.size());
+        assertTrue(lines.get(0).contains("\"event\":\"request\""));
+        assertTrue(lines.get(0).contains("\"path\":\"/click\""));
+        assertTrue(lines.get(1).contains("\"event\":\"error\""));
+        assertFalse(lines.get(1).contains("must-not-be-logged"));
     }
 
     @Test
@@ -252,23 +294,25 @@ public class SwingPilotServerTest {
 
     @Test
     public void dangerousSwitchFollowsTheProperty() {
-        System.setProperty("swingpilot.dangerous", "false");
+        SwingPilotServer.start(0, null);
+        assertFalse("disabled by default", Policy.dangerousAllowed());
+        try {
+            Policy.requireDangerous("closing windows");
+            throw new AssertionError("expected DANGEROUS_DISABLED");
+        } catch (SwingPilotException e) {
+            assertEquals(403, e.status);
+            assertEquals("DANGEROUS_DISABLED", e.code);
+        }
+        SwingPilotServer.stop();
+
+        System.setProperty("swingpilot.dangerous", "true");
         try {
             SwingPilotServer.start(0, null);
-            assertFalse(Policy.dangerousAllowed());
-            try {
-                Policy.requireDangerous("closing windows");
-                throw new AssertionError("expected DANGEROUS_DISABLED");
-            } catch (SwingPilotException e) {
-                assertEquals(403, e.status);
-                assertEquals("DANGEROUS_DISABLED", e.code);
-            }
+            assertTrue("explicit opt-in", Policy.dangerousAllowed());
+            Policy.requireDangerous("closing windows");
         } finally {
             System.clearProperty("swingpilot.dangerous");
-            SwingPilotServer.stop();
         }
-        SwingPilotServer.start(0, null);
-        assertTrue("allowed by default", Policy.dangerousAllowed());
     }
 
     @Test

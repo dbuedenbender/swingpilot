@@ -99,6 +99,7 @@ public final class SwingPilotServer {
     private final String token;
     private final boolean tokenFile;
     private final boolean readOnly;
+    private final AuditLog audit;
     private final long startedAt = System.currentTimeMillis();
     private final java.util.concurrent.atomic.AtomicLong requests = new java.util.concurrent.atomic.AtomicLong();
     private volatile String lastErrorCode;
@@ -107,6 +108,7 @@ public final class SwingPilotServer {
         this.tokenFile = TokenFile.AUTO.equalsIgnoreCase(token == null ? "" : token.trim());
         this.token = tokenFile ? TokenFile.generate() : token;
         this.readOnly = Boolean.parseBoolean(Config.get("swingpilot.readonly", "SWINGPILOT_READONLY"));
+        this.audit = new AuditLog(Config.get("swingpilot.auditFile", "SWINGPILOT_AUDIT_FILE"));
         this.server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
         // bounded: UI work is serialized on the EDT anyway, and a client must not create threads without limit
         ThreadPoolExecutor pool = new ThreadPoolExecutor(MAX_HTTP_THREADS, MAX_HTTP_THREADS, 30, TimeUnit.SECONDS,
@@ -179,21 +181,23 @@ public final class SwingPilotServer {
             instance = new SwingPilotServer(port, token);
             DenyList.setDenyPatterns(parsePatterns(Config.get("swingpilot.deny", "SWINGPILOT_DENY")));
             String dangerous = Config.get("swingpilot.dangerous", "SWINGPILOT_DANGEROUS");
-            Policy.setDangerousAllowed(Config.isBlank(dangerous) || Boolean.parseBoolean(dangerous.trim()));
+            Policy.setDangerousAllowed(!Config.isBlank(dangerous) && Boolean.parseBoolean(dangerous.trim()));
             instance.startAsDaemon();
             final int bound = instance.server.getAddress().getPort();
+            final String boundToken = instance.token;
             if (instance.tokenFile) {
                 System.err.println("[swingpilot] token written to " + TokenFile.write(bound, instance.token));
                 // agent mode never calls stop(), so the token file goes away when the JVM ends
                 Thread cleanup = new Thread(new Runnable() {
                     @Override
                     public void run() {
-                        TokenFile.delete(bound);
+                        TokenFile.deleteIfOwned(bound, boundToken);
                     }
                 }, "swingpilot-token-cleanup");
                 Runtime.getRuntime().addShutdownHook(cleanup);
                 instance.tokenCleanup = cleanup;
             }
+            instance.warnIfPermissive();
             System.err.println("[swingpilot] listening on http://127.0.0.1:" + bound);
         } catch (IOException | IllegalArgumentException e) {
             if (instance != null) {
@@ -215,6 +219,18 @@ public final class SwingPilotServer {
         return s == null ? -1 : s.server.getAddress().getPort();
     }
 
+    private void warnIfPermissive() {
+        if (token == null || token.isEmpty()) {
+            System.err.println("[swingpilot] WARNING: no token configured; any local process can drive the UI. "
+                    + "Set token=auto or token=<secret>, or use swingpilot.readonly=true.");
+        }
+        if (Policy.dangerousAllowed()) {
+            System.err.println("[swingpilot] WARNING: dangerous operations are enabled "
+                    + "(swingpilot.dangerous=true); closing windows and file tools outside the working directory "
+                    + "are allowed.");
+        }
+    }
+
     /** Application-specific hints for the SwingPilot client, returned by /health. */
     public static void setNotes(String text) {
         notes = text;
@@ -223,7 +239,7 @@ public final class SwingPilotServer {
     public static synchronized void stop() {
         if (instance != null) {
             if (instance.tokenFile) {
-                TokenFile.delete(instance.server.getAddress().getPort());
+                TokenFile.deleteIfOwned(instance.server.getAddress().getPort(), instance.token);
             }
             if (instance.tokenCleanup != null) {
                 try {
@@ -257,6 +273,7 @@ public final class SwingPilotServer {
         if (instance != null) {
             instance.requests.incrementAndGet();
         }
+        String requestPath = ex.getRequestURI().getPath();
         try {
             if (!fromLoopbackClient(ex) || !authorized(ex)) {
                 return;
@@ -267,12 +284,15 @@ public final class SwingPilotServer {
                 return;
             }
             if (readOnly && isPost(ex)) {
+                audit.error(requestPath, Codes.READ_ONLY);
                 sendJson(ex, 403, error(Codes.READ_ONLY, "Endpoint is read-only (swingpilot.readonly=true)"));
                 return;
             }
             final Map<String, String> p = params(ex);
-            String path = ex.getRequestURI().getPath();
-            switch (path) {
+            if (isPost(ex)) {
+                audit.request(method, requestPath, p);
+            }
+            switch (requestPath) {
                 case "/":
                 case "/health":
                     sendJson(ex, 200, Edt.query(new Callable<Object>() {
@@ -291,7 +311,7 @@ public final class SwingPilotServer {
                     }));
                     break;
                 case "/tree": {
-                    final boolean full = Boolean.parseBoolean(p.get("full"));
+                    final boolean full = Params.bool(p, "full", false);
                     final int maxDepth = Params.intParam(p, "maxDepth", 50, 1, 200);
                     final int limit = Params.intParam(p, "limit", 2000, 1, 20000);
                     sendJson(ex, 200, Edt.query(new Callable<Object>() {
@@ -370,9 +390,9 @@ public final class SwingPilotServer {
                     break;
                 }
                 default: {
-                    String operation = ACTION_ROUTES.get(path);
+                    String operation = ACTION_ROUTES.get(requestPath);
                     if (operation == null) {
-                        sendJson(ex, 404, error(Codes.UNKNOWN_ENDPOINT, "unknown endpoint " + path));
+                        sendJson(ex, 404, error(Codes.UNKNOWN_ENDPOINT, "unknown endpoint " + requestPath));
                         break;
                     }
                     Operations.Operation op = Operations.get(operation);
@@ -384,13 +404,16 @@ public final class SwingPilotServer {
             }
         } catch (SwingPilotException e) {
             lastErrorCode = e.code;
+            audit.error(requestPath, e.code);
             sendError(ex, e.status, e.code, e.getMessage(), e.details);
         } catch (NumberFormatException e) {
             lastErrorCode = Codes.INVALID_NUMBER;
+            audit.error(requestPath, Codes.INVALID_NUMBER);
             sendError(ex, 400, Codes.INVALID_NUMBER, "invalid number: " + e.getMessage(), null);
         } catch (Exception | LinkageError | StackOverflowError e) {
             // an Error would otherwise close the connection without any response
             lastErrorCode = Codes.INTERNAL_ERROR;
+            audit.error(requestPath, Codes.INTERNAL_ERROR);
             sendError(ex, 500, Codes.INTERNAL_ERROR, e.toString(), null);
         } finally {
             ex.close();
@@ -408,6 +431,10 @@ public final class SwingPilotServer {
         m.put("headless", GraphicsEnvironment.isHeadless());
         m.put("uptimeMs", System.currentTimeMillis() - instance.startedAt);
         m.put("requests", instance.requests.get());
+        m.put("readonly", instance.readOnly);
+        m.put("dangerous", Policy.dangerousAllowed());
+        m.put("token", instance.token != null && !instance.token.isEmpty());
+        m.put("audit", instance.audit.enabled());
         if (instance.lastErrorCode != null) {
             m.put("lastError", instance.lastErrorCode);
         }

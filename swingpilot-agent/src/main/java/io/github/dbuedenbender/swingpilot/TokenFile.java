@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.security.MessageDigest;
 
 /**
  * Token exchange for {@code swingpilot.token=auto}: the endpoint generates a random token and writes it to
@@ -83,6 +84,29 @@ final class TokenFile {
     static void delete(int port) {
         try {
             Files.deleteIfExists(path(port));
+        } catch (IOException e) {
+            System.err.println("[swingpilot] could not delete token file: " + e);
+        }
+    }
+
+    /**
+     * Deletes the token file only when it still contains this server's token. A late shutdown hook of an old
+     * JVM on the same port must not remove the token file of a newer instance.
+     */
+    static void deleteIfOwned(int port, String token) {
+        if (token == null || token.isEmpty()) {
+            return;
+        }
+        Path file = path(port);
+        try {
+            if (!Files.isRegularFile(file)) {
+                return;
+            }
+            String stored = new String(Files.readAllBytes(file), StandardCharsets.UTF_8).trim();
+            if (MessageDigest.isEqual(stored.getBytes(StandardCharsets.UTF_8),
+                    token.getBytes(StandardCharsets.UTF_8))) {
+                Files.deleteIfExists(file);
+            }
         } catch (IOException e) {
             System.err.println("[swingpilot] could not delete token file: " + e);
         }

@@ -84,6 +84,41 @@ jobs:
       - name: Window tests with ${{ matrix.laf }}
         run: xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B -pl swingpilot-agent -am test -Dtest.laf=${{ matrix.laf }} -Djacoco.skip=true
 
+  jdk-toolchain:
+    # Maven runs on JDK 21 while the compiler uses a JDK 11 toolchain for the Java 7 agent and demo.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - id: jdk21
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - id: jdk11
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '11'
+      - name: Toolchain and Maven verify on JDK 21
+        env:
+          JAVA_HOME: ${{ steps.jdk21.outputs.path }}
+        run: |
+          export PATH="$JAVA_HOME/bin:$PATH"
+          mkdir -p "$HOME/.m2"
+          cat > "$HOME/.m2/toolchains.xml" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <toolchains>
+            <toolchain>
+              <type>jdk</type>
+              <provides><version>11</version></provides>
+              <configuration><jdkHome>${{ steps.jdk11.outputs.path }}</jdkHome></configuration>
+            </toolchain>
+          </toolchains>
+          EOF
+          java -version
+          xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B -Pjdk11-toolchain verify
+
   contract:
     # The demo runs on a real Java 7 JVM with the agent; the contract tests and the plan replays run from JDK 11.
     # actions/setup-java no longer serves Zulu 7, so the pinned Azul tarball is downloaded and checksum-verified.

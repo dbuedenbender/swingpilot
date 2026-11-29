@@ -18,7 +18,9 @@ package io.github.dbuedenbender.swingpilot.mcp;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
@@ -73,6 +75,13 @@ class ToolHandlersTest {
     @Test
     void screenshotDiffRequiresABaseline() {
         rpcError(() -> ToolHandlers.screenshotDiff(Map.of(), "http://127.0.0.1:1"));
+    }
+
+    @Test
+    void screenshotDiffRejectsABaselineOutsideTheWorkingDirectoryWhenDangerousIsOff(@TempDir Path outside) {
+        ToolCatalog.configure(ToolCatalog.Profile.ALL, false);
+        assertThrows(ToolError.class, () -> ToolHandlers.screenshotDiff(
+                Map.of("baseline", outside.resolve("base.png").toString()), "http://127.0.0.1:1"));
     }
 
     @Test

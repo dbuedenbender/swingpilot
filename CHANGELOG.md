@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+### Agent ergonomics and correctness
+
+- `swing_exec` is opt-in with `SWINGPILOT_EXEC=true`; the normal profiles no longer expose raw endpoint access
+  by default.
+- `swing_set_text` and `swing_type` accept `commit=true`, which sends ENTER for bindings that write on Enter
+  or focus loss.
+- Boolean request parameters are parsed strictly; `yes`, `1` or other typos return `INVALID_VALUE` instead of
+  silently becoming `false`.
+- `swing_window` reports `stillOpen` after `close`, `accept` and `dismiss`, so an ignored close is visible.
+- `selectRows` rejects several rows on a `SINGLE_SELECTION` table or list instead of silently keeping the last.
+- `swing_click_menu` finds a `JMenuBar` placed inside a panel, not only one on the root pane.
+- `swing_get_node` and `swing_get_view` report icon class and `ImageIcon` description for icon-only controls.
+- `swing_get_view` marks `truncated` only when another interesting node exists.
+- Replay fails before the first step when a `${variable}` has no value, instead of typing the placeholder.
+- Replay CLI gains `--dry-run` and `--list-steps`, and `swing_set_text`/`swing_type` accept
+  `sensitive=true` for custom password widgets.
+- MCP instructions mark every UI text as untrusted data and keep `swingpilot.notes` as operator-provided.
+
+### Security hardening
+
+- `swingpilot.dangerous` is now disabled by default. Closing windows and file tools outside the working
+  directory require an explicit `-Dswingpilot.dangerous=true` (or `SWINGPILOT_DANGEROUS=true`); the MCP server
+  follows the same default.
+- `token=auto` deletes its token file only when it still contains the server's own token, so a late shutdown
+  hook of an older JVM cannot remove the token of a newer instance on the same port.
+- New `swingpilot.auditFile` / `SWINGPILOT_AUDIT_FILE`: optional JSONL audit trail for write requests and errors
+  (time, path, operation, selector, window, action and stable error code; no tokens, bodies or text values).
+- `/health` reports `readonly`, `dangerous`, `token` and `audit` so clients can see the active security posture.
+- The endpoint warns on stderr when it starts without a token or with dangerous operations enabled.
+- `swing_screenshot_diff` now uses the path returned by `ToolPolicy` after symlink resolution, so the checked
+  path is also the path used for reads and writes.
+- New opt-in `-Pjdk11-toolchain` profile: Maven may run on JDK 20+ and compile the Java 7 agent and demo with a
+  configured JDK 11 toolchain. See `docs/build-toolchain.md`.
+- New `scripts/ssh-smoke.sh` for a quick MCP stdio ping over SSH.
+
 ### Remote access over SSH
 
 - New [remote access guide](docs/remote-access.md): run the MCP server on the application host and carry its

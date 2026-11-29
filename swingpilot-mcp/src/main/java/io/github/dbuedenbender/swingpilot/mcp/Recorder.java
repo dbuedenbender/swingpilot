@@ -110,6 +110,9 @@ final class Recorder {
         Map<?, ?> passwordField = passwordFieldOf(result);
         if (passwordField != null) {
             redact(recorded, "${" + secretName(passwordField, firstText(recorded)) + "}");
+        } else if (Boolean.TRUE.equals(recorded.get("sensitive")) && firstText(recorded) != null) {
+            // Custom password widgets are not JPasswordField; the caller can mark the value sensitive explicitly.
+            redact(recorded, "${" + secretName(null, firstText(recorded)) + "}");
         }
         Map<String, Object> step = new LinkedHashMap<>();
         step.put("tool", tool);
@@ -162,12 +165,12 @@ final class Recorder {
      * typed.
      */
     private static String secretName(Map<?, ?> node, String text) {
-        String key = node.get("ref") + "\u0000" + text;
+        String key = (node == null ? "sensitive" : node.get("ref")) + "\u0000" + text;
         String known = secrets.get(key);
         if (known != null) {
             return known;
         }
-        Object id = node.get("name");
+        Object id = node == null ? null : node.get("name");
         String base = id != null && String.valueOf(id).matches("[A-Za-z0-9_.-]+") ? String.valueOf(id) : "password";
         String name = base;
         for (int n = 2; secrets.containsValue(name); n++) {

@@ -46,6 +46,7 @@ They use these variables:
 | `SWINGPILOT_WORKDIR` | `~/.swingpilot` | Working directory for plans, baselines and reports; relative tool paths resolve here. |
 | `SWINGPILOT_URL` | `http://127.0.0.1:8766` | Endpoint of the application on the application host. |
 | `SWINGPILOT_TOOLS` | `standard` | Tool profile (`core`, `standard` or `all`). |
+| `SWINGPILOT_EXEC` | `false` | Enables the raw `swing_exec` tool. |
 | `SWINGPILOT_DANGEROUS` | `false` | The remote wrapper disables closing windows and confines file tools to the working directory unless this is explicitly set. |
 | `SWINGPILOT_TOKEN` | unset | Static token when the application does not use `token=auto`. |
 | `SWINGPILOT_TOKEN_DIR` | per-user default | Directory of the token file when the application uses a custom `token=auto` directory. |
@@ -220,8 +221,27 @@ Do not forward the port to `0.0.0.0`; binding the local side to `127.0.0.1` is e
 - Run the MCP server and the application as the same least-privileged user, or use a static token.
 - Keep the wrapper's default `SWINGPILOT_DANGEROUS=false` unless the workflow needs closing windows or files
   outside the working directory.
+- Set `swingpilot.auditFile` on the application host when you need a record of remote write actions; the log
+  stays on that host.
 - Treat SSH access as equivalent to sitting at the application's keyboard. Restrict who can use the key.
 - Java 7 is end-of-life; SSH protects the transport, not the target JVM.
+
+## Smoke test
+
+The repository includes a small check for the stdio path. It does not need the application to be running; a
+successful ping only proves that SSH and the MCP server work:
+
+```sh
+scripts/ssh-smoke.sh appuser@apphost /opt/swingpilot/scripts/swingpilot-mcp-ssh.sh
+```
+
+Expected:
+
+```text
+[swingpilot] MCP stdio ping OK via appuser@apphost
+```
+
+After the ping, call `swing_health` from the agent to test the endpoint and the token.
 
 ## Troubleshooting
 

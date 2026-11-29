@@ -6,7 +6,8 @@
   so newer JDKs cannot build the agent. The parent POM enforces `11 <= JDK < 20` in `validate` and fails with a
   message that points at the build container, rather than letting `javac` fail later.
 - `mvnw.cmd clean verify` (Windows) or `./mvnw clean verify` builds all modules and runs the tests and the
-  coverage gates.
+  coverage gates. If Maven runs on JDK 20+, use a JDK 11 toolchain: `./mvnw -Pjdk11-toolchain clean verify`
+  (see [Build with a JDK 11 toolchain](docs/build-toolchain.md)).
 - Without a display: `./mvnw -Pheadless verify` runs the unit tests only (the window tests are tagged `UiTest`)
   and uses a lower coverage gate. `-Dtest.laf=javax.swing.plaf.nimbus.NimbusLookAndFeel` runs the window tests
   with another look and feel.
