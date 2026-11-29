@@ -109,7 +109,7 @@ set JAVA_HOME=C:\path\to\jdk-11
 mvnw.cmd clean verify
 ```
 
-Without a JDK 11-19 on the machine, the pinned build container (JDK 11, Maven 3.9.16 and Xvfb for the window
+Without a JDK 11-19 on the machine, the pinned build container (JDK 11, Maven 3.10.2 and Xvfb for the window
 tests) runs the same build:
 
 ```bat
