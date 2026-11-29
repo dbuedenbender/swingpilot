@@ -8,7 +8,7 @@ The agent endpoint listens on `127.0.0.1` only. Every request needs the `Host` h
 
 | Path | Query | Result |
 |---|---|---|
-| `/health` | – | Status, version, Java, look and feel, windows, notes, uptime, request count |
+| `/health` | – | Status, version, Java, look and feel, windows, notes, uptime, request count and the `readonly`, `dangerous`, `token` and `audit` switches |
 | `/windows` | – | Showing windows with index, uid, type, title, owner, bounds |
 | `/tree` | `window`, `selector`, `within`, `nth`, `full`, `maxDepth`, `limit` | Component tree; `truncated` when the node budget is reached |
 | `/view` | `window`, `maxDepth`, `limit` | Compact flat component list |

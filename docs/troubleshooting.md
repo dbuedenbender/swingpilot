@@ -32,6 +32,13 @@ The listener did not return within the configured timeout (default 2 s). If `dia
 dialog first; otherwise wait and read the UI (`swing_idle`, `swing_get_view`, screenshot). Increase
 `swingpilot.actionTimeoutMs` for slow legacy listeners.
 
+## Audit log
+
+- No file is created unless `swingpilot.auditFile` / `SWINGPILOT_AUDIT_FILE` is set.
+- The endpoint writes JSONL lines for write requests and errors; a failure is reported once on stderr.
+- Tokens, request bodies, `text` and `value` parameters are intentionally not logged.
+- The file rotates to `<name>.1` when it exceeds 8 MiB.
+
 ## Remote SSH
 
 - The MCP client reports a JSON parse error or the connection closes immediately: something wrote to stdout.

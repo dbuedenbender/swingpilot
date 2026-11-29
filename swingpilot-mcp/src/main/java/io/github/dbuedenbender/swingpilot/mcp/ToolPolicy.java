@@ -29,7 +29,7 @@ import java.util.Map;
  */
 final class ToolPolicy {
 
-    private static volatile boolean dangerousAllowed = !"false".equalsIgnoreCase(
+    private static volatile boolean dangerousAllowed = "true".equalsIgnoreCase(
             String.valueOf(System.getenv("SWINGPILOT_DANGEROUS")).trim());
 
     private ToolPolicy() {

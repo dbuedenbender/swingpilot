@@ -52,13 +52,13 @@ final class ImageTools {
         if (baselineArg == null || String.valueOf(baselineArg).isBlank()) {
             throw new RpcError(-32602, "baseline is required (path to a PNG file)");
         }
-        Path baseline = Path.of(String.valueOf(baselineArg));
-        if (Boolean.TRUE.equals(a.get("update")) || !Files.exists(baseline)) {
-            ToolPolicy.writablePath(baseline.toString());
-        } else {
-            ToolPolicy.readablePath(baseline.toString());
-        }
         boolean update = Boolean.TRUE.equals(a.get("update"));
+        Path requested = Path.of(String.valueOf(baselineArg));
+        // Use the path ToolPolicy returns: with SWINGPILOT_DANGEROUS=false it resolves symlinks and the file
+        // operation must use exactly the path that was checked.
+        Path baseline = update || !Files.exists(requested)
+                ? ToolPolicy.writablePath(requested.toString())
+                : ToolPolicy.readablePath(requested.toString());
         double tolerance = a.get("tolerance") instanceof Number ? ((Number) a.get("tolerance")).doubleValue() : 0.01;
         HttpResponse<byte[]> r = EndpointClient.http().send(
                 EndpointClient.request("/screenshot", ToolHandlers.withSelector(a, "window"), false, base),
