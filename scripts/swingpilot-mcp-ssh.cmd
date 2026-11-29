@@ -9,6 +9,7 @@ setlocal
 
 if "%SWINGPILOT_URL%"=="" set "SWINGPILOT_URL=http://127.0.0.1:8766"
 if "%SWINGPILOT_TOOLS%"=="" set "SWINGPILOT_TOOLS=standard"
+if "%SWINGPILOT_EXEC%"=="" set "SWINGPILOT_EXEC=false"
 if "%SWINGPILOT_DANGEROUS%"=="" set "SWINGPILOT_DANGEROUS=false"
 
 if "%SWINGPILOT_WORKDIR%"=="" set "SWINGPILOT_WORKDIR=%USERPROFILE%\.swingpilot"

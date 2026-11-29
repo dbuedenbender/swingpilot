@@ -311,7 +311,7 @@ public final class SwingPilotServer {
                     }));
                     break;
                 case "/tree": {
-                    final boolean full = Boolean.parseBoolean(p.get("full"));
+                    final boolean full = Params.bool(p, "full", false);
                     final int maxDepth = Params.intParam(p, "maxDepth", 50, 1, 200);
                     final int limit = Params.intParam(p, "limit", 2000, 1, 20000);
                     sendJson(ex, 200, Edt.query(new Callable<Object>() {

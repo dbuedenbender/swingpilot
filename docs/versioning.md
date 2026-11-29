@@ -23,8 +23,8 @@ should not.
 
 - Supported protocol versions are listed in `SwingPilotMcpServer.SUPPORTED_PROTOCOLS`.
 - Tool schemas may gain optional properties in a minor release; required properties and tool names are stable.
-- `SWINGPILOT_TOOLS` profiles decide discoverability only, not security. `swing_exec` intentionally reaches all
-  endpoint operations.
+- `SWINGPILOT_TOOLS` profiles decide discoverability only, not security. `swing_exec` is disabled by default;
+  `SWINGPILOT_EXEC=true` enables it, and it then intentionally reaches all endpoint operations.
 
 ## Plans
 

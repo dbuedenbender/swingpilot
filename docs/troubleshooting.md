@@ -32,6 +32,21 @@ The listener did not return within the configured timeout (default 2 s). If `dia
 dialog first; otherwise wait and read the UI (`swing_idle`, `swing_get_view`, screenshot). Increase
 `swingpilot.actionTimeoutMs` for slow legacy listeners.
 
+## A text field does not commit
+
+Legacy bindings often write on ENTER or focus loss. Use `swing_set_text` or `swing_type` with `commit=true`, or
+send `swing_press_key key=ENTER` afterwards.
+
+## A window action reports done but the window is still open
+
+Check `stillOpen` in the response of `swing_window action=close`, `accept` or `dismiss`. A close listener with
+`DO_NOTHING_ON_CLOSE` or a validation failure keeps the window open.
+
+## `swing_exec` is not available
+
+`swing_exec` is opt-in: set `SWINGPILOT_EXEC=true` in the MCP server environment. The direct HTTP `/exec`
+endpoint still reaches every operation when the endpoint itself is reachable.
+
 ## Audit log
 
 - No file is created unless `swingpilot.auditFile` / `SWINGPILOT_AUDIT_FILE` is set.
