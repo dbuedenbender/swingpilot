@@ -10,7 +10,8 @@ compiler         JDK 11 toolchain from ~/.m2/toolchains.xml
 result           classes for Java 7 (agent, demo) and Java 11 (MCP server)
 ```
 
-This is an opt-in profile. CI and the release workflow keep building with JDK 11 directly.
+This is an opt-in profile. The main CI build and the release workflow keep building with JDK 11 directly; a
+separate CI job validates the JDK 21 + JDK 11 toolchain path.
 
 ## Install JDK 11
 
@@ -64,7 +65,8 @@ The profile:
 - runs tests on the Maven JVM (the test classes remain Java 7/11 bytecode).
 
 The release workflow still uses `./mvnw -B -Psbom clean verify` on JDK 11; do not use this profile for a release
-unless its output has been checked separately.
+unless its output has been checked separately. The `jdk-toolchain` CI job runs this profile on JDK 21 with a
+JDK 11 toolchain.
 
 ## Troubleshooting
 
