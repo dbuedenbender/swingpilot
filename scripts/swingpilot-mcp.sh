@@ -63,4 +63,4 @@ if [ ! -f "$JAR" ]; then
     trap - EXIT
 fi
 
-exec java -jar "$JAR"
+exec "${SWINGPILOT_JAVA:-java}" -jar "$JAR"

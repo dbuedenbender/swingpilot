@@ -169,6 +169,44 @@ Start with `swingpilot.readonly=true` against a test system: the agent can then 
 actions, put buttons with real-world effects (printing, posting, deleting) on the deny list and describe them in
 `swingpilot.notes`, which `swing_health` shows to the agent.
 
+## Remote access over SSH
+
+The endpoint stays on `127.0.0.1`. To drive an application on another machine, run the MCP server on that
+machine and carry its stdio protocol over SSH; no endpoint port is exposed and the Java 7 agent needs no HTTPS:
+
+```text
+Claude/IDE  -- ssh stdio -->  swingpilot.jar on the app host  -- HTTP 127.0.0.1 -->  agent
+```
+
+The application host needs OpenSSH, Java 11+ for the MCP server and the release jar. Its `java` may still be
+Java 7 for the application; point the wrapper at the JDK 11 executable with `SWINGPILOT_JAVA`. Start the MCP
+server through the wrapper, not by opening the endpoint port:
+
+```sh
+ssh -T appuser@apphost /opt/swingpilot/scripts/swingpilot-mcp-ssh.sh
+```
+
+On a Windows application host use `C:\SwingPilot\scripts\swingpilot-mcp-ssh.cmd`. The wrappers set
+`SWINGPILOT_WORKDIR` (`~/.swingpilot`), use the `standard` profile and `SWINGPILOT_DANGEROUS=false`, and accept
+`SWINGPILOT_JAR`, `SWINGPILOT_JAVA`, `SWINGPILOT_TOKEN` and `SWINGPILOT_TOKEN_DIR`.
+
+Register the remote server with the installers:
+
+```bat
+scripts\install-claude-code-ssh.ps1 -SshHost appuser@apphost
+scripts\install-claude-desktop-ssh.ps1 -SshHost appuser@apphost
+```
+
+Use `-T` (no PTY) and key authentication, verify the host key, and keep stdout clean: a shell profile or MOTD
+that prints to stdout corrupts the JSON-RPC stream. If the application and the MCP server run as the same user,
+`token=auto` works unchanged; otherwise use the same static token on both sides. Plans, baselines and reports
+are written on the application host; use the port-forwarding variant in
+[Remote access](docs/remote-access.md) when they must stay local.
+
+Do not bind the endpoint to a network interface or publish its port. See
+[Remote access over SSH](docs/remote-access.md) for the SSH configuration, a restricted `authorized_keys`
+entry, token handling, file paths and troubleshooting.
+
 ## Tools
 
 | Tool | Profile | What it does |
@@ -265,6 +303,8 @@ denied default button, or a robot click at its position. An invalid pattern keep
 
 MCP server: `SWINGPILOT_URL` (default `http://127.0.0.1:8766`), `SWINGPILOT_TOKEN`,
 `SWINGPILOT_TOOLS` (`core`, `standard` or `all`, default `standard`) and `SWINGPILOT_DANGEROUS`.
+The launchers read `SWINGPILOT_JAVA` (Java 11+ executable, default `java`); the SSH wrappers also read
+`SWINGPILOT_JAR` and `SWINGPILOT_WORKDIR`.
 
 SwingPilot uses its own names and port 8766, so FxPilot (8765) and SwingPilot can run side by side in one agent.
 
@@ -272,6 +312,7 @@ SwingPilot uses its own names and port 8766, so FxPilot (8765) and SwingPilot ca
 
 - [HTTP API](docs/http-api.md) – endpoints, operations, selectors, errors and limits
 - [Architecture](docs/architecture.md) – modules, layers and design decisions
+- [Remote access](docs/remote-access.md) – SSH stdio, token handling, file paths and troubleshooting
 - [Compatibility](docs/compatibility.md) – tested JDKs, operating systems and look-and-feels
 - [Release](docs/release.md) – release checklist and artifact layout
 - [Versioning](docs/versioning.md) – SemVer, public API, HTTP/MCP/plan compatibility

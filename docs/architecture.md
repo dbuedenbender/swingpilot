@@ -55,5 +55,8 @@ Subpackages would force public classes and widen the API.
 - **Java 7 agent** so old applications can load it unchanged; Java 11 for the MCP process.
 - **No dependencies in the agent** – custom `Json` and `com.sun.net.httpserver` keep the injected jar small.
 - **Loopback + token + Host/Origin checks** – the endpoint is local, but not reachable from web pages.
+- **Remote access over SSH stdio** – the MCP server runs on the application host and SSH carries its stdio;
+  the endpoint stays on loopback and the agent gets no TLS or remote-bind mode. See
+  [Remote access](remote-access.md).
 - **One operation registry** – direct endpoints and `/exec` cannot drift apart.
 - **Package-private agent** – only the agent and server entry points are public.

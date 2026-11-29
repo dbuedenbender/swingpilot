@@ -26,6 +26,31 @@ Read-only mode rejects POSTs, but read operations can still have side effects in
 
 Use a token whenever other users or processes on the machine are not trusted.
 
+## Remote access
+
+The endpoint is loopback-only by design. Do not bind it to a network interface or publish its port. For a
+remote application, run the MCP server on the application host and carry its stdio protocol over SSH; the
+endpoint then stays on `127.0.0.1` and SSH provides encryption and user authentication. See
+[Remote access](docs/remote-access.md).
+
+For SSH operation:
+
+- verify the host key before the MCP client starts `ssh`;
+- use key authentication, `-T`/`RequestTTY no` and `BatchMode yes`;
+- keep stdout clean: a shell profile, MOTD or `echo` on stdout corrupts the JSON-RPC stream;
+- restrict the key with a forced command and `no-agent-forwarding,no-port-forwarding,no-pty`;
+- run the application and the MCP server as the same least-privileged user, or configure the same static token
+  on both sides (or a shared token directory);
+- keep the SSH wrapper's `SWINGPILOT_DANGEROUS=false` unless closing windows or files outside the working
+  directory are explicitly required.
+
+SSH access is equivalent to sitting at the application's keyboard. Treat the key and the remote account with
+the same care as the desktop session.
+
+The agent has no HTTPS server, no remote bind, no client certificates and no per-token scopes. A direct
+network endpoint would therefore not be safe. The MCP server is stdio-only; there is no MCP HTTP/SSE transport
+and no OAuth support.
+
 ## Residual risk: Java 7
 
 Target applications on Java 7 get no security updates from Oracle or most OpenJDK vendors. SwingPilot opens

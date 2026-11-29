@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Remote access over SSH
+
+- New [remote access guide](docs/remote-access.md): run the MCP server on the application host and carry its
+  stdio protocol over SSH, so the endpoint stays on `127.0.0.1` and needs no HTTPS.
+- New wrappers `scripts/swingpilot-mcp-ssh.sh`/`.cmd` set a working directory, the `standard` profile and
+  `SWINGPILOT_DANGEROUS=false`, and accept `SWINGPILOT_JAVA`, `SWINGPILOT_JAR` and `SWINGPILOT_WORKDIR`.
+- New `scripts/install-claude-code-ssh.ps1`/`.cmd` and `scripts/install-claude-desktop-ssh.ps1`/`.cmd` register
+  the MCP server as an SSH stdio command.
+- The launchers `swingpilot-mcp.sh`/`.cmd` honor `SWINGPILOT_JAVA`, so the MCP server can use JDK 11+ while the
+  target application keeps its Java 7 runtime.
+- No endpoint or protocol change: the agent still binds to loopback and all remote file operations are relative
+  to the MCP server's working directory.
+
 ## 0.1.0 (2026-11-28)
 
 First version. Derived from FxPilot 1.1.1 (security release, commit `b3f204f`); see NOTICE.
