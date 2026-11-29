@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Agent ergonomics and correctness
+
+- `swing_exec` is opt-in with `SWINGPILOT_EXEC=true`; the normal profiles no longer expose raw endpoint access
+  by default.
+- `swing_set_text` and `swing_type` accept `commit=true`, which sends ENTER for bindings that write on Enter
+  or focus loss.
+- Boolean request parameters are parsed strictly; `yes`, `1` or other typos return `INVALID_VALUE` instead of
+  silently becoming `false`.
+- `swing_window` reports `stillOpen` after `close`, `accept` and `dismiss`, so an ignored close is visible.
+- `selectRows` rejects several rows on a `SINGLE_SELECTION` table or list instead of silently keeping the last.
+- `swing_click_menu` finds a `JMenuBar` placed inside a panel, not only one on the root pane.
+- `swing_get_node` and `swing_get_view` report icon class and `ImageIcon` description for icon-only controls.
+- `swing_get_view` marks `truncated` only when another interesting node exists.
+- Replay fails before the first step when a `${variable}` has no value, instead of typing the placeholder.
+- Replay CLI gains `--dry-run` and `--list-steps`, and `swing_set_text`/`swing_type` accept
+  `sensitive=true` for custom password widgets.
+- MCP instructions mark every UI text as untrusted data and keep `swingpilot.notes` as operator-provided.
+
 ### Security hardening
 
 - `swingpilot.dangerous` is now disabled by default. Closing windows and file tools outside the working

@@ -87,6 +87,9 @@ final class ToolCatalog {
     }
 
     private static volatile Profile profile = parseProfile(System.getenv("SWINGPILOT_TOOLS"));
+    /** swing_exec is a powerful escape hatch; it is opt-in so the normal profiles stay small and reviewable. */
+    private static volatile boolean execAllowed = "true".equalsIgnoreCase(
+            String.valueOf(System.getenv("SWINGPILOT_EXEC")).trim());
 
     private ToolCatalog() {
     }
@@ -103,14 +106,23 @@ final class ToolCatalog {
         }
     }
 
-    /** For tests; the server reads SWINGPILOT_TOOLS and SWINGPILOT_DANGEROUS at startup. */
+    /** For tests; the server reads SWINGPILOT_TOOLS, SWINGPILOT_DANGEROUS and SWINGPILOT_EXEC at startup. */
     static void configure(Profile newProfile, boolean allowDangerous) {
+        configure(newProfile, allowDangerous, true);
+    }
+
+    static void configure(Profile newProfile, boolean allowDangerous, boolean allowExec) {
         profile = newProfile;
+        execAllowed = allowExec;
         ToolPolicy.configure(allowDangerous);
     }
 
     static Profile profile() {
         return profile;
+    }
+
+    static boolean execAllowed() {
+        return execAllowed;
     }
 
     static boolean enabled(Entry e) {
@@ -121,7 +133,7 @@ final class ToolCatalog {
     static List<Object> list() {
         List<Object> out = new ArrayList<>();
         for (Entry e : ENTRIES.values()) {
-            if (enabled(e)) {
+            if (enabled(e) && (execAllowed || !"swing_exec".equals(e.name))) {
                 out.add(e.definition);
             }
         }
@@ -247,16 +259,22 @@ final class ToolCatalog {
 
         Map<String, Object> setText = actionProps("Text field, text area, password field or editable combo box");
         setText.put("text", prop("string", "New text"));
+        setText.put("commit", prop("boolean", "Send ENTER after setting the text, for bindings that write on Enter or focus loss"));
+        setText.put("sensitive", prop("boolean", "Mark the text as a secret so a recording stores a ${password} variable instead"));
         t.add(tool("swing_set_text", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("setText", a, base),
                 "Replace the text of a text component and send KEY_RELEASED, so key listeners that validate run. "
-                + "Formatted fields commit the value. Text for password fields is not stored in recorded plans.",
+                + "Formatted fields commit the value; commit=true also sends ENTER for bindings that write on Enter. "
+                + "Text for password fields is not stored in recorded plans.",
                 setText, "selector", "text"));
         Map<String, Object> type = actionProps("Text component");
         type.put("text", prop("string", "Text to type"));
+        type.put("commit", prop("boolean", "Send ENTER after typing, for bindings that write on Enter or focus loss"));
+        type.put("sensitive", prop("boolean", "Mark the text as a secret so a recording stores a ${password} variable instead"));
         t.add(tool("swing_type", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("type", a, base),
-                "Type text character by character (KEY_PRESSED/KEY_TYPED/KEY_RELEASED) at the end of a text component.",
+                "Type text character by character (KEY_PRESSED/KEY_TYPED/KEY_RELEASED) at the end of a text component. "
+                + "commit=true sends ENTER afterwards for bindings that write on Enter or focus loss.",
                 type, "selector", "text"));
 
         Map<String, Object> key = selectorProps("Target component (optional, default: focus owner of the window)");
@@ -352,7 +370,8 @@ final class ToolCatalog {
         t.add(tool("swing_window", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("window", a, base),
                 "Window actions: focus, close (as the close button; disabled with SWINGPILOT_DANGEROUS=false), iconify, "
-                + "restore, maximize, unmaximize, move, resize, accept (default button, e.g. OK of a dialog) and dismiss (ESCAPE).",
+                + "restore, maximize, unmaximize, move, resize, accept (default button, e.g. OK of a dialog) and dismiss (ESCAPE). "
+                + "close, accept and dismiss report stillOpen when the window remains visible.",
                 props("window", "string", "Window index or title:<text>", "action", "string", "Window action",
                         "x", "integer", "X for move", "y", "integer", "Y for move", "width", "integer", "Width for resize",
                         "height", "integer", "Height for resize"), "action"));
@@ -380,7 +399,7 @@ final class ToolCatalog {
                         "x2", "number", "End x", "y2", "number", "End y"), "x1", "y1", "x2", "y2"));
         t.add(tool("swing_exec", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.execGeneric(a, base),
-                "Run an endpoint operation directly, e.g. one whose tool the active profile hides. Operations: click, "
+                "Disabled unless SWINGPILOT_EXEC=true. Run an endpoint operation directly, e.g. one whose tool the active profile hides. Operations: click, "
                 + "hover, setText, type, pressKey, hotkey, select, value, check, expand, focus, selectRows, clearSelection, "
                 + "robotClick, robotDrag, tableCell, tableRows, tableSelect, tableEdit, tableSort, tableScroll, tree, tab, "
                 + "menu, contextMenu, contextMenuItem, window, idle. 'args' holds the parameters.",
@@ -426,6 +445,9 @@ final class ToolCatalog {
     static Map<String, Object> callTool(String name, Map<String, Object> a) throws Exception {
         if (name == null) {
             throw new RpcError(-32602, "tool name missing");
+        }
+        if ("swing_exec".equals(name) && !execAllowed) {
+            return Results.toolError("swing_exec is disabled; set SWINGPILOT_EXEC=true to allow raw endpoint operations");
         }
         Entry e = ENTRIES.get(name);
         if (e == null) {

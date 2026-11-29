@@ -41,6 +41,7 @@ cd "$workdir"
 
 export SWINGPILOT_URL="${SWINGPILOT_URL:-http://127.0.0.1:8766}"
 export SWINGPILOT_TOOLS="${SWINGPILOT_TOOLS:-standard}"
+export SWINGPILOT_EXEC="${SWINGPILOT_EXEC:-false}"
 export SWINGPILOT_DANGEROUS="${SWINGPILOT_DANGEROUS:-false}"
 
 if [ -n "${SWINGPILOT_JAR:-}" ] && [ -f "$SWINGPILOT_JAR" ]; then

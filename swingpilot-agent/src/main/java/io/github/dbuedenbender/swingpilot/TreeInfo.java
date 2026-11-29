@@ -163,17 +163,20 @@ final class TreeInfo {
     /** Compact flat list of showing, interesting components for AI agents; much smaller than the tree. */
     static Map<String, Object> view(Window window, int maxDepth, int limit) {
         List<Map<String, Object>> nodes = new ArrayList<>();
-        collectView(window, 0, maxDepth, limit, nodes);
+        boolean truncated = collectView(window, 0, maxDepth, limit, nodes);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("count", nodes.size());
-        m.put("truncated", nodes.size() >= limit);
+        m.put("truncated", truncated);
         m.put("nodes", nodes);
         return m;
     }
 
-    private static void collectView(Component c, int depth, int maxDepth, int limit, List<Map<String, Object>> out) {
-        if (out.size() >= limit || !c.isShowing()) {
-            return;
+    private static boolean collectView(Component c, int depth, int maxDepth, int limit, List<Map<String, Object>> out) {
+        if (!c.isShowing()) {
+            return false;
+        }
+        if (out.size() >= limit) {
+            return containsInteresting(c, depth, maxDepth);
         }
         if (interesting(c)) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -192,6 +195,7 @@ final class TreeInfo {
                 m.put("title", borderTitle(c));
             }
             NodeInfo.putText(c, m);
+            NodeInfo.putIcon(c, m);
             Object value = NodeInfo.value(c);
             if (value != null) {
                 m.put("value", value);
@@ -207,11 +211,33 @@ final class TreeInfo {
             out.add(m);
         }
         if (depth >= maxDepth) {
-            return;
+            return false;
         }
         for (Component child : children(c, false)) {
-            collectView(child, depth + 1, maxDepth, limit, out);
+            if (collectView(child, depth + 1, maxDepth, limit, out)) {
+                return true;
+            }
         }
+        return false;
+    }
+
+    /** True when the subtree would contribute another node beyond the view limit. */
+    private static boolean containsInteresting(Component c, int depth, int maxDepth) {
+        if (!c.isShowing()) {
+            return false;
+        }
+        if (interesting(c)) {
+            return true;
+        }
+        if (depth >= maxDepth) {
+            return false;
+        }
+        for (Component child : children(c, false)) {
+            if (containsInteresting(child, depth + 1, maxDepth)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean interesting(Component c) {

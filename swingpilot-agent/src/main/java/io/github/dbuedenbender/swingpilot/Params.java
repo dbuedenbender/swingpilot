@@ -64,9 +64,31 @@ final class Params {
         return !Config.isBlank(p.get(name));
     }
 
+    /** Strict true/false parser for request parameters; typos are rejected instead of silently becoming false. */
+    static boolean bool(Map<String, String> p, String name, boolean def) {
+        String v = p.get(name);
+        return Config.isBlank(v) ? def : boolValue(v, name);
+    }
+
+    static boolean reqBool(Map<String, String> p, String name) {
+        return boolValue(req(p, name), name);
+    }
+
+    static boolean boolValue(String raw, String name) {
+        String v = raw == null ? "" : raw.trim();
+        if ("true".equalsIgnoreCase(v)) {
+            return true;
+        }
+        if ("false".equalsIgnoreCase(v)) {
+            return false;
+        }
+        throw new SwingPilotException(400, Codes.INVALID_VALUE,
+                "parameter '" + name + "' must be true or false, not '" + raw + "'");
+    }
+
     /** Resolves selector/within/nth and runs the action through {@link Edt#action}. */
     static Map<String, Object> action(Map<String, String> p, Edt.Action action) {
         return Edt.action(p.get("selector"), p.get("within"), p.get("nth"),
-                Boolean.parseBoolean(p.get("requireVisible")), Boolean.parseBoolean(p.get("requireEnabled")), action);
+                bool(p, "requireVisible", false), bool(p, "requireEnabled", false), action);
     }
 }
