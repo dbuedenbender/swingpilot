@@ -108,6 +108,19 @@ class ToolCatalogTest {
     }
 
     @Test
+    void swingExecIsOptIn() throws Exception {
+        ToolCatalog.configure(Profile.CORE, true, false);
+        Set<String> core = listedNames();
+        assertFalse(core.contains("swing_exec"), "raw endpoint operations are hidden by default");
+        Map<String, Object> blocked = ToolCatalog.callTool("swing_exec", Map.of("op", "idle"));
+        assertTrue(Boolean.TRUE.equals(blocked.get("isError")));
+        assertTrue(Results.textOf(blocked).contains("SWINGPILOT_EXEC=true"), Results.textOf(blocked));
+
+        ToolCatalog.configure(Profile.CORE, true, true);
+        assertTrue(listedNames().contains("swing_exec"));
+    }
+
+    @Test
     void parsesProfileNames() {
         assertEquals(Profile.STANDARD, ToolCatalog.parseProfile(null));
         assertEquals(Profile.STANDARD, ToolCatalog.parseProfile("  "));

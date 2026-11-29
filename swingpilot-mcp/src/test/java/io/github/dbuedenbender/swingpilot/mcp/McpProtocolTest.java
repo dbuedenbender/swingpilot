@@ -120,6 +120,7 @@ class McpProtocolTest {
      */
     @Test
     void stdioServerAnswersWithoutARunningApp() throws Exception {
+        ToolCatalog.configure(ToolCatalog.Profile.STANDARD, true);
         int freePort;
         try (ServerSocket s = new ServerSocket(0)) {
             freePort = s.getLocalPort();
@@ -131,6 +132,7 @@ class McpProtocolTest {
         command.add(SwingPilotMcpServer.class.getName());
         ProcessBuilder pb = new ProcessBuilder(command);
         pb.environment().put("SWINGPILOT_URL", "http://127.0.0.1:" + freePort);
+        pb.environment().put("SWINGPILOT_EXEC", "true");
         pb.environment().remove("SWINGPILOT_TOKEN");
         pb.redirectError(ProcessBuilder.Redirect.DISCARD);
         Process p = pb.start();

@@ -16,6 +16,7 @@
 package io.github.dbuedenbender.swingpilot;
 
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Window;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -105,9 +106,28 @@ final class MenuOps {
         Window w = Selectors.window(p.get("window"));
         JMenuBar bar = w instanceof RootPaneContainer ? ((RootPaneContainer) w).getRootPane().getJMenuBar() : null;
         if (bar == null) {
+            // Older applications sometimes place the bar inside a panel instead of JRootPane.setJMenuBar.
+            bar = findMenuBar(w);
+        }
+        if (bar == null) {
             throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "the window has no menu bar");
         }
         return bar;
+    }
+
+    private static JMenuBar findMenuBar(Component c) {
+        if (c instanceof JMenuBar) {
+            return (JMenuBar) c;
+        }
+        if (c instanceof Container) {
+            for (Component child : ((Container) c).getComponents()) {
+                JMenuBar found = findMenuBar(child);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     private static JMenuItem child(JMenu menu, String text) {

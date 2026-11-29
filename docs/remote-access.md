@@ -46,6 +46,7 @@ They use these variables:
 | `SWINGPILOT_WORKDIR` | `~/.swingpilot` | Working directory for plans, baselines and reports; relative tool paths resolve here. |
 | `SWINGPILOT_URL` | `http://127.0.0.1:8766` | Endpoint of the application on the application host. |
 | `SWINGPILOT_TOOLS` | `standard` | Tool profile (`core`, `standard` or `all`). |
+| `SWINGPILOT_EXEC` | `false` | Enables the raw `swing_exec` tool. |
 | `SWINGPILOT_DANGEROUS` | `false` | The remote wrapper disables closing windows and confines file tools to the working directory unless this is explicitly set. |
 | `SWINGPILOT_TOKEN` | unset | Static token when the application does not use `token=auto`. |
 | `SWINGPILOT_TOKEN_DIR` | per-user default | Directory of the token file when the application uses a custom `token=auto` directory. |
