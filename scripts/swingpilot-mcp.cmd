@@ -22,4 +22,5 @@ if not exist "%JAR%" (
     if errorlevel 1 exit /b 1
 )
 
-java -jar "%JAR%"
+if "%SWINGPILOT_JAVA%"=="" set "SWINGPILOT_JAVA=java"
+"%SWINGPILOT_JAVA%" -jar "%JAR%"
