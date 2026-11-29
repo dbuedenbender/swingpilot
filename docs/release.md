@@ -37,9 +37,9 @@ This writes `dist/<version>/` and `dist/swingpilot-<version>.zip` with:
 ## Publish
 
 ```bat
-git tag -a v0.1.0 -m "SwingPilot 0.1.0"
+git tag -a v0.2.0 -m "SwingPilot 0.2.0"
 git push origin main
-git push origin v0.1.0
+git push origin v0.2.0
 ```
 
 The workflow builds, tests, signs the jars and SBOM with cosign, attests provenance and creates a **draft**
@@ -54,7 +54,7 @@ GitHub release. Check the draft:
 Then publish the draft and run the installer pin:
 
 ```bat
-powershell -File scripts\pin-release.ps1 0.1.0
+powershell -File scripts\pin-release.ps1 0.2.0
 ```
 
 After publishing, update `README.md` and `CHANGELOG.md` for the next development version.

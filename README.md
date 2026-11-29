@@ -10,7 +10,7 @@ plan.
 The application keeps running exactly as before: add one `-javaagent` flag. No source changes, no rebuild, no
 migration. SwingPilot works with existing Java 7/8 desktop software **and** with current Swing applications.
 
-**Start here:** [Download v0.1.0](https://github.com/dbuedenbender/swingpilot/releases/tag/v0.1.0) ·
+**Start here:** [Download v0.2.0](https://github.com/dbuedenbender/swingpilot/releases/tag/v0.2.0) ·
 [Try the five-minute demo](#try-it-with-the-demo) ·
 [Connect your own Swing application](#connecting-your-own-application) ·
 [Security model](SECURITY.md)
@@ -78,10 +78,11 @@ takes about five minutes.
 
 ## Status
 
-0.1.0 (released 2026-11-28). The agent reads and drives the UI: clicks, text, keys, selections, menus, context menus,
-tables, trees, tabs, windows and modal dialogs, with recording and replay. Contract tests run over HTTP against
-the demo on a Java 7 JVM, and SwingPilot has been used against a large legacy Swing application (Java 7, Oracle
-BC4J/JClient bindings). Known limitations are listed in [CHANGELOG.md](CHANGELOG.md).
+0.2.0 (released 2026-11-30) adds SSH stdio remote access, an optional audit log and safer defaults. The agent
+reads and drives the UI: clicks, text, keys, selections, menus, context menus, tables, trees, tabs, windows and
+modal dialogs, with recording and replay. Contract tests run over HTTP against the demo on a Java 7 JVM, and
+SwingPilot has been used against a large legacy Swing application (Java 7, Oracle BC4J/JClient bindings). Known
+limitations are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## How it fits together
 
