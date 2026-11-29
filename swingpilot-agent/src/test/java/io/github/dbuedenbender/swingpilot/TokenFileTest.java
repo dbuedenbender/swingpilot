@@ -60,4 +60,24 @@ public class TokenFileTest {
         TokenFile.delete(12345);
         assertFalse(Files.exists(file));
     }
+
+    @Test
+    public void deleteIfOwnedKeepsAFileWrittenByAnotherProcess() throws Exception {
+        Path dir = temp.newFolder("tokens-other").toPath();
+        System.setProperty("swingpilot.tokenDir", dir.toString());
+        Path file = TokenFile.write(23456, "new-process-token");
+        TokenFile.deleteIfOwned(23456, "old-process-token");
+        assertTrue("another process's token must survive", Files.exists(file));
+        assertEquals("new-process-token", new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void deleteIfOwnedRemovesItsOwnTokenAndIgnoresAMissingFile() throws Exception {
+        Path dir = temp.newFolder("tokens-own").toPath();
+        System.setProperty("swingpilot.tokenDir", dir.toString());
+        TokenFile.deleteIfOwned(34567, "own-token");
+        Path file = TokenFile.write(34567, "own-token");
+        TokenFile.deleteIfOwned(34567, "own-token");
+        assertFalse(Files.exists(file));
+    }
 }

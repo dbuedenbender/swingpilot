@@ -85,6 +85,11 @@
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-toolchains-plugin</artifactId>
+                    <version>3.2.0</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-jar-plugin</artifactId>
                     <version>3.5.1</version>
                 </plugin>
@@ -210,6 +215,40 @@
     </build>
 
     <profiles>
+        <!-- Run Maven on a newer JDK (20+) but compile the Java 7 agent with a JDK 11 toolchain. This is opt-in
+             because it needs a ~/.m2/toolchains.xml entry (see docs/build-toolchain.md). The release workflow
+             keeps using JDK 11 directly. -->
+        <profile>
+            <id>jdk11-toolchain</id>
+            <properties>
+                <enforcer.skip>true</enforcer.skip>
+                <maven.javadoc.skip>true</maven.javadoc.skip>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-toolchains-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>select-jdk11</id>
+                                <phase>validate</phase>
+                                <goals>
+                                    <goal>toolchain</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <toolchains>
+                                <jdk>
+                                    <version>11</version>
+                                </jdk>
+                            </toolchains>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <!-- Release only: mvnw.cmd -Prelease deploy (GPG signs artifacts, which CI must not do).
              Maven Central publishing is not set up yet. -->
         <profile>

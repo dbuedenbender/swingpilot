@@ -47,8 +47,8 @@ SwingPilot is built for the daily work on software that must keep running:
 - let the agent explore screens you did not write yourself;
 - keep regression knowledge in replayable plans instead of manual checklists.
 
-The deny list, read-only mode and `swingpilot.dangerous=false` keep the agent away from printing, posting,
-deleting or other real-world side effects while you build confidence.
+The deny list, read-only mode and `swingpilot.dangerous=false` (the default) keep the agent away from printing,
+posting, deleting or other real-world side effects while you build confidence.
 
 ### Current Swing applications
 
@@ -116,6 +116,10 @@ docker run --rm -v "%CD%:/workspace" -v swingpilot-m2:/root/.m2 swingpilot-build
 ```
 
 On Linux or macOS use `-v "$PWD:/workspace"` instead of `%CD%`.
+
+If Maven itself runs on JDK 20 or newer, keep `JAVA_HOME` there and select a JDK 11 toolchain with
+`-Pjdk11-toolchain`; see [Building with a JDK 11 toolchain](docs/build-toolchain.md). The release workflow still
+uses JDK 11 directly.
 
 The normal build skips the contract tests; `contract-tests/run.ps1` and `run.sh` start the demo and pass
 `-Dcontract.skip=false`.
@@ -290,7 +294,8 @@ Endpoint (system property or environment variable):
 | `swingpilot.token` | `SWINGPILOT_TOKEN` | Required token, or `auto` for a token file |
 | `swingpilot.tokenDir` | `SWINGPILOT_TOKEN_DIR` | Directory of the token files |
 | `swingpilot.readonly` | `SWINGPILOT_READONLY` | `true` rejects every POST |
-| `swingpilot.dangerous` | `SWINGPILOT_DANGEROUS` | `false` disables dangerous operations |
+| `swingpilot.dangerous` | `SWINGPILOT_DANGEROUS` | `true` enables dangerous operations (closing windows, file tools outside the working directory); default `false` |
+| `swingpilot.auditFile` | `SWINGPILOT_AUDIT_FILE` | Optional JSONL audit log for write requests; blank disables it |
 | `swingpilot.notes` | | Notes for the agent, returned by `/health` |
 | `swingpilot.deny` | `SWINGPILOT_DENY` | Comma-separated selectors of components that must not be driven |
 | `swingpilot.strictSelectors` | `SWINGPILOT_STRICT` | `true` rejects actions whose selector matches several components |
@@ -301,10 +306,14 @@ The deny list takes names, types, `text=`, `label=` and `accessible=` selectors,
 child, its menu, the component that opens its context menu, its tab, its accelerator or mnemonic, ENTER on a
 denied default button, or a robot click at its position. An invalid pattern keeps the endpoint from starting.
 
+`swingpilot.auditFile` is optional: it appends one JSONL line per write request with time, path, operation,
+selector, window and action, plus an error line with the stable code. Tokens, request bodies and text field
+contents are never written.
+
 MCP server: `SWINGPILOT_URL` (default `http://127.0.0.1:8766`), `SWINGPILOT_TOKEN`,
-`SWINGPILOT_TOOLS` (`core`, `standard` or `all`, default `standard`) and `SWINGPILOT_DANGEROUS`.
-The launchers read `SWINGPILOT_JAVA` (Java 11+ executable, default `java`); the SSH wrappers also read
-`SWINGPILOT_JAR` and `SWINGPILOT_WORKDIR`.
+`SWINGPILOT_TOOLS` (`core`, `standard` or `all`, default `standard`) and `SWINGPILOT_DANGEROUS` (default
+`false`). The launchers read `SWINGPILOT_JAVA` (Java 11+ executable, default `java`); the SSH wrappers also
+read `SWINGPILOT_JAR` and `SWINGPILOT_WORKDIR`.
 
 SwingPilot uses its own names and port 8766, so FxPilot (8765) and SwingPilot can run side by side in one agent.
 
@@ -312,6 +321,7 @@ SwingPilot uses its own names and port 8766, so FxPilot (8765) and SwingPilot ca
 
 - [HTTP API](docs/http-api.md) – endpoints, operations, selectors, errors and limits
 - [Architecture](docs/architecture.md) – modules, layers and design decisions
+- [Build with a JDK 11 toolchain](docs/build-toolchain.md) – build on JDK 20+ with an older compiler toolchain
 - [Remote access](docs/remote-access.md) – SSH stdio, token handling, file paths and troubleshooting
 - [Compatibility](docs/compatibility.md) – tested JDKs, operating systems and look-and-feels
 - [Release](docs/release.md) – release checklist and artifact layout

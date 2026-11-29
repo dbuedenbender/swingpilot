@@ -35,7 +35,7 @@ filter copies only `internal/**` and leaves the endpoint out. If this contract g
 | Selectors | `Selectors`, `ComponentRegistry` (`uid`) |
 | Read model | `NodeInfo`, `TreeInfo`, `CellText`, `WindowInfo`, `Screenshots` |
 | Actions | `Actions`, `InputOps`, `MenuOps`, `TableOps`, `WindowOps` |
-| Security | `DenyList`, `Policy`, `TokenFile` |
+| Security | `DenyList`, `Policy`, `TokenFile`, `AuditLog` |
 | Shared | `internal/Json`, `internal/TokenFiles` |
 
 The agent package is intentionally flat: most classes are package-private, which keeps the API surface small.

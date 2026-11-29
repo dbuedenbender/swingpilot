@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Security hardening
+
+- `swingpilot.dangerous` is now disabled by default. Closing windows and file tools outside the working
+  directory require an explicit `-Dswingpilot.dangerous=true` (or `SWINGPILOT_DANGEROUS=true`); the MCP server
+  follows the same default.
+- `token=auto` deletes its token file only when it still contains the server's own token, so a late shutdown
+  hook of an older JVM cannot remove the token of a newer instance on the same port.
+- New `swingpilot.auditFile` / `SWINGPILOT_AUDIT_FILE`: optional JSONL audit trail for write requests and errors
+  (time, path, operation, selector, window, action and stable error code; no tokens, bodies or text values).
+- `/health` reports `readonly`, `dangerous`, `token` and `audit` so clients can see the active security posture.
+- The endpoint warns on stderr when it starts without a token or with dangerous operations enabled.
+- `swing_screenshot_diff` now uses the path returned by `ToolPolicy` after symlink resolution, so the checked
+  path is also the path used for reads and writes.
+- New opt-in `-Pjdk11-toolchain` profile: Maven may run on JDK 20+ and compile the Java 7 agent and demo with a
+  configured JDK 11 toolchain. See `docs/build-toolchain.md`.
+- New `scripts/ssh-smoke.sh` for a quick MCP stdio ping over SSH.
+
 ### Remote access over SSH
 
 - New [remote access guide](docs/remote-access.md): run the MCP server on the application host and carry its

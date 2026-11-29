@@ -17,12 +17,12 @@
 package io.github.dbuedenbender.swingpilot;
 
 /**
- * Switch for the dangerous operations ({@code swingpilot.dangerous}), such as closing windows. Allowed by
- * default, as in FxPilot 1.x.
+ * Switch for the dangerous operations ({@code swingpilot.dangerous}), such as closing windows. Disabled by
+ * default; {@code -Dswingpilot.dangerous=true} (or {@code SWINGPILOT_DANGEROUS=true}) opts in.
  */
 final class Policy {
 
-    private static volatile boolean dangerousAllowed = true;
+    private static volatile boolean dangerousAllowed = false;
 
     private Policy() {
     }
