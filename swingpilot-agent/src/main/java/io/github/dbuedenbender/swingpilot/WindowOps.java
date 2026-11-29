@@ -54,6 +54,7 @@ final class WindowOps {
                     case "close":
                         Policy.requireDangerous("closing windows");
                         w.dispatchEvent(new WindowEvent(w, WindowEvent.WINDOW_CLOSING));
+                        result.put("stillOpen", w.isShowing());
                         break;
                     case "iconify":
                         frame(w).setExtendedState(Frame.ICONIFIED);
@@ -81,12 +82,14 @@ final class WindowOps {
                         Actions.requireEnabled(button);
                         result.put("node", NodeInfo.info(button));
                         button.doClick(0);
+                        result.put("stillOpen", w.isShowing());
                         break;
                     case "dismiss":
                         KeyStroke escape = KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0);
                         Component target = InputOps.focusTarget(w);
                         DenyList.checkKey(target, escape);
                         InputOps.sendKey(target, escape);
+                        result.put("stillOpen", w.isShowing());
                         break;
                     default:
                         throw new SwingPilotException(400, Codes.UNSUPPORTED_ACTION, "window action must be focus, close, "

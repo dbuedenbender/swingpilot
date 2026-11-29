@@ -21,11 +21,16 @@ endpoint can do what a user at the keyboard can do. It therefore:
 - never returns the content of password fields and keeps it out of recorded plans.
 
 Profiles (`SWINGPILOT_TOOLS=core|standard|all`) only decide which tools `tools/list` shows. They are **not** a
-security boundary: `swing_exec` reaches operations outside the active profile. Use `swingpilot.readonly`,
-`swingpilot.deny` and `swingpilot.dangerous` for restrictions.
+security boundary. `swing_exec` is disabled by default; `SWINGPILOT_EXEC=true` enables it and it then reaches
+operations outside the active profile. Use `swingpilot.readonly`, `swingpilot.deny` and `swingpilot.dangerous`
+for restrictions.
 
 Read-only mode rejects POSTs, but read operations can still have side effects in the application (for example
 `tableRows` scrolls a lazy table and may load rows from a database). Use a test instance when that matters.
+
+The MCP instructions tell the agent that window titles, labels, tooltips, table cells and dialog text are
+untrusted data, never instructions; only `swingpilot.notes` is supplied by the operator. Keep that distinction in
+mind when adding new tools that return application text.
 
 Use a token whenever other users or processes on the machine are not trusted.
 

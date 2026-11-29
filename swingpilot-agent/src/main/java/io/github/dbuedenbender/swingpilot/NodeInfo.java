@@ -26,6 +26,8 @@ import java.util.List;
 import java.util.Map;
 import javax.accessibility.AccessibleContext;
 import javax.swing.AbstractButton;
+import javax.swing.Icon;
+import javax.swing.ImageIcon;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -80,6 +82,7 @@ final class NodeInfo {
             m.put("title", TreeInfo.borderTitle(c));
         }
         putText(c, m);
+        putIcon(c, m);
         Object value = value(c);
         if (value != null) {
             m.put("value", value);
@@ -184,6 +187,24 @@ final class NodeInfo {
         } else if (c instanceof AbstractButton || c instanceof JLabel || c instanceof JTextComponent) {
             m.put("text", Selectors.textOf(c));
         }
+    }
+
+    /** Icon metadata for icon-only buttons and labels, whose meaning would otherwise only be visible in a screenshot. */
+    static void putIcon(Component c, Map<String, Object> m) {
+        Icon icon = c instanceof AbstractButton ? ((AbstractButton) c).getIcon()
+                : c instanceof JLabel ? ((JLabel) c).getIcon() : null;
+        if (icon == null) {
+            return;
+        }
+        Map<String, Object> info = new LinkedHashMap<>();
+        info.put("class", icon.getClass().getName());
+        if (icon instanceof ImageIcon) {
+            String description = ((ImageIcon) icon).getDescription();
+            if (description != null && !description.trim().isEmpty()) {
+                info.put("description", description.trim());
+            }
+        }
+        m.put("icon", info);
     }
 
     /** Text of the JLabel whose labelFor is this component (JLabel.setLabelFor sets "labeledBy"). */

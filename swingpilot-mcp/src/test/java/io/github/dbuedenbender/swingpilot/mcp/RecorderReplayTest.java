@@ -73,6 +73,36 @@ class RecorderReplayTest {
     }
 
     @Test
+    void planWithAnUnknownPlaceholderFailsBeforeAnyStepRuns() throws Exception {
+        Path path = write("variables.json", "{\"steps\":["
+                + "{\"tool\":\"swing_set_text\",\"args\":{\"selector\":\"name\",\"text\":\"${user}\"}}]}");
+        Map<String, Object> result = Replayer.replay(Map.of("file", path.toString(), "port", 1));
+        assertEquals(true, result.get("isError"));
+        assertTrue(Results.textOf(result).contains("uses variable(s) without a value: user"), Results.textOf(result));
+        assertFalse(Results.textOf(result).contains("step 1"), "no step ran: " + Results.textOf(result));
+    }
+
+    @Test
+    void sensitiveFlagRedactsCustomPasswordWidgets() throws Exception {
+        Recorder.startRecording(Map.of("name", "custom-password"));
+        Recorder.recordStep("swing_set_text", Map.of("selector", "customPw", "text", "s3cret", "sensitive", true),
+                Results.text("done"));
+        String plan = Results.textOf(Recorder.stopRecording(Map.of()));
+        assertFalse(plan.contains("s3cret"), plan);
+        assertTrue(plan.contains("${password}"), plan);
+        assertTrue(plan.contains("\"secrets\""), plan);
+    }
+
+    @Test
+    void replayCliCanListAndDryRunWithoutAnApplication() throws Exception {
+        Path path = write("preview.json", "{\"steps\":["
+                + "{\"tool\":\"swing_click\",\"args\":{\"selector\":\"save\"}},"
+                + "{\"tool\":\"swing_assert\",\"args\":{\"selector\":\"status\"}}]}");
+        assertEquals(0, ReplayCli.replayMain(new String[] {"--replay", path.toString(), "--list-steps"}));
+        assertEquals(0, ReplayCli.replayMain(new String[] {"--replay", path.toString(), "--dry-run", "--port", "1"}));
+    }
+
+    @Test
     void planMustContainAStepsArray() throws Exception {
         Map<String, Object> result = Replayer.replay(Map.of("file", write("no-steps.json", "{\"name\":\"x\"}").toString()));
         assertEquals(true, result.get("isError"));

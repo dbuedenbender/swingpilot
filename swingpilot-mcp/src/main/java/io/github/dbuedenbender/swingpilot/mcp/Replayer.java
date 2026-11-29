@@ -23,11 +23,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Replays a recorded plan, including variables, retries and the optional JUnit report. */
 final class Replayer {
+
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}]+)\\}");
 
     /** Replays in progress; a plan that replays a plan would recurse without end. */
     private static int replayDepth;
@@ -92,6 +98,34 @@ final class Replayer {
                     + String.join(", ", missing) + ". Pass them with swing_replay variables={\"" + missing.get(0)
                     + "\": \"...\"} or --var " + missing.get(0) + "=...");
         }
+        Set<String> unknown = new LinkedHashSet<>();
+        for (Object rawStep : steps) {
+            Object rawArgs = rawStep instanceof Map ? ((Map<?, ?>) rawStep).get("args") : null;
+            collectUnknownPlaceholders(rawArgs, variables.keySet(), unknown);
+        }
+        if (!unknown.isEmpty()) {
+            return planError("Plan " + path.getFileName() + " uses variable(s) without a value: "
+                    + String.join(", ", unknown) + ". Pass them with swing_replay variables={\"" + unknown.iterator().next()
+                    + "\": \"...\"} or --var " + unknown.iterator().next() + "=...");
+        }
+        boolean listSteps = Boolean.TRUE.equals(a.get("listSteps"));
+        boolean dryRun = Boolean.TRUE.equals(a.get("dryRun"));
+        if (listSteps || dryRun) {
+            Map<String, Object> structured = new LinkedHashMap<>();
+            structured.put("status", "PASS");
+            structured.put("steps", steps.size());
+            structured.put("dryRun", dryRun);
+            if (listSteps) {
+                StringBuilder list = new StringBuilder();
+                for (int i = 0; i < steps.size(); i++) {
+                    Map<?, ?> step = Results.asMap(steps.get(i));
+                    list.append(i + 1).append(' ').append(Results.str(step.get("tool"))).append('\n');
+                }
+                return Results.text(list.toString(), structured);
+            }
+            return Results.text("Dry run " + path.getFileName() + ": " + steps.size()
+                    + " step(s), variables OK, status=PASS", structured);
+        }
         long delayMs = a.get("delayMs") instanceof Number ? ((Number) a.get("delayMs")).longValue() : 300;
         delayMs = Math.max(0, Math.min(10_000, delayMs));
         long started = System.currentTimeMillis();
@@ -114,6 +148,9 @@ final class Replayer {
             for (int attempt = 0; attempt <= retries; attempt++) {
                 try {
                     String blocked = ToolPolicy.dangerousBlocked(tool, args);
+                    if (blocked == null && "swing_exec".equals(tool) && !ToolCatalog.execAllowed()) {
+                        blocked = "swing_exec is disabled; set SWINGPILOT_EXEC=true to allow raw endpoint operations";
+                    }
                     result = blocked != null ? Results.toolError(blocked)
                             : "swing_assert".equals(tool) ? NodeAssert.assertNode(args, false)
                             : ToolCatalog.invoke(tool == null ? "" : tool, args, EndpointClient.baseUrl(args.get("port")));
@@ -189,6 +226,25 @@ final class Replayer {
         structured.put("failed", 0);
         structured.put("error", message);
         return Results.toolError(message, structured);
+    }
+
+    private static void collectUnknownPlaceholders(Object value, Set<String> variables, Set<String> unknown) {
+        if (value instanceof String) {
+            Matcher m = PLACEHOLDER.matcher((String) value);
+            while (m.find()) {
+                if (!variables.contains(m.group(1))) {
+                    unknown.add(m.group(1));
+                }
+            }
+        } else if (value instanceof Map) {
+            for (Object nested : ((Map<?, ?>) value).values()) {
+                collectUnknownPlaceholders(nested, variables, unknown);
+            }
+        } else if (value instanceof List) {
+            for (Object nested : (List<?>) value) {
+                collectUnknownPlaceholders(nested, variables, unknown);
+            }
+        }
     }
 
     private static Map<String, Object> resolveArgs(Map<String, Object> args, Map<String, Object> variables) {

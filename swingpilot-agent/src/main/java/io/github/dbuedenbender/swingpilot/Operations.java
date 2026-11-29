@@ -66,13 +66,13 @@ final class Operations {
         write("setText", component(new ComponentAction() {
             @Override
             public void run(Component c, Map<String, String> p) {
-                Actions.setText(c, Params.req(p, "text"));
+                Actions.setText(c, Params.req(p, "text"), Params.bool(p, "commit", false));
             }
         }));
         write("type", component(new ComponentAction() {
             @Override
             public void run(Component c, Map<String, String> p) {
-                Actions.type(c, Params.req(p, "text"));
+                Actions.type(c, Params.req(p, "text"), Params.bool(p, "commit", false));
             }
         }));
         write("pressKey", new Handler() {
@@ -102,13 +102,13 @@ final class Operations {
         write("check", component(new ComponentAction() {
             @Override
             public void run(Component c, Map<String, String> p) {
-                Actions.setChecked(c, Boolean.parseBoolean(Params.req(p, "checked")));
+                Actions.setChecked(c, Params.reqBool(p, "checked"));
             }
         }));
         write("expand", component(new ComponentAction() {
             @Override
             public void run(Component c, Map<String, String> p) {
-                boolean expanded = !p.containsKey("expanded") || Boolean.parseBoolean(p.get("expanded"));
+                boolean expanded = Params.bool(p, "expanded", true);
                 Actions.setExpanded(c, p.get("value"), p.get("index"), expanded);
             }
         }));

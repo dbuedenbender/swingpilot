@@ -211,7 +211,7 @@ final class TableOps {
         startEditing(table, row, column);
         Component editor = table.getEditorComponent();
         if (editor instanceof AbstractButton) {
-            boolean want = Boolean.parseBoolean(value.trim());
+            boolean want = Params.boolValue(value, "value");
             if (((AbstractButton) editor).isSelected() != want) {
                 ((AbstractButton) editor).doClick(0);
             }
