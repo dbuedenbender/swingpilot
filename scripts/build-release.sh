@@ -17,6 +17,7 @@ for jar in swingpilot-agent/target/swingpilot-agent.jar swingpilot-mcp/target/sw
 done
 cp "$root"/LICENSE "$root"/NOTICE "$root"/README.md "$root"/CHANGELOG.md "$out/"
 cp -R "$root"/docs "$root"/examples/plans "$root"/scripts "$out/"
+chmod +x "$out"/scripts/*.sh
 
 # Pin the copied launchers to this package's version and jar hash, so the zip is usable as-is.
 jar_hash="$(sha256sum "$out/swingpilot.jar" | cut -c1-64)"

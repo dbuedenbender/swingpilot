@@ -31,6 +31,18 @@ The listener did not return within the configured timeout (default 2 s). If `dia
 dialog first; otherwise wait and read the UI (`swing_idle`, `swing_get_view`, screenshot). Increase
 `swingpilot.actionTimeoutMs` for slow legacy listeners.
 
+## Remote SSH
+
+- The MCP client reports a JSON parse error or the connection closes immediately: something wrote to stdout.
+  Use `ssh -T`, keep shell profiles/MOTD silent, and never merge stderr into stdout with `2>&1`.
+- `UnsupportedClassVersionError`: `SWINGPILOT_JAVA` points at Java 7. Use the absolute path to a Java 11+
+  executable in the remote wrapper.
+- `UNAUTHORIZED`: the MCP server cannot read the remote token file. Run it as the same user as the application,
+  set `SWINGPILOT_TOKEN_DIR`, or use the same static token on both sides.
+- Plans, baselines and reports are written on the application host. Use the SSH port-forwarding variant in
+  [Remote access](remote-access.md) when they must stay on the client.
+- See [Remote access](remote-access.md) for the SSH configuration, forced command and long-running waits.
+
 ## Java 7 / old JVM
 
 - The agent is compiled for Java 7, but the MCP server needs Java 11+.
