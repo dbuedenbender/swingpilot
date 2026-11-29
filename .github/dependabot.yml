@@ -5,6 +5,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # JUnit 6 requires Java 17; the MCP tests still run on the JDK 11 reference build.
+      - dependency-name: "org.junit.jupiter:junit-jupiter"
+        versions: ["6.x"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

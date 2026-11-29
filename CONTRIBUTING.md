@@ -13,7 +13,7 @@
   with another look and feel.
 - SpotBugs runs in `verify` (`-Dspotbugs.skip=true` to skip it). `./mvnw -Psbom package` writes the CycloneDX
   SBOM to `target/bom.json`; the release workflow attaches it and attests the jars.
-- Without a local JDK 11-19, the pinned container runs the same build (JDK 11, Maven 3.9.16, Xvfb for the
+- Without a local JDK 11-19, the pinned container runs the same build (JDK 11, Maven 3.10.2, Xvfb for the
   window tests): `docker build -f build.Dockerfile -t swingpilot-build .`, then
   `docker run --rm -v "%CD%:/workspace" -v swingpilot-m2:/root/.m2 swingpilot-build` on Windows or
   `docker run --rm -v "$PWD:/workspace" -v swingpilot-m2:/root/.m2 swingpilot-build` on Linux/macOS.
