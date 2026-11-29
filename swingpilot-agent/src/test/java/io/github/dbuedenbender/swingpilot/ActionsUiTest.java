@@ -317,9 +317,18 @@ public class ActionsUiTest {
 
     @Test
     public void windowMoveResizeAndCloseNeedsDangerous() throws Exception {
-        post("/exec", "op=window&action=resize&width=520&height=310");
-        post("/exec", "op=window&action=move&x=40&y=50");
-        Map<?, ?> w = (Map<?, ?>) ((List<?>) Json.parse(RawHttp.get("/windows").body)).get(0);
+        String target = "window=" + q("title:Actions UI Test");
+        post("/exec", "op=window&action=resize&width=520&height=310&" + target);
+        post("/exec", "op=window&action=move&x=40&y=50&" + target);
+        Map<?, ?> w = null;
+        for (Object item : (List<?>) Json.parse(RawHttp.get("/windows").body)) {
+            Map<?, ?> candidate = (Map<?, ?>) item;
+            if ("Actions UI Test".equals(candidate.get("title"))) {
+                w = candidate;
+                break;
+            }
+        }
+        assertTrue("main window is showing", w != null);
         assertEquals(520L, ((Map<?, ?>) w.get("bounds")).get("width"));
         assertEquals(40L, ((Map<?, ?>) w.get("bounds")).get("x"));
         assertTrue(postRaw("/exec", "op=window&action=spin").hasCode("UNSUPPORTED_ACTION"));
