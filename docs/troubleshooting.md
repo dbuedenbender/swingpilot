@@ -16,7 +16,8 @@
 ## `HOST_REJECTED` or `ORIGIN_REJECTED`
 
 The endpoint accepts only loopback requests with `Host: 127.0.0.1:<port>` (or `localhost`/`[::1]`) and no
-`Origin`. Use `http://127.0.0.1:<port>`, not a machine name or a proxy.
+`Origin`. Use `http://127.0.0.1:<port>`, not a machine name. For remote operation keep the endpoint on loopback
+and use [SSH stdio](remote-access.md); a reverse proxy must rewrite `Host` to `127.0.0.1:<port>`.
 
 ## `NODE_NOT_FOUND` / `NODE_AMBIGUOUS`
 
