@@ -2,8 +2,8 @@
 
 # SHA-256 of the published default version, so the jar is checked against a value from this repository and not
 # only against a file from the same server. pin-release updates this after a release.
-$SwingPilotDefaultVersion = "0.1.0"
-$SwingPilotDefaultSha256 = "679919ed395e0696963e11491b502c61e2098c5163e8baffbae2ab98d17f8b79"
+$SwingPilotDefaultVersion = "0.2.0"
+$SwingPilotDefaultSha256 = "1100352fcc4ae1b24e68bac2836071b599ba4f490d3ea90b264a8e92cee6b2ad"
 
 # Returns the path of the cached jar. Another version is checked against $Sha256 or, without it, against the
 # .sha256 file attached to the GitHub release next to the jar.
