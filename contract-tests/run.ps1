@@ -1,5 +1,5 @@
 # Runs the contract tests on Windows: builds the jars, starts the demo twice on a Java 7 runtime with the agent
-# (one instance with token=auto and a deny list, one read-only), runs the contract tests from JDK 11 against
+# (one instance with token=auto and a deny list, one read-only with token=none), runs the contract tests from JDK 11 against
 # them, replays examples/plans and stops the demos again. Needs a desktop session (the demos open windows).
 #
 #   $env:JAVA_HOME = 'C:\path\to\jdk-11'
@@ -43,7 +43,7 @@ try {
         "-Dswingpilot.tokenDir=`"$tokenDir`"", "-Dswingpilot.deny=text=Exit",
         "-javaagent:`"$agent`"=port=$Port,token=auto", "-jar", "`"$demo`"")
     $demos += Start-Process -FilePath $java7 -PassThru -ArgumentList @(
-        "-Dswingpilot.readonly=true", "-javaagent:`"$agent`"=port=$ReadOnlyPort", "-jar", "`"$demo`"")
+        "-Dswingpilot.readonly=true", "-javaagent:`"$agent`"=port=$ReadOnlyPort,token=none", "-jar", "`"$demo`"")
 
     # up means: the endpoint answers at all (the main one with 401 until a token is sent)
     foreach ($p in @($Port, $ReadOnlyPort)) {

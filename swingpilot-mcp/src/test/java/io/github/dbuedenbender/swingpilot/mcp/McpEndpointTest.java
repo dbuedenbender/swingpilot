@@ -52,7 +52,7 @@ class McpEndpointTest {
         try (ServerSocket s = new ServerSocket(0)) {
             port = s.getLocalPort();
         }
-        SwingPilotServer.start(port, null);
+        SwingPilotServer.start(port, "none");
         SwingPilotServer.setNotes("The Print button sends jobs to a real printer.");
         assertTrue(SwingPilotServer.isRunning());
     }
