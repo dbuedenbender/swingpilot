@@ -60,8 +60,10 @@ public final class SwingPilotMcpServer {
     }
 
     /**
-     * Reads JSON-RPC lines from {@code in} until EOF and writes replies to {@code out}. Requests run one at a
-     * time and in order on a worker thread, so tools need no locking; the reader stays free to take a
+     * Reads JSON-RPC lines from {@code in} until EOF and writes replies to {@code out}. Requests run on a pool
+     * of four worker threads: read-only calls share a read lock and may overlap (e.g. a {@code swing_find} while
+     * a {@code swing_wait_for} waits), every other call takes the write lock and runs alone. The
+     * {@link Sequencer} writes the replies in request order. The reader stays free to take a
      * {@code notifications/cancelled}, which interrupts the request it names (or drops it if it has not
      * started). A cancelled request gets no reply, as the MCP specification asks.
      */
@@ -143,21 +145,25 @@ public final class SwingPilotMcpServer {
      * Writes replies in request order. Requests run in parallel, but JSON-RPC clients (and our tests) expect
      * the replies to line up with the input; cancelled or notification entries advance the sequence with null.
      */
-    private static final class Sequencer {
+    static final class Sequencer {
         private long next;
         private final java.util.Set<Long> skipped = new java.util.HashSet<>();
 
         synchronized void complete(long sequence, Map<String, Object> response, PrintStream out) {
-            if (sequence < next) {
-                return; // cancelled and already skipped
-            }
             boolean interrupted = false;
-            while (sequence != next) {
+            while (sequence > next) {
                 try {
                     wait();
                 } catch (InterruptedException e) {
                     interrupted = true;
                 }
+            }
+            if (sequence < next) {
+                // cancelled: skip() moved next past this request while it was still running
+                if (interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+                return;
             }
             if (response != null) {
                 out.println(Json.write(response));
@@ -171,6 +177,9 @@ public final class SwingPilotMcpServer {
         }
 
         synchronized void skip(long sequence) {
+            if (sequence < next) {
+                return; // already answered before the cancellation arrived
+            }
             skipped.add(sequence);
             advanceSkipped();
             notifyAll();
