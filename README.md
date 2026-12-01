@@ -78,7 +78,7 @@ takes about five minutes.
 
 ## Status
 
-0.2.0 (released 2026-11-30) adds SSH stdio remote access, an optional audit log and safer defaults. The agent
+0.3.0 (2026-12-01) addresses table rows by content, clicks into cells, opens lookup editors, diffs table rows, reports late dialogs and their default button, and requires a token by default. 0.2.0 added SSH stdio remote access, an optional audit log and safer defaults. The agent
 reads and drives the UI: clicks, text, keys, selections, menus, context menus, tables, trees, tabs, windows and
 modal dialogs, with recording and replay. Contract tests run over HTTP against the demo on a Java 7 JVM, and
 SwingPilot has been used against a large legacy Swing application (Java 7, Oracle BC4J/JClient bindings). Known
@@ -231,7 +231,7 @@ entry, token handling, file paths and troubleshooting.
 | `swing_wait_for` | core | Waits until a component matches the same checks |
 | `swing_wait_for_window` | standard | Waits for a window whose title contains a text |
 | `swing_click` | core | Click; buttons and menu items via `doClick`, otherwise synthetic mouse events |
-| `swing_set_text`, `swing_type` | core | Replace text, or type it as key events; `commit=true` sends ENTER for bindings that write on Enter/focus loss; `sensitive=true` keeps custom password values out of recordings |
+| `swing_set_text`, `swing_type` | core | Replace text, or type it as key events (`typed=true` on `swing_set_text` clears and types); `commit=enter` (or `true`), `tab` or `focus` hands the value to bindings that write on Enter, on a real focus change or on focus loss; `sensitive=true` keeps custom password values out of recordings |
 | `swing_press_key` | core | Key with modifiers to a component or the focus owner |
 | `swing_hotkey` | standard | Key combination such as `CTRL+S` |
 | `swing_select` | core | Item of a combo box, list, table, tree or tab, by visible text or index |
@@ -240,7 +240,7 @@ entry, token handling, file paths and troubleshooting.
 | `swing_set_expanded`, `swing_tree` | standard | Expand, collapse and select tree items |
 | `swing_click_menu` | standard | Menu entry by path, e.g. `File > Export > PDF` |
 | `swing_context_menu` | standard | Open a context menu and fire an entry |
-| `swing_table` | standard | Read cells or all rows (also of tables that load rows on scrolling), edit, sort, select, scroll |
+| `swing_table` | standard | Read cells or all rows (also of tables that load rows on scrolling), edit, click into a cell, open the lookup dialog of a cell editor, sort, select, scroll; rows by content (`row=Code=SP01`); snapshot and diff of the rows |
 | `swing_tab` | standard | Select a tab |
 | `swing_window` | standard | Focus, close, iconify, maximize, move, resize; accept or dismiss a dialog; reports `stillOpen` after close/dismiss |
 | `swing_focus`, `swing_selection`, `swing_hover`, `swing_idle` | standard | Focus, multi-selection, hover, wait for the event thread |
@@ -283,7 +283,28 @@ directly and work while the window is in the background. Only the robot tools mo
 A listener that opens a modal dialog does not return until the dialog closes. The action then answers
 `status: pending` after the configured timeout (default two seconds). Reading still works while the dialog is open, so the agent can list the
 windows, read the dialog and answer it with `swing_window action=accept` (default button) or `action=dismiss`
-(ESCAPE), or click one of its buttons.
+(ESCAPE), or click one of its buttons. Each dialog in the answer names its `defaultButton`, the button that
+`accept` and ENTER press; some applications make Cancel the default, so check it before accepting.
+
+Some applications open their dialogs later through `invokeLater`, after the listener has returned; the action
+then answers `done`. Pass `settleMs` (up to 10000) to any write action: the endpoint waits that long afterwards
+and adds dialogs that opened in the meantime as `dialogs` to the answer.
+
+### Tables
+
+- `row` takes an index or the row's content: `row=Materialcode=SP01`, several conditions joined by `;`. Exactly
+  one row must match the rendered text; otherwise the answer is `ROW_NOT_FOUND` or `NODE_AMBIGUOUS`. Rows
+  addressed by content stay correct when the application re-sorts the table after a change. Only loaded rows
+  can match; `action=rows` with `where=` scrolls through lazy tables and lists the matching indices.
+- `action=click` clicks into a cell (`clicks=2` for a double click) through the table's mouse handling. When an
+  editor is active afterwards, the answer names it with its `uid`, so its parts can be reached with
+  `within=uid=...`.
+- `action=lookup` opens the lookup dialog of a cell editor that is a field plus a button (LOV panels): it starts
+  the editor and clicks the button (`buttonIndex`, default 0). The answer is `pending` with the dialog; pick the
+  entry there and confirm.
+- `action=rows` with `snapshot=<name>` keeps the rows in the MCP server; `action=diff snapshot=<name>` reads
+  them again and reports `added`, `removed` and `changed` cells. With `key=<column header>` rows are matched by
+  that column, so rows the application moved do not count as changed.
 
 When a plan is recorded, text that goes into a `JPasswordField` is replaced by `${password}` (or the field's
 name). Replaying the plan requires the value as a variable and stops before the first step without it.
