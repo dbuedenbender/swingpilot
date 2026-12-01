@@ -32,6 +32,7 @@ public class SwingPilotAgentTest {
     public void stop() {
         SwingPilotServer.stop();
         System.clearProperty("swingpilot.port");
+        System.clearProperty("swingpilot.token");
     }
 
     @Test
@@ -44,6 +45,7 @@ public class SwingPilotAgentTest {
     @Test
     public void fallsBackToThePortProperty() {
         System.setProperty("swingpilot.port", "0");
+        System.setProperty("swingpilot.token", "none");
         SwingPilotAgent.agentmain(null, null);
         assertTrue(SwingPilotServer.isRunning());
     }

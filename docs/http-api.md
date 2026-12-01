@@ -1,8 +1,8 @@
 # HTTP API
 
 The agent endpoint listens on `127.0.0.1` only. Every request needs the `Host` header of this endpoint and no
-`Origin`; when a token is configured, every request also needs `X-SwingPilot-Token`. POSTs without a token need
-`X-SwingPilot-Client: swingpilot-mcp`.
+`Origin`, and every request needs `X-SwingPilot-Token`. Only with `token=none` the token check is off; POSTs
+then need `X-SwingPilot-Client: swingpilot-mcp`.
 
 ## Reads (GET)
 

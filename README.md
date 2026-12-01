@@ -146,7 +146,7 @@ Start the demo with the agent. Any Java 7 or newer runtime will do:
 java -javaagent:swingpilot-agent/target/swingpilot-agent.jar=port=8766,token=auto -jar examples/swing-demo/target/swing-demo.jar
 ```
 
-With `token=auto` the endpoint writes a random token to `%LOCALAPPDATA%\SwingPilot\ports\8766.token`
+With `token=auto` (also the default without `token=`) the endpoint writes a random token to `%LOCALAPPDATA%\SwingPilot\ports\8766.token`
 (`~/.swingpilot/ports` elsewhere), and the MCP server reads it from there. The file is deleted when the app exits.
 
 Register the MCP server in Claude Code or Claude Desktop with the installers. `-Java` must point to Java 11 or
@@ -295,7 +295,7 @@ Endpoint (system property or environment variable):
 | Property | Environment | Meaning |
 |---|---|---|
 | `swingpilot.port` | `SWINGPILOT_PORT` | Port on 127.0.0.1; the endpoint stays off without it |
-| `swingpilot.token` | `SWINGPILOT_TOKEN` | Required token, or `auto` for a token file |
+| `swingpilot.token` | `SWINGPILOT_TOKEN` | Static token, `auto` (default) for a token file, or `none` to turn the check off |
 | `swingpilot.tokenDir` | `SWINGPILOT_TOKEN_DIR` | Directory of the token files |
 | `swingpilot.readonly` | `SWINGPILOT_READONLY` | `true` rejects every POST |
 | `swingpilot.dangerous` | `SWINGPILOT_DANGEROUS` | `true` enables dangerous operations (closing windows, file tools outside the working directory); default `false` |
