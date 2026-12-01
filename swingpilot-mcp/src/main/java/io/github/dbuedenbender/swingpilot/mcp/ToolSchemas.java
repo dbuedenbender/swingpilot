@@ -44,7 +44,26 @@ final class ToolSchemas {
         Map<String, Object> m = selectorProps(selectorDescription);
         m.put("requireVisible", prop("boolean", "Fail when the component is not on screen"));
         m.put("requireEnabled", prop("boolean", "Fail when the component is disabled"));
+        m.put("settleMs", settleProp());
         return m;
+    }
+
+    /** settleMs of write actions: wait for dialogs that the application opens later through invokeLater. */
+    static Map<String, Object> settleProp() {
+        return prop("integer", "Wait this long (ms, max 10000) after the action and report modal dialogs that opened "
+                + "late (invokeLater) as 'dialogs'; default 0");
+    }
+
+    /** A property that accepts either of two JSON types. */
+    static Map<String, Object> prop2(String type1, String type2, String description) {
+        return Map.of("type", java.util.List.of(type1, type2), "description", description);
+    }
+
+    /** commit of swing_set_text and swing_type. */
+    static Map<String, Object> commitProp() {
+        return prop2("boolean", "string", "How to hand the text to the app: true/enter sends ENTER; tab sends TAB and "
+                + "moves the focus on (needs a focused window); focus tells the field's focus listeners it lost the "
+                + "focus (also in the background); false (default) does nothing");
     }
 
     /** The state checks shared by swing_assert and swing_wait_for; {@link NodeAssert} implements them. */
