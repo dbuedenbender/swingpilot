@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+### Breaking changes
+
+- The endpoint requires a token by default. Without `token=` (or `swingpilot.token` / `SWINGPILOT_TOKEN`) it
+  behaves like `token=auto` and writes a random token to the per-user token file, which the MCP server of the
+  same OS user reads automatically. The open mode without a token now needs an explicit `token=none`.
+
+### Fixes
+
+- MCP server: cancelling a request while an earlier one was still running blocked the worker of the cancelled
+  request for good. After four such cancellations the server answered nothing more, and at the end of stdin the
+  process did not exit.
+- Endpoint: `/health` and the request counter used the static instance, so a concurrent `stop()` could turn a
+  request into a 500 with a `NullPointerException`.
+- `install-claude-code.ps1` and `install-claude-code-ssh.ps1` no longer abort under Windows PowerShell 5.1 when
+  `claude mcp remove` finds no existing `swingpilot` entry.
+
+### Security
+
+- On Windows the token file gets an ACL with a single entry for the current user instead of the ACL inherited
+  from the directory, which matters with a shared `swingpilot.tokenDir`.
+- All GitHub Actions are pinned by commit SHA, including `gitleaks-action`, `cosign-installer` and
+  `attest-build-provenance`.
+
+### Build
+
+- The coverage gate of the MCP server rises from 68 % to 75 % (measured: 79 %).
+
 ## 0.2.0 (2026-11-30)
 
 ### Agent ergonomics and correctness
