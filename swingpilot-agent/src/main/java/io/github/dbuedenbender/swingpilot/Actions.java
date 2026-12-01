@@ -64,16 +64,50 @@ final class Actions {
         setText(c, text, false);
     }
 
-    /**
-     * Replaces the text and optionally commits it with ENTER, for bindings that write on Enter or focus loss.
-     */
     static void setText(Component c, String text, boolean commit) {
+        setText(c, text, commit ? Commit.ENTER : Commit.NONE, false);
+    }
+
+    /**
+     * How a text action hands the value to the application: bindings write on Enter, on focus loss, or only
+     * when the focus really moves on (TAB).
+     */
+    enum Commit {
+        NONE, ENTER, TAB, FOCUS;
+
+        /** false/true for compatibility, or enter, tab, focus. */
+        static Commit parse(String raw) {
+            String v = raw == null ? "" : raw.trim().toLowerCase(java.util.Locale.ROOT);
+            switch (v) {
+                case "": case "false": case "none": return NONE;
+                case "true": case "enter": return ENTER;
+                case "tab": return TAB;
+                case "focus": return FOCUS;
+                default: throw new SwingPilotException(400, Codes.INVALID_VALUE,
+                        "commit must be true, false, enter, tab or focus, not '" + raw + "'");
+            }
+        }
+    }
+
+    /**
+     * Replaces the text and optionally commits it. {@code typed} clears the field and types the text key by key,
+     * for fields that react only to typed input (e.g. filters that listen for key events).
+     */
+    static void setText(Component c, String text, Commit commit, boolean typed) {
         if (c instanceof JComboBox && ((JComboBox<?>) c).isEditable()) {
             requireEnabled(c);
             ((JComboBox<?>) c).setSelectedItem(text);
             return;
         }
         JTextComponent t = textComponent(c);
+        if (typed) {
+            t.setText("");
+            type(c, text, commit);
+            return;
+        }
+        if (commit == Commit.TAB) {
+            t.requestFocusInWindow();
+        }
         t.setText(text);
         if (t instanceof JFormattedTextField) {
             try {
@@ -85,26 +119,59 @@ final class Actions {
         }
         InputOps.dispatchKey(t, new KeyEvent(t, KeyEvent.KEY_RELEASED, System.currentTimeMillis(), 0,
                 KeyEvent.VK_UNDEFINED, KeyEvent.CHAR_UNDEFINED));
-        if (commit) {
-            InputOps.sendKey(t, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
+        commit(t, commit);
+    }
+
+    /**
+     * ENTER and TAB go through the keyboard focus manager like real keys; TAB moves the focus on, which needs
+     * a focused window. FOCUS tells the field's focus listeners that it lost the focus, which also works when
+     * the window is in the background.
+     */
+    static void commit(JTextComponent t, Commit commit) {
+        switch (commit) {
+            case ENTER:
+                InputOps.sendKey(t, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
+                break;
+            case TAB:
+                InputOps.sendKey(t, KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0));
+                break;
+            case FOCUS:
+                if (t instanceof JFormattedTextField) {
+                    try {
+                        ((JFormattedTextField) t).commitEdit();
+                    } catch (ParseException e) {
+                        throw new SwingPilotException(400, Codes.INVALID_VALUE, "the text is not valid for this field: "
+                                + e.getMessage());
+                    }
+                }
+                java.awt.event.FocusEvent lost = new java.awt.event.FocusEvent(t, java.awt.event.FocusEvent.FOCUS_LOST,
+                        false, null);
+                for (java.awt.event.FocusListener l : t.getFocusListeners()) {
+                    l.focusLost(lost);
+                }
+                break;
+            default:
+                break;
         }
     }
 
     /** Types character by character at the end of the text, as key events. */
     static void type(Component c, String text) {
-        type(c, text, false);
+        type(c, text, Commit.NONE);
     }
 
     static void type(Component c, String text, boolean commit) {
+        type(c, text, commit ? Commit.ENTER : Commit.NONE);
+    }
+
+    static void type(Component c, String text, Commit commit) {
         JTextComponent t = textComponent(c);
         t.requestFocusInWindow();
         t.setCaretPosition(t.getDocument().getLength());
         for (int i = 0; i < text.length(); i++) {
             InputOps.sendChar(t, text.charAt(i));
         }
-        if (commit) {
-            InputOps.sendKey(t, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
-        }
+        commit(t, commit);
     }
 
     private static JTextComponent textComponent(Component c) {

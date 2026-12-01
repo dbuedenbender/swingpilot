@@ -389,7 +389,7 @@ public final class SwingPilotServer {
                     if (op.kind != Operations.Kind.READ) {
                         requirePost(ex);
                     }
-                    sendJson(ex, 200, op.handler.apply(p));
+                    sendJson(ex, 200, Settle.apply(op, p));
                     break;
                 }
                 default: {
@@ -402,7 +402,7 @@ public final class SwingPilotServer {
                     if (op.kind != Operations.Kind.READ) {
                         requirePost(ex);
                     }
-                    sendJson(ex, 200, op.handler.apply(p));
+                    sendJson(ex, 200, Settle.apply(op, p));
                 }
             }
         } catch (SwingPilotException e) {
