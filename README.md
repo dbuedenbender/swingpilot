@@ -170,11 +170,67 @@ application; see [Connecting your own application](#connecting-your-own-applicat
 
 ## Connecting your own application
 
-Add the agent to the JVM options of the application; nothing else changes:
+Both ways use the same `swingpilot-agent.jar` from the release package.
+
+**No code changes: Java agent.** Add the agent to the JVM options of the application; nothing else changes:
 
 ```bat
 java -javaagent:C:\path\to\swingpilot-agent.jar=port=8766,token=auto -Dswingpilot.readonly=true ... your.Main
 ```
+
+**One line in your application: library mode.** If you build the application yourself, put
+`swingpilot-agent.jar` on the classpath and start the endpoint from your `main` method:
+
+```java
+import io.github.dbuedenbender.swingpilot.SwingPilotServer;
+import javax.swing.SwingUtilities;
+
+public final class MyApp {
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                MainWindow window = new MainWindow();   // your main window
+                window.setVisible(true);
+                // No-op unless -Dswingpilot.port=8766 (or SWINGPILOT_PORT) is set.
+                SwingPilotServer.startIfEnabled();
+                // Optional: hints for the agent, shown by swing_health.
+                SwingPilotServer.setNotes("Test data only. The Post button sends real invoices.");
+            }
+        });
+    }
+}
+```
+
+Then the port is the only switch; the same build runs with and without the agent:
+
+```bat
+java -Dswingpilot.port=8766 -Dswingpilot.readonly=true -cp "myapp.jar;C:\path\to\swingpilot-agent.jar" com.example.MyApp
+```
+
+On Linux and macOS use `:` as the classpath separator. `SwingPilotServer.start(8766, "auto")` binds a fixed port
+from code instead of reading the parameter.
+
+For Maven, install the released jar once and declare it like any other dependency:
+
+```bat
+mvn install:install-file -Dfile=swingpilot-agent.jar -DgroupId=io.github.dbuedenbender ^
+  -DartifactId=swingpilot-agent -Dversion=0.3.0 -Dpackaging=jar
+```
+
+```xml
+<dependency>
+  <groupId>io.github.dbuedenbender</groupId>
+  <artifactId>swingpilot-agent</artifactId>
+  <version>0.3.0</version>
+</dependency>
+```
+
+**What the agent can reach.** The endpoint runs inside the application and listens on `127.0.0.1` only. An agent
+gets the Swing UI of this one process, not the desktop: it sees no windows of other applications, and with the
+default settings it cannot close windows, open files outside the working directory or control other programs.
+The token, read-only mode and deny list still apply. That makes in-app assistance possible for end users without
+giving an agent control of the whole computer.
 
 Start with `swingpilot.readonly=true` against a test system: the agent can then only read. Before allowing
 actions, put buttons with real-world effects (printing, posting, deleting) on the deny list and describe them in
