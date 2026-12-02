@@ -129,7 +129,7 @@ public class BoundComboTableUiTest {
                 frame.setVisible(true);
             }
         });
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
     }
 
     @AfterClass

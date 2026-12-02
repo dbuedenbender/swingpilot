@@ -1,88 +1,123 @@
 # SwingPilot
 
-**Give your Swing application an AI copilot – without rewriting it.**
+[![build](https://github.com/dbuedenbender/swingpilot/actions/workflows/build.yml/badge.svg)](https://github.com/dbuedenbender/swingpilot/actions/workflows/build.yml)
 
-SwingPilot connects an MCP-capable AI agent (Claude Code, Claude Desktop, IDE agents) to a running Swing
-application. The agent can inspect the UI, click, type, select, navigate menus, tables, trees, tabs and modal
-dialogs, take screenshots and assert state. It can also record what it did and replay the result as a regression
-plan.
+<a href="https://cdn.jsdelivr.net/gh/dbuedenbender/swingpilot@main/docs/media/swingpilot-demo.mp4"><img src="docs/media/swingpilot-demo-preview.webp" alt="SwingPilot demo: an AI agent fills and saves a customer form and marks an order as shipped in a running Swing app on Java 7" width="880"></a>
 
-The application keeps running exactly as before: add one `-javaagent` flag. No source changes, no rebuild, no
-migration. SwingPilot works with existing Java 7/8 desktop software **and** with current Swing applications.
+*Demo: the agent turns plain-language requests into `swing_*` calls against the demo app on Java 7. It fills and
+saves a customer, marks an order as shipped and shows the table diff. Looping 30-second preview;
+[full demo with setup, dialogs, deny list and replay (1:09)](https://cdn.jsdelivr.net/gh/dbuedenbender/swingpilot@main/docs/media/swingpilot-demo.mp4).*
 
-**Start here:** [Download v0.2.0](https://github.com/dbuedenbender/swingpilot/releases/tag/v0.2.0) ·
-[Try the five-minute demo](#try-it-with-the-demo) ·
-[Connect your own Swing application](#connecting-your-own-application) ·
+**Let an AI agent use your Java desktop application the way your users do.**
+
+SwingPilot connects Claude Code, Claude Desktop or any other MCP client to a running Swing application. The agent
+sees the windows, reads fields, tables and dialogs, clicks, types, picks values from lookups and checks the
+result. Everything it does can be recorded as a plan and replayed later, by you, by a colleague or by CI.
+
+Your application stays as it is. You add one JVM option, `-javaagent:swingpilot-agent.jar=port=8766`, and
+start it as usual. There is no source change, no rebuild and no new framework, and the agent runs on Java 7.
+
+**Start here:** [Latest release](https://github.com/dbuedenbender/swingpilot/releases/latest) ·
+[Get started in three steps](#get-started-in-three-steps) ·
+[Try the demo](#try-it-with-the-demo) ·
 [Security model](SECURITY.md)
 
-## Why teams try it
+## What you can do with it
 
-| You have | SwingPilot helps you |
-|---|---|
-| An older Java 7/8 desktop application | Add an AI-readable UI and repeatable checks without touching the source or upgrading the runtime |
-| A legacy application that nobody wants to change | Explore screens, reproduce bugs, document workflows and build regression plans around it |
-| A Swing application under maintenance | Let the agent navigate unknown screens, verify changes across tabs/dialogs/tables and replay plans after refactoring |
-| A current Swing application | Add fast exploratory and smoke tests in development, record/replay for QA, and MCP access for your IDE agent |
+Swing applications often run the business for ten or twenty years. They work, but nobody likes to test them by
+hand, the people who know every screen are rare, and GUI test frameworks were too much effort to introduce.
+SwingPilot gives that software an interface an agent can work with, and the agent then takes over work that
+used to need a person at the keyboard.
 
-### Existing older desktop software
+**Build a GUI feature and let the agent test it.** You change a dialog, the agent starts the application, opens
+the dialog, enters data, checks the table and reports what went wrong. You fix the code and ask again. The loop
+that web developers know from browser automation now works for Swing:
 
-Legacy Swing applications are often hard to test because the knowledge sits in the heads of a few people. SwingPilot
-starts with the application you already ship:
+```text
+"Build the project and start the app with the SwingPilot agent. Open the customer dialog,
+ enter a customer with an invalid postal code and check that the validation message appears.
+ If anything fails, read the error dialog, fix the code and try again."
+```
 
-- point the agent at the existing JAR or start script – no recompilation and no migration;
-- find fields and buttons by name, label, visible text, tooltip or accessibility information, even when older
-  screens never called `setName()`;
-- record a business workflow once and replay it after a change;
-- run it on Java 7 with an agent that has **no runtime dependencies**.
+**Turn a manual test into an automated one.** Walk through a workflow once with the agent, record it with
+`swing_record_start` and save the plan. `java -jar swingpilot.jar --replay plan.json` runs it again after every
+change, with variables, retries, failure screenshots and a JUnit report for your CI.
 
-Start with `swingpilot.readonly=true`, let the agent map the screens, then allow actions step by step.
+**Explore and document screens you did not write.** Ask the agent which fields a screen has, which of them are
+required and what happens on save. It finds controls by label, text or tooltip, even in old screens where no
+component ever got a name.
 
-### Maintenance and further development
+**Reproduce a bug exactly.** Describe the bug, let the agent click through the steps until it shows up, and keep
+the steps as a plan that proves the fix later.
 
-SwingPilot is built for the daily work on software that must keep running:
+**Check a change everywhere it matters.** A fix in one table model can break three other dialogs. The agent can
+visit them all, compare table contents before and after with `swing_table action=diff`, and compare screenshots
+with a baseline.
 
-- verify a fix across every affected tab, dialog, table and tree – not just the one screen you changed;
-- reproduce a bug exactly, record the steps and hand the plan to a colleague or to CI;
-- compare screenshots before and after a change;
-- let the agent explore screens you did not write yourself;
-- keep regression knowledge in replayable plans instead of manual checklists.
+## Get started in three steps
 
-The deny list, read-only mode and `swingpilot.dangerous=false` (the default) keep the agent away from printing,
-posting, deleting or other real-world side effects while you build confidence.
+1. **Start your application with the agent.** Download the [latest release](https://github.com/dbuedenbender/swingpilot/releases/latest),
+   unpack it and add one option to the JVM call you already use. Any Java 7 or newer runtime works:
 
-### Current Swing applications
+   ```bat
+   java -javaagent:C:\SwingPilot\swingpilot-agent.jar=port=8766,token=auto -Dswingpilot.readonly=true ... your.Main
+   ```
 
-For new and actively developed Swing applications, SwingPilot is a fast feedback loop:
+   `readonly=true` lets the agent look but not touch. Remove it when you are ready for actions.
 
-- ask the agent to walk through a screen, find a control and assert its state;
-- record a smoke test for a release and replay it with `java -jar swingpilot.jar --replay plan.json`;
-  `--list-steps` and `--dry-run` validate variables before any action runs;
-- connect Claude Code, Claude Desktop or another MCP client without vendor lock-in;
-- keep the agent outside the application process – the MCP server is a separate Java 11 process.
+2. **Register the MCP server.** It needs Java 11 or newer, which may differ from the `java` your application uses:
+
+   ```bat
+   scripts\install-claude-code.cmd -Java C:\path\to\jdk-11\bin\java.exe
+   ```
+
+   For Claude Desktop use `scripts\install-claude-desktop.cmd` with the same options.
+
+3. **Ask the agent.** For example: *"Call swing_health, then describe the main window and the menus of the app."*
+
+The agent and the MCP server find each other through a token file in your user profile, so nothing else needs
+configuring. To see it first without your own application, the [demo](#try-it-with-the-demo) takes about five
+minutes.
+
+## Why it works on real applications
+
+SwingPilot was developed against a large legacy application (Java 7, Oracle BC4J/JClient bindings), and many of
+its features solve problems found there:
+
+- **No names needed.** Controls are found by label, visible text, tooltip, titled-border group or accessibility
+  data. Icon-only buttons are found by their tooltip, and their icon is reported.
+- **Tables as they are.** The agent reads what the renderers show, also in tables that load rows only while
+  scrolling. It addresses rows by content (`row=Code=SP01`), so a table that re-sorts itself after saving does
+  not send an edit to the wrong row. It edits cells through the table's own editors, opens lookup dialogs of
+  "field plus button" editors and compares the rows before and after a change.
+- **Dialogs under control.** When an action opens a modal dialog, the answer contains its title, text, buttons
+  and default button, and the agent answers it before it goes on. Dialogs that the application opens a moment
+  later are reported too (`settleMs`).
+- **Data bindings respected.** Text can be committed with ENTER, TAB or a focus change, depending on when the
+  binding writes. Actions run through the components' own API, so the application's listeners and validation
+  run as for a user.
+- **Stable references.** Every component has a `uid` that survives popups and dialogs, and errors carry stable
+  codes such as `NODE_AMBIGUOUS` that tell the agent what to do next.
+
+## Safe to try on software that matters
+
+The endpoint listens on `127.0.0.1` only and needs a token. Read-only mode, a deny list for buttons with
+real-world effects (printing, posting, deleting) and notes for the agent (`swingpilot.notes`, shown by
+`swing_health`) let you decide how far the agent may go. Closing windows and file access outside the working
+directory are off by default, and an optional audit log records every write request.
 
 > SwingPilot is a development and test tool, not an unattended remote-control service for production systems.
-> Use read-only mode and the deny list first; see [SECURITY.md](SECURITY.md) for the threat model.
-
-## What makes it different
-
-- **No rewrite.** The agent loads into the existing JVM with `-javaagent`; the application itself stays unchanged.
-- **Java 7 as a first-class target.** The agent runs inside old applications; the MCP server runs on Java 11+.
-- **One local endpoint.** Loopback-only HTTP, token, Host/Origin checks, read-only mode and a deny list.
-- **Built for agents.** 38 MCP tools (raw `swing_exec` opt-in), compact view, stable `uid` handles, structured
-  errors and replayable plans.
-- **No vendor lock-in.** Plain Java, Apache-2.0, no runtime dependencies in the agent.
-- **A sibling for JavaFX.** [FxPilot](https://github.com/dbuedenbender/fxpilot) does the same for JavaFX.
-
-If you can start your application with `java`, you can try SwingPilot. The [demo quickstart](#try-it-with-the-demo)
-takes about five minutes.
+> Start against a test system; see [SECURITY.md](SECURITY.md) for the threat model.
 
 ## Status
 
-0.2.0 (released 2026-11-30) adds SSH stdio remote access, an optional audit log and safer defaults. The agent
-reads and drives the UI: clicks, text, keys, selections, menus, context menus, tables, trees, tabs, windows and
-modal dialogs, with recording and replay. Contract tests run over HTTP against the demo on a Java 7 JVM, and
-SwingPilot has been used against a large legacy Swing application (Java 7, Oracle BC4J/JClient bindings). Known
-limitations are listed in [CHANGELOG.md](CHANGELOG.md).
+0.3.0 (2026-12-01) addresses table rows by content, clicks into cells, opens lookup editors, diffs table rows,
+reports late dialogs and their default button, and requires a token by default. 0.2.0 added SSH stdio remote
+access, an optional audit log and safer defaults. Contract tests run over HTTP against the demo on a real Java 7
+JVM. Known limitations are listed in [CHANGELOG.md](CHANGELOG.md).
+
+[FxPilot](https://github.com/dbuedenbender/fxpilot) does the same for JavaFX. Both are plain Java under the
+Apache License 2.0, with no runtime dependencies in the agent.
 
 ## How it fits together
 
@@ -99,7 +134,109 @@ swingpilot-agent.jar      inside the Swing app, Java 7+, no dependencies
 Swing components
 ```
 
-## Build
+The MCP server runs outside your application. If it or the AI client stops, the application keeps running, and
+the application itself gains no dependency on any AI vendor.
+
+## Try it with the demo
+
+The release package contains a small demo application. Start it with the agent; any Java 7 or newer runtime
+will do:
+
+```bat
+java -javaagent:swingpilot-agent.jar=port=8766,token=auto -jar swing-demo.jar
+```
+
+From a source build the jars are `swingpilot-agent/target/swingpilot-agent.jar` and
+`examples/swing-demo/target/swing-demo.jar`.
+
+With `token=auto` (also the default without `token=`) the endpoint writes a random token to `%LOCALAPPDATA%\SwingPilot\ports\8766.token`
+(`~/.swingpilot/ports` elsewhere), and the MCP server reads it from there. The file is deleted when the app exits.
+
+Register the MCP server in Claude Code or Claude Desktop with the installers. `-Java` must point to Java 11 or
+newer, because the `java` on the PATH is often older on machines that run Java 7 applications; the installers
+check it:
+
+```bat
+scripts\install-claude-code.cmd -Jar swingpilot-mcp\target\swingpilot.jar -Java C:\path\to\jdk-11\bin\java.exe
+scripts\install-claude-desktop.cmd -Jar swingpilot-mcp\target\swingpilot.jar -Java C:\path\to\jdk-11\bin\java.exe
+```
+
+Without `-Jar` the installers download the published version from its GitHub release and check its SHA-256. Pass
+`-Jar` instead when you want to run a local build. Then ask the agent to call `swing_health`.
+
+Then try a few requests: "Open the Orders tab and read the table", "Sort the orders by number, save with
+File > Save and check the status bar", "Record this as a plan and replay it". The same `-javaagent` option works with your own
+application; see [Connecting your own application](#connecting-your-own-application).
+
+## Connecting your own application
+
+Both ways use the same `swingpilot-agent.jar` from the release package.
+
+**No code changes: Java agent.** Add the agent to the JVM options of the application; nothing else changes:
+
+```bat
+java -javaagent:C:\path\to\swingpilot-agent.jar=port=8766,token=auto -Dswingpilot.readonly=true ... your.Main
+```
+
+**One line in your application: library mode.** If you build the application yourself, put
+`swingpilot-agent.jar` on the classpath and start the endpoint from your `main` method:
+
+```java
+import io.github.dbuedenbender.swingpilot.SwingPilotServer;
+import javax.swing.SwingUtilities;
+
+public final class MyApp {
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                MainWindow window = new MainWindow();   // your main window
+                window.setVisible(true);
+                // No-op unless -Dswingpilot.port=8766 (or SWINGPILOT_PORT) is set.
+                SwingPilotServer.startIfEnabled();
+                // Optional: hints for the agent, shown by swing_health.
+                SwingPilotServer.setNotes("Test data only. The Post button sends real invoices.");
+            }
+        });
+    }
+}
+```
+
+Then the port is the only switch; the same build runs with and without the agent:
+
+```bat
+java -Dswingpilot.port=8766 -Dswingpilot.readonly=true -cp "myapp.jar;C:\path\to\swingpilot-agent.jar" com.example.MyApp
+```
+
+On Linux and macOS use `:` as the classpath separator. `SwingPilotServer.start(8766, "auto")` binds a fixed port
+from code instead of reading the parameter.
+
+For Maven, install the released jar once and declare it like any other dependency:
+
+```bat
+mvn install:install-file -Dfile=swingpilot-agent.jar -DgroupId=io.github.dbuedenbender ^
+  -DartifactId=swingpilot-agent -Dversion=0.3.0 -Dpackaging=jar
+```
+
+```xml
+<dependency>
+  <groupId>io.github.dbuedenbender</groupId>
+  <artifactId>swingpilot-agent</artifactId>
+  <version>0.3.0</version>
+</dependency>
+```
+
+**What the agent can reach.** The endpoint runs inside the application and listens on `127.0.0.1` only. An agent
+gets the Swing UI of this one process, not the desktop: it sees no windows of other applications, and with the
+default settings it cannot close windows, open files outside the working directory or control other programs.
+The token, read-only mode and deny list still apply. That makes in-app assistance possible for end users without
+giving an agent control of the whole computer.
+
+Start with `swingpilot.readonly=true` against a test system: the agent can then only read. Before allowing
+actions, put buttons with real-world effects (printing, posting, deleting) on the deny list and describe them in
+`swingpilot.notes`, which `swing_health` shows to the agent.
+
+## Build from source
 
 Build with JDK 11 (the reference). JDK 12-19 work as well. The build enforces `11 <= JDK < 20` at `validate`,
 because the agent and the demo are compiled for Java 7 (`--release 7`) and JDK 20 removed that. If `JAVA_HOME`
@@ -137,44 +274,6 @@ This produces:
 | `swingpilot-agent/target/swingpilot-agent.jar` | 7 | Java agent and library for the target app |
 | `swingpilot-mcp/target/swingpilot.jar` | 11 | MCP server and replay CLI |
 | `examples/swing-demo/target/swing-demo.jar` | 7 | Demo app |
-
-## Try it with the demo
-
-Start the demo with the agent. Any Java 7 or newer runtime will do:
-
-```bat
-java -javaagent:swingpilot-agent/target/swingpilot-agent.jar=port=8766,token=auto -jar examples/swing-demo/target/swing-demo.jar
-```
-
-With `token=auto` the endpoint writes a random token to `%LOCALAPPDATA%\SwingPilot\ports\8766.token`
-(`~/.swingpilot/ports` elsewhere), and the MCP server reads it from there. The file is deleted when the app exits.
-
-Register the MCP server in Claude Code or Claude Desktop with the installers. `-Java` must point to Java 11 or
-newer, because the `java` on the PATH is often older on machines that run Java 7 applications; the installers
-check it:
-
-```bat
-scripts\install-claude-code.cmd -Jar swingpilot-mcp\target\swingpilot.jar -Java C:\path\to\jdk-11\bin\java.exe
-scripts\install-claude-desktop.cmd -Jar swingpilot-mcp\target\swingpilot.jar -Java C:\path\to\jdk-11\bin\java.exe
-```
-
-Without `-Jar` the installers download the published version from its GitHub release and check its SHA-256. Pass
-`-Jar` instead when you want to run a local build. Then ask the agent to call `swing_health`.
-
-The demo is only the warm-up. The same `-javaagent` flag works with your existing Java 7/8 desktop application or
-your current Swing application – see [Connecting your own application](#connecting-your-own-application).
-
-## Connecting your own application
-
-Add the agent to the JVM options of the application; nothing else changes:
-
-```bat
-java -javaagent:C:\path\to\swingpilot-agent.jar=port=8766,token=auto -Dswingpilot.readonly=true ... your.Main
-```
-
-Start with `swingpilot.readonly=true` against a test system: the agent can then only read. Before allowing
-actions, put buttons with real-world effects (printing, posting, deleting) on the deny list and describe them in
-`swingpilot.notes`, which `swing_health` shows to the agent.
 
 ## Remote access over SSH
 
@@ -231,7 +330,7 @@ entry, token handling, file paths and troubleshooting.
 | `swing_wait_for` | core | Waits until a component matches the same checks |
 | `swing_wait_for_window` | standard | Waits for a window whose title contains a text |
 | `swing_click` | core | Click; buttons and menu items via `doClick`, otherwise synthetic mouse events |
-| `swing_set_text`, `swing_type` | core | Replace text, or type it as key events; `commit=true` sends ENTER for bindings that write on Enter/focus loss; `sensitive=true` keeps custom password values out of recordings |
+| `swing_set_text`, `swing_type` | core | Replace text, or type it as key events (`typed=true` on `swing_set_text` clears and types); `commit=enter` (or `true`), `tab` or `focus` hands the value to bindings that write on Enter, on a real focus change or on focus loss; `sensitive=true` keeps custom password values out of recordings |
 | `swing_press_key` | core | Key with modifiers to a component or the focus owner |
 | `swing_hotkey` | standard | Key combination such as `CTRL+S` |
 | `swing_select` | core | Item of a combo box, list, table, tree or tab, by visible text or index |
@@ -240,7 +339,7 @@ entry, token handling, file paths and troubleshooting.
 | `swing_set_expanded`, `swing_tree` | standard | Expand, collapse and select tree items |
 | `swing_click_menu` | standard | Menu entry by path, e.g. `File > Export > PDF` |
 | `swing_context_menu` | standard | Open a context menu and fire an entry |
-| `swing_table` | standard | Read cells or all rows (also of tables that load rows on scrolling), edit, sort, select, scroll |
+| `swing_table` | standard | Read cells or all rows (also of tables that load rows on scrolling), edit, click into a cell, open the lookup dialog of a cell editor, sort, select, scroll; rows by content (`row=Code=SP01`); snapshot and diff of the rows |
 | `swing_tab` | standard | Select a tab |
 | `swing_window` | standard | Focus, close, iconify, maximize, move, resize; accept or dismiss a dialog; reports `stillOpen` after close/dismiss |
 | `swing_focus`, `swing_selection`, `swing_hover`, `swing_idle` | standard | Focus, multi-selection, hover, wait for the event thread |
@@ -283,7 +382,28 @@ directly and work while the window is in the background. Only the robot tools mo
 A listener that opens a modal dialog does not return until the dialog closes. The action then answers
 `status: pending` after the configured timeout (default two seconds). Reading still works while the dialog is open, so the agent can list the
 windows, read the dialog and answer it with `swing_window action=accept` (default button) or `action=dismiss`
-(ESCAPE), or click one of its buttons.
+(ESCAPE), or click one of its buttons. Each dialog in the answer names its `defaultButton`, the button that
+`accept` and ENTER press; some applications make Cancel the default, so check it before accepting.
+
+Some applications open their dialogs later through `invokeLater`, after the listener has returned; the action
+then answers `done`. Pass `settleMs` (up to 10000) to any write action: the endpoint waits that long afterwards
+and adds dialogs that opened in the meantime as `dialogs` to the answer.
+
+### Tables
+
+- `row` takes an index or the row's content: `row=Materialcode=SP01`, several conditions joined by `;`. Exactly
+  one row must match the rendered text; otherwise the answer is `ROW_NOT_FOUND` or `NODE_AMBIGUOUS`. Rows
+  addressed by content stay correct when the application re-sorts the table after a change. Only loaded rows
+  can match; `action=rows` with `where=` scrolls through lazy tables and lists the matching indices.
+- `action=click` clicks into a cell (`clicks=2` for a double click) through the table's mouse handling. When an
+  editor is active afterwards, the answer names it with its `uid`, so its parts can be reached with
+  `within=uid=...`.
+- `action=lookup` opens the lookup dialog of a cell editor that is a field plus a button (LOV panels): it starts
+  the editor and clicks the button (`buttonIndex`, default 0). The answer is `pending` with the dialog; pick the
+  entry there and confirm.
+- `action=rows` with `snapshot=<name>` keeps the rows in the MCP server; `action=diff snapshot=<name>` reads
+  them again and reports `added`, `removed` and `changed` cells. With `key=<column header>` rows are matched by
+  that column, so rows the application moved do not count as changed.
 
 When a plan is recorded, text that goes into a `JPasswordField` is replaced by `${password}` (or the field's
 name). Replaying the plan requires the value as a variable and stops before the first step without it.
@@ -295,7 +415,7 @@ Endpoint (system property or environment variable):
 | Property | Environment | Meaning |
 |---|---|---|
 | `swingpilot.port` | `SWINGPILOT_PORT` | Port on 127.0.0.1; the endpoint stays off without it |
-| `swingpilot.token` | `SWINGPILOT_TOKEN` | Required token, or `auto` for a token file |
+| `swingpilot.token` | `SWINGPILOT_TOKEN` | Static token, `auto` (default) for a token file, or `none` to turn the check off |
 | `swingpilot.tokenDir` | `SWINGPILOT_TOKEN_DIR` | Directory of the token files |
 | `swingpilot.readonly` | `SWINGPILOT_READONLY` | `true` rejects every POST |
 | `swingpilot.dangerous` | `SWINGPILOT_DANGEROUS` | `true` enables dangerous operations (closing windows, file tools outside the working directory); default `false` |

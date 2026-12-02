@@ -88,11 +88,30 @@ final class WindowInfo {
 
     /** Showing modal dialogs with title, message text and button labels, in the order of {@link #listWindows()}. */
     static List<Map<String, Object>> modalDialogs() {
+        return modalDialogs(java.util.Collections.<Window>emptySet());
+    }
+
+    /** Showing modal dialogs. */
+    static java.util.Set<Window> modalWindows() {
+        java.util.Set<Window> out = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Window, Boolean>());
+        for (Window w : showingWindows()) {
+            if (w instanceof Dialog && ((Dialog) w).isModal()) {
+                out.add(w);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Like {@link #modalDialogs()}, without the dialogs in {@code exclude}. {@code defaultButton} is the button
+     * that ENTER and {@code swing_window action=accept} press; it is not always the positive answer.
+     */
+    static List<Map<String, Object>> modalDialogs(java.util.Set<Window> exclude) {
         List<Map<String, Object>> out = new ArrayList<>();
         List<Window> windows = showingWindows();
         for (int i = 0; i < windows.size(); i++) {
             Window w = windows.get(i);
-            if (!(w instanceof Dialog) || !((Dialog) w).isModal()) {
+            if (!(w instanceof Dialog) || !((Dialog) w).isModal() || exclude.contains(w)) {
                 continue;
             }
             List<String> texts = new ArrayList<>();
@@ -110,6 +129,10 @@ final class WindowInfo {
             m.put("title", title(w));
             m.put("message", message.length() > MAX_MESSAGE ? message.substring(0, MAX_MESSAGE) + " ..." : message.toString());
             m.put("buttons", buttons);
+            String defaultButton = defaultButtonText(w);
+            if (defaultButton != null) {
+                m.put("defaultButton", defaultButton);
+            }
             out.add(m);
         }
         return out;
@@ -140,6 +163,22 @@ final class WindowInfo {
                 dialogTexts(child, texts, buttons, depth + 1);
             }
         }
+    }
+
+    /** Text (or tooltip for icon-only buttons) of the window's default button; null without one. */
+    static String defaultButtonText(Window w) {
+        if (!(w instanceof javax.swing.RootPaneContainer)) {
+            return null;
+        }
+        javax.swing.JButton b = ((javax.swing.RootPaneContainer) w).getRootPane().getDefaultButton();
+        if (b == null) {
+            return null;
+        }
+        String text = b.getText();
+        if (text == null || text.trim().isEmpty()) {
+            text = b.getToolTipText();
+        }
+        return text == null ? "" : text.trim();
     }
 
     static Map<String, Object> bounds(Rectangle r) {

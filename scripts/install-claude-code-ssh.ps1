@@ -17,7 +17,15 @@ if (-not (Get-Command $Ssh -ErrorAction SilentlyContinue)) {
 
 # Remove an existing entry first, so a second run does not fail with "already exists".
 $remove = @("mcp", "remove", "--scope", "user", $Name)
-& claude @remove 2>$null | Out-Null
+# Windows PowerShell 5.1 turns native stderr into an error record, which "Stop" would make fatal when no entry
+# exists yet.
+$previous = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+try {
+    & claude @remove 2>$null | Out-Null
+} finally {
+    $ErrorActionPreference = $previous
+}
 
 $add = @("mcp", "add", "--scope", "user", $Name, "--", $Ssh)
 if ($SshOptions) {
