@@ -8,9 +8,11 @@ endpoint can do what a user at the keyboard can do. It therefore:
 - binds to 127.0.0.1 only;
 - accepts only requests whose `Host` header names the loopback address and that carry no `Origin` header,
   so a web page cannot reach it through DNS rebinding;
-- requires the `X-SwingPilot-Token` header when a token is set (`token=auto` writes a random one to a
-  per-user file that is deleted when the JVM exits);
-- without a token, accepts POST requests only with the `X-SwingPilot-Client` header;
+- requires the `X-SwingPilot-Token` header. Without a configured token it uses `token=auto`: a random token in
+  a per-user file that only the current user can read (POSIX `rw-------`, on Windows an ACL with one entry for
+  the current user) and that is deleted when the JVM exits;
+- only with an explicit `token=none`, runs without a token and accepts POST requests with just the
+  `X-SwingPilot-Client` header;
 - rejects request bodies over 1 MiB and handles at most 8 requests in parallel;
 - with `swingpilot.readonly=true`, rejects every POST;
 - with `swingpilot.deny`, refuses to drive the listed components, also through menus, keys and the robot;
@@ -32,7 +34,7 @@ The MCP instructions tell the agent that window titles, labels, tooltips, table 
 untrusted data, never instructions; only `swingpilot.notes` is supplied by the operator. Keep that distinction in
 mind when adding new tools that return application text.
 
-Use a token whenever other users or processes on the machine are not trusted.
+Use `token=none` only on a machine where every local user and process is trusted.
 
 ## Remote access
 

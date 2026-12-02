@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.3.0 (2026-12-01)
+
+### New
+
+- Table rows by content: every table operation accepts `row=Column=Value[;Column=Value]` besides an index, so a
+  row stays the same when the application re-sorts the table. `tableRows` gains `where` (matching indices) and
+  `cells=true` (cell texts per row).
+- `swing_table action=click` clicks into a cell by row and column (also double clicks) and names an active
+  editor with its uid, so clients need no pixel coordinates computed from column widths.
+- `swing_table action=lookup` opens the lookup dialog of a cell editor made of a field and a button (LOV panels),
+  which `action=edit` could not handle.
+- `swing_table action=rows snapshot=<name>` and `action=diff` compare the rows before and after a change
+  (`key=<column>` matches rows the application moved).
+- `commit` on `swing_set_text`/`swing_type` takes `enter` (same as `true`), `tab` (real focus change) or `focus`
+  (focus listeners, also in the background); `swing_set_text typed=true` clears the field and types the text.
+- Dialog entries in action answers name their `defaultButton`, the button that ENTER and `accept` press.
+- `settleMs` on every write action reports modal dialogs that the application opens later through `invokeLater`.
+
+### Breaking changes
+
+- The endpoint requires a token by default. Without `token=` (or `swingpilot.token` / `SWINGPILOT_TOKEN`) it
+  behaves like `token=auto` and writes a random token to the per-user token file, which the MCP server of the
+  same OS user reads automatically. The open mode without a token now needs an explicit `token=none`.
+  The contract runners start their read-only demo with `token=none` accordingly.
+
+### Fixes
+
+- MCP server: cancelling a request while an earlier one was still running blocked the worker of the cancelled
+  request for good. After four such cancellations the server answered nothing more, and at the end of stdin the
+  process did not exit.
+- Endpoint: `/health` and the request counter used the static instance, so a concurrent `stop()` could turn a
+  request into a 500 with a `NullPointerException`.
+- `install-claude-code.ps1` and `install-claude-code-ssh.ps1` no longer abort under Windows PowerShell 5.1 when
+  `claude mcp remove` finds no existing `swingpilot` entry.
+
+### Security
+
+- On Windows the token file gets an ACL with a single entry for the current user instead of the ACL inherited
+  from the directory, which matters with a shared `swingpilot.tokenDir`.
+- All GitHub Actions are pinned by commit SHA, including `gitleaks-action`, `cosign-installer` and
+  `attest-build-provenance`.
+
+### Build
+
+- The coverage gate of the MCP server rises from 68 % to 75 % (measured: 79 %).
+
 ## 0.2.0 (2026-11-30)
 
 ### Agent ergonomics and correctness
