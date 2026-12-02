@@ -154,6 +154,44 @@ class McpServerStdioTest {
         assertNull(replies.readLine());
     }
 
+    @Test
+    void cancellingARunningLaterRequestDoesNotBlockItsWorker() throws Exception {
+        SwingPilotMcpServer.Sequencer sequencer = new SwingPilotMcpServer.Sequencer();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        PrintStream out = new PrintStream(bytes, true, StandardCharsets.UTF_8);
+        // request 1 finishes while request 0 is still open, so it waits for its turn
+        Thread later = new Thread(() -> sequencer.complete(1, Map.of("id", 1L), out));
+        later.start();
+        Thread.sleep(200);
+        sequencer.skip(1); // notifications/cancelled for request 1
+        sequencer.complete(0, Map.of("id", 0L), out);
+        later.join(5_000);
+        assertFalse(later.isAlive(), "the worker of the cancelled request is still blocked");
+
+        // the sequence goes on: a request after the cancelled one is answered
+        sequencer.complete(2, Map.of("id", 2L), out);
+        BufferedReader replies = new BufferedReader(new InputStreamReader(
+                new ByteArrayInputStream(bytes.toByteArray()), StandardCharsets.UTF_8));
+        assertEquals(0L, response(replies).get("id"));
+        assertEquals(2L, response(replies).get("id"), "the cancelled request gets no reply");
+        assertNull(replies.readLine());
+    }
+
+    @Test
+    void cancellationAfterTheReplyIsIgnored() throws Exception {
+        SwingPilotMcpServer.Sequencer sequencer = new SwingPilotMcpServer.Sequencer();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        PrintStream out = new PrintStream(bytes, true, StandardCharsets.UTF_8);
+        sequencer.complete(0, Map.of("id", 0L), out);
+        sequencer.skip(0);
+        sequencer.complete(1, Map.of("id", 1L), out);
+        BufferedReader replies = new BufferedReader(new InputStreamReader(
+                new ByteArrayInputStream(bytes.toByteArray()), StandardCharsets.UTF_8));
+        assertEquals(0L, response(replies).get("id"));
+        assertEquals(1L, response(replies).get("id"));
+        assertNull(replies.readLine());
+    }
+
     private static void send(PipedOutputStream client, String line) throws Exception {
         client.write((line + "\n").getBytes(StandardCharsets.UTF_8));
         client.flush();

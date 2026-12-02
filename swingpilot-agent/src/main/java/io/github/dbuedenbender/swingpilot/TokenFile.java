@@ -22,15 +22,21 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
 import java.security.MessageDigest;
 
 /**
  * Token exchange for {@code swingpilot.token=auto}: the endpoint generates a random token and writes it to
  * {@code <dir>/<port>.token}, where the MCP server reads it. The directory is per user
- * ({@code %LOCALAPPDATA%\SwingPilot\ports} on Windows, {@code ~/.swingpilot/ports} elsewhere), and on POSIX
- * systems the file is readable by the owner only. {@code swingpilot.tokenDir} / {@code SWINGPILOT_TOKEN_DIR}
- * override the directory.
+ * ({@code %LOCALAPPDATA%\SwingPilot\ports} on Windows, {@code ~/.swingpilot/ports} elsewhere), and the file
+ * is readable by the current user only: POSIX permissions {@code rw-------}, on Windows an ACL with a single
+ * entry for the current user instead of the ACL inherited from the directory. {@code swingpilot.tokenDir} /
+ * {@code SWINGPILOT_TOKEN_DIR} override the directory.
  *
  * <p>The directory itself comes from {@link TokenFiles}, which the MCP server uses as well.
  */
@@ -67,6 +73,8 @@ final class TokenFile {
         try {
             if (file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
                 Files.setPosixFilePermissions(temp, PosixFilePermissions.fromString("rw-------"));
+            } else {
+                restrictAcl(temp);
             }
             Files.write(temp, token.getBytes(StandardCharsets.UTF_8));
             try {
@@ -79,6 +87,30 @@ final class TokenFile {
             Files.deleteIfExists(temp);
         }
         return file;
+    }
+
+    /**
+     * Replaces the inherited ACL with one entry for the current user. Matters when {@code swingpilot.tokenDir}
+     * points to a directory other users can read; a failure only warns, because the default directory under
+     * {@code %LOCALAPPDATA%} is private anyway.
+     */
+    static void restrictAcl(Path file) {
+        AclFileAttributeView view = Files.getFileAttributeView(file, AclFileAttributeView.class);
+        if (view == null) {
+            return;
+        }
+        try {
+            UserPrincipal user = file.getFileSystem().getUserPrincipalLookupService()
+                    .lookupPrincipalByName(System.getProperty("user.name"));
+            AclEntry entry = AclEntry.newBuilder()
+                    .setType(AclEntryType.ALLOW)
+                    .setPrincipal(user)
+                    .setPermissions(java.util.EnumSet.allOf(AclEntryPermission.class))
+                    .build();
+            view.setAcl(java.util.Collections.singletonList(entry));
+        } catch (IOException | RuntimeException e) {
+            System.err.println("[swingpilot] could not restrict the ACL of the token file: " + e);
+        }
     }
 
     static void delete(int port) {

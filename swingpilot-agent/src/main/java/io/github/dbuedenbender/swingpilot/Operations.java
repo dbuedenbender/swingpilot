@@ -66,13 +66,14 @@ final class Operations {
         write("setText", component(new ComponentAction() {
             @Override
             public void run(Component c, Map<String, String> p) {
-                Actions.setText(c, Params.req(p, "text"), Params.bool(p, "commit", false));
+                Actions.setText(c, Params.req(p, "text"), Actions.Commit.parse(p.get("commit")),
+                        Params.bool(p, "typed", false));
             }
         }));
         write("type", component(new ComponentAction() {
             @Override
             public void run(Component c, Map<String, String> p) {
-                Actions.type(c, Params.req(p, "text"), Params.bool(p, "commit", false));
+                Actions.type(c, Params.req(p, "text"), Actions.Commit.parse(p.get("commit")));
             }
         }));
         write("pressKey", new Handler() {
@@ -159,7 +160,20 @@ final class Operations {
                     throw new SwingPilotException(500, Codes.INTERRUPTED, "interrupted");
                 }
             }
-        });        write("tableSelect", component(new ComponentAction() {
+        });
+        write("tableClick", new Handler() {
+            @Override
+            public Map<String, Object> apply(Map<String, String> p) {
+                return TableOps.click(p);
+            }
+        });
+        write("tableLookup", component(new ComponentAction() {
+            @Override
+            public void run(Component c, Map<String, String> p) {
+                TableOps.lookup(c, p);
+            }
+        }));
+        write("tableSelect", component(new ComponentAction() {
             @Override
             public void run(Component c, Map<String, String> p) {
                 TableOps.select(c, p);

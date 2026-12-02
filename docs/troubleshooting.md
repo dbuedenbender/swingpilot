@@ -8,8 +8,8 @@
 
 ## `swing_health` says `UNAUTHORIZED`
 
-- Start the app with `token=auto` and let the MCP server read the token file, or pass the same
-  `SWINGPILOT_TOKEN` to both sides.
+- Since 0.3.0 the endpoint requires a token by default; without `token=` it uses `token=auto`. Let the MCP server
+  read the token file (same OS user), or pass the same static `SWINGPILOT_TOKEN` to both sides.
 - The token file lives in `%LOCALAPPDATA%\SwingPilot\ports` (Windows) or `~/.swingpilot/ports`; it is deleted
   when the JVM exits.
 
@@ -78,3 +78,7 @@ endpoint still reaches every operation when the endpoint itself is reachable.
 - `-Dtest.laf=javax.swing.plaf.nimbus.NimbusLookAndFeel` changes the look and feel.
 - Contract tests are skipped by default; set `-Dcontract.skip=false` and start the demo via
   `contract-tests/run.ps1`/`run.sh`.
+- `./mvnw` in Git Bash fails with `CRYPT_E_REVOCATION_OFFLINE` when the machine cannot reach the certificate
+  revocation list. That comes from the schannel-based curl of Git Bash, not from the project. Run Maven from an
+  existing installation (for example the copy the wrapper already unpacked under `~/.m2/wrapper/dists`), or use
+  `mvnw.cmd` from `cmd`/PowerShell on a machine that reaches the revocation list.

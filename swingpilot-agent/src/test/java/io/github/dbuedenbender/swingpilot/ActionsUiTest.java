@@ -187,7 +187,7 @@ public class ActionsUiTest {
 
     @Before
     public void start() throws Exception {
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         EventQueue.invokeAndWait(new Runnable() {
             @Override
             public void run() {
@@ -334,7 +334,7 @@ public class ActionsUiTest {
         assertTrue(postRaw("/exec", "op=window&action=spin").hasCode("UNSUPPORTED_ACTION"));
         SwingPilotServer.stop();
         System.setProperty("swingpilot.dangerous", "false");
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         assertTrue(postRaw("/exec", "op=window&action=close").hasCode("DANGEROUS_DISABLED"));
     }
 
@@ -342,7 +342,7 @@ public class ActionsUiTest {
     public void denyListBlocksDirectMenuKeyMnemonicAndRobotPaths() throws Exception {
         SwingPilotServer.stop();
         System.setProperty("swingpilot.deny", "dangerButton,text=Delete all");
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         assertTrue(postRaw("/click", "selector=dangerButton").hasCode("NODE_DENIED"));
         assertTrue(postRaw("/menu", "path=" + q("File > Delete all")).hasCode("NODE_DENIED"));
         assertTrue("accelerator of a denied item", postRaw("/key", "key=D&modifiers=CTRL").hasCode("NODE_DENIED"));

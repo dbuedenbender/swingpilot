@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the contract tests on Linux (CI: under xvfb-run, because the demos open windows): builds the jars,
 # starts the demo twice on a Java 7 runtime with the agent (one instance with token=auto and a deny list, one
-# read-only), runs the contract tests from JDK 11 against them, replays examples/plans and stops the demos.
+# read-only with token=none), runs the contract tests from JDK 11 against them, replays examples/plans and stops the demos.
 #
 #   JAVA_HOME=/path/to/jdk-11 JAVA7_HOME=/path/to/jdk7 xvfb-run -a bash contract-tests/run.sh
 set -euo pipefail
@@ -33,7 +33,7 @@ trap cleanup EXIT
 "$java7" -Dswingpilot.tokenDir="$token_dir" -Dswingpilot.deny=text=Exit \
   -javaagent:"$agent"=port="$port",token=auto -jar "$demo" &
 pids+=($!)
-"$java7" -Dswingpilot.readonly=true -javaagent:"$agent"=port="$readonly_port" -jar "$demo" &
+"$java7" -Dswingpilot.readonly=true -javaagent:"$agent"=port="$readonly_port",token=none -jar "$demo" &
 pids+=($!)
 
 # up means: the endpoint answers at all (the main one with 401 until a token is sent)

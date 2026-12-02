@@ -23,6 +23,9 @@ import java.net.ConnectException;
 import java.util.*;
 
 import static io.github.dbuedenbender.swingpilot.mcp.ToolSchemas.actionProps;
+import static io.github.dbuedenbender.swingpilot.mcp.ToolSchemas.commitProp;
+import static io.github.dbuedenbender.swingpilot.mcp.ToolSchemas.prop2;
+import static io.github.dbuedenbender.swingpilot.mcp.ToolSchemas.settleProp;
 import static io.github.dbuedenbender.swingpilot.mcp.ToolSchemas.prop;
 import static io.github.dbuedenbender.swingpilot.mcp.ToolSchemas.props;
 import static io.github.dbuedenbender.swingpilot.mcp.ToolSchemas.selectorProps;
@@ -249,7 +252,7 @@ final class ToolCatalog {
                 (a, base) -> ToolHandlers.exec("click", a, base),
                 "Click a component. Buttons and menu items are fired with doClick; other components, double clicks, "
                 + "secondary clicks and modifiers use synthetic mouse events. A click that opens a modal dialog returns "
-                + "status=pending with 'dialogs' (title, message, buttons); answer the dialog before any other action. "
+                + "status=pending with 'dialogs' (title, message, buttons, defaultButton = what ENTER and accept press); answer the dialog before any other action. "
                 + "Check the notes from swing_health "
                 + "for buttons with real-world side effects before clicking.", click, "selector"));
         t.add(tool("swing_hover", Profile.STANDARD, Kind.WRITE, RECORDED,
@@ -259,28 +262,33 @@ final class ToolCatalog {
 
         Map<String, Object> setText = actionProps("Text field, text area, password field or editable combo box");
         setText.put("text", prop("string", "New text"));
-        setText.put("commit", prop("boolean", "Send ENTER after setting the text, for bindings that write on Enter or focus loss"));
+        setText.put("commit", commitProp());
+        setText.put("typed", prop("boolean", "Clear the field and type the text key by key, for fields that react only "
+                + "to typed input (e.g. filters)"));
         setText.put("sensitive", prop("boolean", "Mark the text as a secret so a recording stores a ${password} variable instead"));
         t.add(tool("swing_set_text", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("setText", a, base),
                 "Replace the text of a text component and send KEY_RELEASED, so key listeners that validate run. "
-                + "Formatted fields commit the value; commit=true also sends ENTER for bindings that write on Enter. "
+                + "Formatted fields commit the value; commit=enter (or true), tab or focus hands it to bindings that "
+                + "write on Enter, on a real focus change or on focus loss; typed=true types it instead. "
                 + "Text for password fields is not stored in recorded plans.",
                 setText, "selector", "text"));
         Map<String, Object> type = actionProps("Text component");
         type.put("text", prop("string", "Text to type"));
-        type.put("commit", prop("boolean", "Send ENTER after typing, for bindings that write on Enter or focus loss"));
+        type.put("commit", commitProp());
         type.put("sensitive", prop("boolean", "Mark the text as a secret so a recording stores a ${password} variable instead"));
         t.add(tool("swing_type", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("type", a, base),
                 "Type text character by character (KEY_PRESSED/KEY_TYPED/KEY_RELEASED) at the end of a text component. "
-                + "commit=true sends ENTER afterwards for bindings that write on Enter or focus loss.",
+                + "commit=enter (or true), tab or focus hands the text to bindings that write on Enter, on a real "
+                + "focus change or on focus loss.",
                 type, "selector", "text"));
 
         Map<String, Object> key = selectorProps("Target component (optional, default: focus owner of the window)");
         key.put("key", prop("string", "Key name: ENTER, TAB, ESCAPE, F2, DELETE, UP, A, 7 ..."));
         key.put("modifiers", prop("string", "CTRL, SHIFT, ALT, META (comma separated)"));
         key.put("window", prop("string", "Window index or title:<text> whose focus owner gets the key"));
+        key.put("settleMs", settleProp());
         t.add(tool("swing_press_key", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("pressKey", a, base),
                 "Send a key press/release, optionally with modifiers. Without a selector the focus owner of the window "
@@ -289,7 +297,9 @@ final class ToolCatalog {
         t.add(tool("swing_hotkey", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("hotkey", a, base),
                 "Send a key combination such as CTRL+S, CTRL+SHIFT+T or ALT+F4 to the focus owner.",
-                props("keys", "string", "Key combination", "window", "string", "Window index or title:<text>"), "keys"));
+                with(props("keys", "string", "Key combination", "window", "string", "Window index or title:<text>"),
+                        "settleMs", "integer", "Wait this long (ms) afterwards and report modal dialogs that opened late"),
+                "keys"));
 
         Map<String, Object> select = actionProps("JComboBox, JList, JTable, JTree or JTabbedPane");
         select.put("value", prop("string", "Item text as shown (table rows: 'cell | cell | cell'; trees: also 'Root > Child')"));
@@ -323,6 +333,7 @@ final class ToolCatalog {
         menu.put("item", prop("string", "Text of the menu item"));
         menu.put("path", prop("string", "Full path, e.g. File > Export > PDF"));
         menu.put("window", prop("string", "Window index or title:<text>"));
+        menu.put("settleMs", settleProp());
         t.add(tool("swing_click_menu", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.clickMenu(a, base),
                 "Fire a menu entry without opening the menus: pick the top-level menu and item by text, or use path "
@@ -336,24 +347,43 @@ final class ToolCatalog {
                 + "in mouse listeners) and optionally fire an entry.", context, "selector"));
 
         Map<String, Object> table = selectorProps("JTable");
-        table.put("action", prop("string", "cell (read), rows (read all rows), edit, sort, select or scroll"));
+        table.put("action", prop("string", "cell (read), rows (read all rows), diff (compare with a snapshot), "
+                + "edit, click (mouse click into a cell), lookup (open the lookup dialog of a cell editor with a "
+                + "button), sort, select or scroll"));
         table.put("from", prop("integer", "First row for rows (default 0)"));
         table.put("to", prop("integer", "Last row for rows (default: last row)"));
-        table.put("settleMs", prop("integer", "Wait after each scroll step for rows, so the app can load the "
-                + "chunk (default 300)"));
         table.put("limit", prop("integer", "Maximum rows for rows (default 1000, max 5000)"));
-        table.put("row", prop("integer", "Row index as shown (after sorting)"));
+        table.put("row", prop2("integer", "string", "Row index as shown (after sorting), or the row's content: "
+                + "Column=Value, several joined by ';' (rendered text, exact; exactly one row must match)"));
+        table.put("where", prop("string", "For rows: Column=Value[;Column=Value]; the answer lists the matching "
+                + "row indices as 'matches'"));
+        table.put("cells", prop("boolean", "For rows: also return each row as a list of cell texts ('cells')"));
+        table.put("snapshot", prop("string", "For rows: keep the rows under this name; for diff: the snapshot to "
+                + "compare with (default 'default')"));
+        table.put("key", prop("string", "For diff: header of a column that identifies a row (e.g. a code), so moved "
+                + "rows are matched; default: compare by index"));
+        table.put("clicks", prop("integer", "For click: 1 (default), 2 or 3"));
+        table.put("button", prop("string", "For click: PRIMARY (default), SECONDARY or MIDDLE"));
+        table.put("buttonIndex", prop("integer", "For lookup: which button of the cell editor (default 0)"));
         table.put("rows", prop("string", "Several rows for select, e.g. 0,2"));
-        table.put("column", prop("string", "Column header text or index"));
+        table.put("column", prop("string", "Column header text, model column name or index"));
         table.put("value", prop("string", "New value for edit (check boxes: true/false)"));
         table.put("order", prop("string", "ASCENDING, DESCENDING or UNSORTED for sort"));
+        table.put("settleMs", prop("integer", "For rows/diff: wait after each scroll step so the app can load the "
+                + "chunk (default 300). For write actions: wait this long afterwards and report modal dialogs that "
+                + "opened late (default 0)"));
         t.add(tool("swing_table", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.table(a, base),
                 "JTable operations: read a cell as rendered; read all rows (action=rows), which scrolls through "
                 + "the table chunk by chunk so tables that load rows only when shown (database paging) come back "
                 + "complete, then restores the scroll position; edit a cell through the table's cell editor (its "
                 + "validation applies; the cell is clicked first so the row becomes the selected one, and combo box "
-                + "editors pick the item by the text they show); sort by a column; select rows or cells; scroll to a row. swing_get_node "
+                + "editors pick the item by the text they show); click into a cell (double click with clicks=2; the "
+                + "answer names an active editor with its uid); open the lookup dialog of a cell editor made of a "
+                + "field and a button (action=lookup, answers pending with the dialog); sort by a column; select "
+                + "rows or cells; scroll to a row. Rows can be addressed by content (row=Code=SP01), which survives "
+                + "re-sorting. rows with snapshot=<name> keeps the rows, diff compares the current rows with it "
+                + "(added, removed, changed cells; key=<column> matches moved rows). swing_get_node "
                 + "shows only the first 100 rows and empty cells for rows that were never loaded.", table,
                 "selector", "action"));
         t.add(tool("swing_tree", Profile.STANDARD, Kind.WRITE, RECORDED,
@@ -374,7 +404,8 @@ final class ToolCatalog {
                 + "close, accept and dismiss report stillOpen when the window remains visible.",
                 props("window", "string", "Window index or title:<text>", "action", "string", "Window action",
                         "x", "integer", "X for move", "y", "integer", "Y for move", "width", "integer", "Width for resize",
-                        "height", "integer", "Height for resize"), "action"));
+                        "height", "integer", "Height for resize", "settleMs", "integer",
+                        "Wait this long (ms) afterwards and report modal dialogs that opened late"), "action"));
         t.add(tool("swing_focus", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("focus", a, base),
                 "Move keyboard focus to a component.", selectorProps("Target component"), "selector"));
@@ -401,7 +432,8 @@ final class ToolCatalog {
                 (a, base) -> ToolHandlers.execGeneric(a, base),
                 "Disabled unless SWINGPILOT_EXEC=true. Run an endpoint operation directly, e.g. one whose tool the active profile hides. Operations: click, "
                 + "hover, setText, type, pressKey, hotkey, select, value, check, expand, focus, selectRows, clearSelection, "
-                + "robotClick, robotDrag, tableCell, tableRows, tableSelect, tableEdit, tableSort, tableScroll, tree, tab, "
+                + "robotClick, robotDrag, tableCell, tableRows, tableClick, tableLookup, tableSelect, tableEdit, "
+                + "tableSort, tableScroll, tree, tab, "
                 + "menu, contextMenu, contextMenuItem, window, idle. 'args' holds the parameters.",
                 props("op", "string", "Operation name", "args", "object", "Operation arguments"), "op"));
 
