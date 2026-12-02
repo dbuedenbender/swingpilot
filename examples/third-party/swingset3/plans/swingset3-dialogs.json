@@ -1,0 +1,14 @@
+{
+  "swingpilot": "0.3.0",
+  "name": "swingset3-dialogs",
+  "steps": [
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates JOptionPane"}},
+    {"tool": "swing_wait_for", "args": {"selector": "text=Show Confirmation Dialog", "visible": true, "timeoutMs": 60000}},
+    {"tool": "swing_click", "args": {"selector": "text=Show Confirmation Dialog"}},
+    {"tool": "swing_assert", "args": {"selector": "text=Is the sun shining outside today?", "within": "JOptionPane"}},
+    {"tool": "swing_window", "args": {"action": "accept", "settleMs": 1000}},
+    {"tool": "swing_wait_for", "args": {"selector": "text*=Get outside!", "within": "JOptionPane", "timeoutMs": 5000}},
+    {"tool": "swing_window", "args": {"action": "accept"}},
+    {"tool": "swing_assert", "args": {"selector": "text*=Get outside!", "within": "JOptionPane", "exists": false}}
+  ]
+}

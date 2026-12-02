@@ -1,0 +1,14 @@
+{
+  "swingpilot": "0.3.0",
+  "name": "swingset3-internal-frames",
+  "steps": [
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates JInternalFrame"}},
+    {"tool": "swing_wait_for", "args": {"selector": "JTextField", "visible": true, "timeoutMs": 60000, "within": "accessible=Internal Frame Generator"}},
+    {"tool": "swing_set_text", "args": {"selector": "JTextField", "within": "accessible=Internal Frame Generator", "text": "Pilot"}},
+    {"tool": "swing_click", "args": {"selector": "JButton", "within": "accessible=Internal Frame Generator", "nth": "0"}},
+    {"tool": "swing_wait_for", "args": {"selector": "accessible*=Pilot", "timeoutMs": 5000}},
+    {"tool": "swing_click", "args": {"selector": "tooltip=Close", "within": "accessible*=Pilot"}},
+    {"tool": "swing_assert", "args": {"selector": "accessible*=Pilot", "exists": false}},
+    {"tool": "swing_set_text", "args": {"selector": "JTextField", "within": "accessible=Internal Frame Generator", "text": "Frame"}}
+  ]
+}

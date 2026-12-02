@@ -1,0 +1,23 @@
+{
+  "swingpilot": "0.3.0",
+  "name": "swingset3-more-dialogs",
+  "steps": [
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates JOptionPane"}},
+    {"tool": "swing_wait_for", "args": {"selector": "text=Show Input Dialog", "visible": true, "timeoutMs": 60000}},
+    {"tool": "swing_click", "args": {"selector": "text=Show Input Dialog", "settleMs": 1500}},
+    {"tool": "swing_set_text", "args": {"selector": "JTextField", "within": "JOptionPane", "text": "Hamburg"}},
+    {"tool": "swing_window", "args": {"action": "accept", "settleMs": 1000}},
+    {"tool": "swing_wait_for", "args": {"selector": "text*=Hamburg: That was a pretty good movie!", "within": "JOptionPane", "timeoutMs": 5000}},
+    {"tool": "swing_window", "args": {"action": "accept"}},
+    {"tool": "swing_click", "args": {"selector": "text=Show Component Dialog", "settleMs": 1000}},
+    {"tool": "swing_assert", "args": {"selector": "text=Probably"}},
+    {"tool": "swing_window", "args": {"action": "dismiss"}},
+    {"tool": "swing_assert", "args": {"selector": "text=Probably", "exists": false}},
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates JColorChooser"}},
+    {"tool": "swing_wait_for", "args": {"selector": "text=Background", "visible": true, "timeoutMs": 60000}},
+    {"tool": "swing_click", "args": {"selector": "text=Background", "settleMs": 1000}},
+    {"tool": "swing_assert", "args": {"selector": "text=Reset"}},
+    {"tool": "swing_window", "args": {"action": "dismiss"}},
+    {"tool": "swing_assert", "args": {"selector": "text=Reset", "exists": false}}
+  ]
+}

@@ -13,9 +13,10 @@ supported but not continuously verified.
 
 ## Operating systems
 
-- Windows (desktop session for the window tests).
-- Linux with a display or `xvfb-run` for the window tests.
-- macOS is expected to work; the window tests need a desktop session.
+- Windows: tested. CI runs the unit tests without a display; the window tests need a desktop session and run
+  locally.
+- Linux: tested. CI runs the window tests with `xvfb-run` and the contract tests on Java 7.
+- macOS: not tested; no CI job or contract run covers it. Reports are welcome.
 
 ## Look and feel / DPI
 
@@ -28,10 +29,12 @@ supported but not continuously verified.
 
 ## Known limits
 
-See [CHANGELOG.md](../CHANGELOG.md#known-limitations). The most important ones:
+Current as of 0.3.0; the same list is in [CHANGELOG.md](../CHANGELOG.md#known-limitations).
 
-- `ref` paths are positional. Use `uid` when popups/dialogs can change the path.
-- `swing_click_menu` needs the menu bar on the root pane.
-- Cell editors made of a panel with a lookup button are not supported by table edit.
-- Text fields that commit on Enter/focus loss need an explicit Enter.
-- Icons are visible in screenshots, not as text.
+- `ref` paths are positional. Use `uid` when popups or dialogs can change the path.
+- Clicks report `done` without checking what they caused. After a click that should close a dialog, check with
+  `swing_list_windows` or `swing_assert`; `swing_window` reports `stillOpen` itself.
+- Dialogs opened later through `invokeLater` are reported only with `settleMs` on the action.
+- Custom painted components are readable only through component or accessible names, otherwise in screenshots.
+- Robot coordinates can be off on high-DPI setups.
+- macOS is not tested.

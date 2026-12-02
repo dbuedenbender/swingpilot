@@ -1,0 +1,15 @@
+{
+  "swingpilot": "0.3.0",
+  "name": "swingset3-menus",
+  "steps": [
+    {"tool": "swing_assert", "args": {"selector": "text=Show Source Code", "checked": true}},
+    {"tool": "swing_click_menu", "args": {"path": "View > Show Source Code", "settleMs": 1000}},
+    {"tool": "swing_assert", "args": {"selector": "text=Show Source Code", "checked": false}},
+    {"tool": "swing_click_menu", "args": {"path": "View > Look and Feel > Metal", "settleMs": 1500}},
+    {"tool": "swing_assert", "args": {"selector": "text=Metal", "checked": true}},
+    {"tool": "swing_click_menu", "args": {"path": "View > Look and Feel > Nimbus", "settleMs": 1500}},
+    {"tool": "swing_assert", "args": {"selector": "text=Nimbus", "checked": true}},
+    {"tool": "swing_click_menu", "args": {"path": "View > Show Source Code", "settleMs": 1000}},
+    {"tool": "swing_wait_for", "args": {"selector": "text=Show Source Code", "checked": true, "timeoutMs": 60000}}
+  ]
+}

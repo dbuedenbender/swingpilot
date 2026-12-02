@@ -1,0 +1,15 @@
+{
+  "swingpilot": "0.3.0",
+  "name": "swingset3-tree",
+  "steps": [
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates JTree"}},
+    {"tool": "swing_wait_for", "args": {"selector": "JTree", "visible": true, "timeoutMs": 60000, "within": "TreeDemo"}},
+    {"tool": "swing_tree", "args": {"action": "collapseAll", "selector": "JTree", "within": "TreeDemo"}},
+    {"tool": "swing_tree", "args": {"action": "expand", "value": "Music", "selector": "JTree", "within": "TreeDemo"}},
+    {"tool": "swing_tree", "args": {"action": "expand", "value": "Music > Jazz", "selector": "JTree", "within": "TreeDemo"}},
+    {"tool": "swing_tree", "args": {"action": "select", "value": "Music > Jazz > Miles Davis", "selector": "JTree", "within": "TreeDemo"}},
+    {"tool": "swing_assert", "args": {"selectedIndex": 6, "selector": "JTree", "within": "TreeDemo"}},
+    {"tool": "swing_tree", "args": {"action": "collapse", "value": "Music > Jazz", "selector": "JTree", "within": "TreeDemo"}},
+    {"tool": "swing_assert", "args": {"rowCount": 4, "selector": "JTree", "within": "TreeDemo"}}
+  ]
+}
