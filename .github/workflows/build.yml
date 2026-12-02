@@ -37,11 +37,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   platform:
-    # Compile and unit-test on the other supported desktops without requiring a window session.
-    strategy:
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # Compile and unit-test on Windows without requiring a window session. Linux runs the full build with the
+    # window tests above (and the headless job proves the -Pheadless profile); macOS runners are not used.
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
