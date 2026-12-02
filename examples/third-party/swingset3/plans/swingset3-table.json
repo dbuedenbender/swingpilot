@@ -1,0 +1,17 @@
+{
+  "swingpilot": "0.3.0",
+  "name": "swingset3-table",
+  "steps": [
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates use of Swing's data grid component"}},
+    {"tool": "swing_wait_for", "args": {"selector": "JTable", "within": "TableDemo", "visible": true, "timeoutMs": 60000}},
+    {"tool": "swing_wait_for", "args": {"selector": "text=Showing 8540", "within": "TableDemo", "timeoutMs": 60000}},
+    {"tool": "swing_set_checked", "args": {"selector": "text=Show Only Winners", "checked": false}},
+    {"tool": "swing_set_text", "args": {"selector": "JTextField", "within": "TableDemo", "text": "Casablanca"}},
+    {"tool": "swing_wait_for", "args": {"selector": "JTable", "within": "TableDemo", "rowCount": 8, "timeoutMs": 10000}},
+    {"tool": "swing_set_checked", "args": {"selector": "text=Show Only Winners", "checked": true}},
+    {"tool": "swing_assert", "args": {"selector": "JTable", "within": "TableDemo", "rowCount": 3}},
+    {"tool": "swing_set_checked", "args": {"selector": "text=Show Only Winners", "checked": false}},
+    {"tool": "swing_set_text", "args": {"selector": "JTextField", "within": "TableDemo", "text": ""}},
+    {"tool": "swing_assert", "args": {"selector": "text=Show Only Winners", "checked": false}}
+  ]
+}

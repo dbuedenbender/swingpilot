@@ -1,0 +1,14 @@
+{
+  "swingpilot": "0.3.0",
+  "name": "swingset3-list",
+  "steps": [
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates JList"}},
+    {"tool": "swing_wait_for", "args": {"selector": "JList", "visible": true, "timeoutMs": 60000, "within": "ListDemo"}},
+    {"tool": "swing_set_checked", "args": {"selector": "text=Micro", "within": "ListDemo", "checked": false}},
+    {"tool": "swing_assert", "args": {"rowCount": 30, "selector": "JList", "within": "ListDemo"}},
+    {"tool": "swing_set_checked", "args": {"selector": "text=Micro", "within": "ListDemo", "checked": true}},
+    {"tool": "swing_assert", "args": {"rowCount": 36, "selector": "JList", "within": "ListDemo"}},
+    {"tool": "swing_set_checked", "args": {"selector": "text=Micro", "within": "ListDemo", "checked": false}},
+    {"tool": "swing_assert", "args": {"rowCount": 30, "selector": "JList", "within": "ListDemo"}}
+  ]
+}

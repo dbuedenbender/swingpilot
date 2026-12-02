@@ -1,0 +1,16 @@
+{
+  "swingpilot": "0.3.0",
+  "name": "swingset3-textfields",
+  "secrets": ["password"],
+  "steps": [
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates the JTextField"}},
+    {"tool": "swing_wait_for", "args": {"selector": "JFormattedTextField", "visible": true, "timeoutMs": 60000}},
+    {"tool": "swing_set_text", "args": {"selector": "JFormattedTextField", "text": "Jan 1, 2000", "commit": "enter"}},
+    {"tool": "swing_click", "args": {"selector": "text=Go", "within": "TextFieldDemo"}},
+    {"tool": "swing_wait_for", "args": {"selector": "text=Saturday", "within": "TextFieldDemo", "timeoutMs": 5000}},
+    {"tool": "swing_set_text", "args": {"selector": "JPasswordField", "text": "${password}"}},
+    {"tool": "swing_set_text", "args": {"selector": "JPasswordField", "nth": "1", "text": "${password}"}},
+    {"tool": "swing_set_text", "args": {"selector": "JPasswordField", "text": ""}},
+    {"tool": "swing_set_text", "args": {"selector": "JPasswordField", "nth": "1", "text": ""}}
+  ]
+}

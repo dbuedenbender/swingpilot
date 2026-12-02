@@ -46,6 +46,22 @@
 
 - The coverage gate of the MCP server rises from 68 % to 75 % (measured: 79 %).
 
+### Known limitations
+
+- Refs are positional: when a popup or a second dialog opens, refs fetched before can stop resolving. Use the
+  `uid` of a component, or fetch a ref right before using it.
+- Clicks report `done` without checking what the click caused. `swing_window` reports `stillOpen` after
+  `close`, `accept` and `dismiss`; after a click that should close a dialog, check with `swing_list_windows`
+  or `swing_assert`.
+- Dialogs that the application opens later through `invokeLater` are reported only when the action sets
+  `settleMs`; the default is 0.
+- The internal state of custom painted components is not readable unless they expose it through component or
+  accessible names; it is visible in screenshots only.
+- Robot actions (`swing_robot_click`, `swing_robot_drag`) use screen coordinates, which can be off on
+  high-DPI setups; verify them per environment.
+- macOS is not tested; CI covers Linux (window tests with Xvfb, contract tests on Java 7) and Windows (unit
+  tests without a display).
+
 ## 0.2.0 (2026-11-30)
 
 ### Agent ergonomics and correctness
