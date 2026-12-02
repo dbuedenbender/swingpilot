@@ -51,24 +51,24 @@ public class SwingPilotServerTest {
 
     @Test
     public void bindsToLoopbackOnTheGivenPort() {
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         assertTrue(SwingPilotServer.isRunning());
         assertTrue(SwingPilotServer.port() > 0);
     }
 
     @Test
     public void startIsIdempotent() {
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         int port = SwingPilotServer.port();
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         assertEquals(port, SwingPilotServer.port());
     }
 
     @Test
     public void rejectsAnOutOfRangePortWithoutStarting() {
-        SwingPilotServer.start(70000, null);
+        SwingPilotServer.start(70000, "none");
         assertFalse(SwingPilotServer.isRunning());
-        SwingPilotServer.start(-1, null);
+        SwingPilotServer.start(-1, "none");
         assertFalse(SwingPilotServer.isRunning());
     }
 
@@ -77,6 +77,7 @@ public class SwingPilotServerTest {
         SwingPilotServer.startIfEnabled();
         assertFalse("no port configured", SwingPilotServer.isRunning());
         System.setProperty("swingpilot.port", "not-a-number");
+        System.setProperty("swingpilot.token", "none");
         try {
             SwingPilotServer.startIfEnabled();
             assertFalse(SwingPilotServer.isRunning());
@@ -85,12 +86,13 @@ public class SwingPilotServerTest {
             assertTrue(SwingPilotServer.isRunning());
         } finally {
             System.clearProperty("swingpilot.port");
+            System.clearProperty("swingpilot.token");
         }
     }
 
     @Test
     public void healthReportsStatusWindowsAndNotes() throws Exception {
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         SwingPilotServer.setNotes("Do not click Print.");
         RawHttp r = RawHttp.get("/health");
         assertEquals(r.toString(), 200, r.status);
@@ -113,7 +115,7 @@ public class SwingPilotServerTest {
     @Test
     public void readEndpointsReportMissingWindowsAndComponents() throws Exception {
         // headless: no window is showing, so lookups fail with their codes (EndpointUiTest covers the success path)
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         assertTrue(RawHttp.get("/node?selector=saveButton").hasCode("NODE_NOT_FOUND"));
         assertTrue(RawHttp.get("/node").hasCode("INVALID_SELECTOR"));
         assertTrue(RawHttp.get("/tree").hasCode("WINDOW_NOT_FOUND"));
@@ -177,7 +179,7 @@ public class SwingPilotServerTest {
 
     @Test
     public void operationsEndpointListsReadAndWriteKinds() throws Exception {
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         RawHttp r = RawHttp.get("/operations");
         assertEquals(r.toString(), 200, r.status);
         Map<?, ?> body = (Map<?, ?>) Json.parse(r.body);
@@ -190,7 +192,7 @@ public class SwingPilotServerTest {
         Path file = temp.newFile("audit.jsonl").toPath();
         System.setProperty("swingpilot.auditFile", file.toString());
         try {
-            SwingPilotServer.start(0, null);
+            SwingPilotServer.start(0, "none");
             RawHttp.post("/click", "selector=missing&text=must-not-be-logged", "X-SwingPilot-Client: test");
         } finally {
             System.clearProperty("swingpilot.auditFile");
@@ -207,7 +209,7 @@ public class SwingPilotServerTest {
     public void notesCanComeFromTheSystemProperty() throws Exception {
         System.setProperty("swingpilot.notes", "from property");
         try {
-            SwingPilotServer.start(0, null);
+            SwingPilotServer.start(0, "none");
             assertTrue(RawHttp.get("/health").body.contains("\"notes\":\"from property\""));
         } finally {
             System.clearProperty("swingpilot.notes");
@@ -216,7 +218,7 @@ public class SwingPilotServerTest {
 
     @Test
     public void windowsIsAnEmptyListWithoutAUi() throws Exception {
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         RawHttp r = RawHttp.get("/windows");
         assertEquals(r.toString(), 200, r.status);
         assertTrue(Json.parse(r.body) instanceof List);
@@ -242,7 +244,7 @@ public class SwingPilotServerTest {
 
     @Test
     public void rejectsPostWithoutClientHeaderWhenNoTokenIsSet() throws Exception {
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         RawHttp r = RawHttp.post("/health", "selector=okButton");
         assertEquals(403, r.status);
         assertTrue(r.hasCode("FORBIDDEN"));
@@ -251,7 +253,7 @@ public class SwingPilotServerTest {
 
     @Test
     public void rejectsOversizedBody() throws Exception {
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         StringBuilder big = new StringBuilder("text=");
         for (int i = 0; i < (1 << 20); i++) {
             big.append('x');
@@ -263,7 +265,7 @@ public class SwingPilotServerTest {
 
     @Test
     public void unknownEndpointReturns404() throws Exception {
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         RawHttp r = RawHttp.get("/does-not-exist");
         assertEquals(404, r.status);
         assertTrue(r.hasCode("UNKNOWN_ENDPOINT"));
@@ -271,7 +273,7 @@ public class SwingPilotServerTest {
 
     @Test
     public void malformedFormEncodingIsABadRequest() throws Exception {
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         // in the body: HttpServer itself already rejects a malformed query string
         RawHttp r = RawHttp.post("/health", "x=%zz", "X-SwingPilot-Client: test");
         assertEquals(400, r.status);
@@ -282,7 +284,7 @@ public class SwingPilotServerTest {
     public void readOnlyModeRejectsPosts() throws Exception {
         System.setProperty("swingpilot.readonly", "true");
         try {
-            SwingPilotServer.start(0, null);
+            SwingPilotServer.start(0, "none");
             RawHttp r = RawHttp.post("/health", "selector=okButton", "X-SwingPilot-Client: test");
             assertEquals(403, r.status);
             assertTrue(r.hasCode("READ_ONLY"));
@@ -294,7 +296,7 @@ public class SwingPilotServerTest {
 
     @Test
     public void dangerousSwitchFollowsTheProperty() {
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         assertFalse("disabled by default", Policy.dangerousAllowed());
         try {
             Policy.requireDangerous("closing windows");
@@ -307,7 +309,7 @@ public class SwingPilotServerTest {
 
         System.setProperty("swingpilot.dangerous", "true");
         try {
-            SwingPilotServer.start(0, null);
+            SwingPilotServer.start(0, "none");
             assertTrue("explicit opt-in", Policy.dangerousAllowed());
             Policy.requireDangerous("closing windows");
         } finally {
@@ -317,7 +319,7 @@ public class SwingPilotServerTest {
 
     @Test
     public void rejectsForeignHostHeaderAgainstDnsRebinding() throws Exception {
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         RawHttp r = RawHttp.get("/health", "Host: evil.example:" + SwingPilotServer.port());
         assertEquals(403, r.status);
         assertTrue(r.hasCode("HOST_REJECTED"));
@@ -332,7 +334,7 @@ public class SwingPilotServerTest {
 
     @Test
     public void acceptsLoopbackHostNames() throws Exception {
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         for (String host : new String[]{"localhost", "127.0.0.1", "[::1]", "LOCALHOST"}) {
             RawHttp r = RawHttp.get("/does-not-exist", "Host: " + host + ":" + SwingPilotServer.port());
             assertEquals(host + ": " + r, 404, r.status);
@@ -345,7 +347,7 @@ public class SwingPilotServerTest {
 
     @Test
     public void rejectsRequestsWithOriginHeader() throws Exception {
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         RawHttp r = RawHttp.get("/health", "Origin: http://evil.example");
         assertEquals(403, r.status);
         assertTrue(r.hasCode("ORIGIN_REJECTED"));
@@ -353,7 +355,7 @@ public class SwingPilotServerTest {
 
     @Test
     public void rejectsMethodsOtherThanGetAndPost() throws Exception {
-        SwingPilotServer.start(0, null);
+        SwingPilotServer.start(0, "none");
         RawHttp r = RawHttp.send("OPTIONS", "/health", null);
         assertEquals(405, r.status);
         assertTrue(r.hasCode("METHOD_NOT_ALLOWED"));
@@ -374,6 +376,61 @@ public class SwingPilotServerTest {
             assertEquals(404, RawHttp.get("/does-not-exist", "X-SwingPilot-Token: " + token).status);
             SwingPilotServer.stop();
             assertFalse(Files.exists(file));
+        } finally {
+            System.clearProperty("swingpilot.tokenDir");
+        }
+    }
+
+    @Test
+    public void withoutATokenTheEndpointUsesAuto() throws Exception {
+        Path dir = temp.newFolder("default-tokens").toPath();
+        System.setProperty("swingpilot.tokenDir", dir.toString());
+        try {
+            for (String unset : new String[]{null, " "}) {
+                SwingPilotServer.start(0, unset);
+                Path file = dir.resolve(SwingPilotServer.port() + ".token");
+                assertTrue("token file for " + unset, Files.exists(file));
+                String token = new String(Files.readAllBytes(file), StandardCharsets.UTF_8).trim();
+                assertEquals(401, RawHttp.get("/health").status);
+                assertEquals(200, RawHttp.get("/health", "X-SwingPilot-Token: " + token).status);
+                SwingPilotServer.stop();
+            }
+        } finally {
+            System.clearProperty("swingpilot.tokenDir");
+        }
+    }
+
+    @Test
+    public void tokenNoneTurnsAuthenticationOff() throws Exception {
+        Path dir = temp.newFolder("no-tokens").toPath();
+        System.setProperty("swingpilot.tokenDir", dir.toString());
+        try {
+            SwingPilotServer.start(0, "NONE");
+            assertEquals(200, RawHttp.get("/health").status);
+            assertEquals(0, dir.toFile().list().length);
+        } finally {
+            System.clearProperty("swingpilot.tokenDir");
+        }
+    }
+
+    @Test
+    public void tokenFileIsReadableByTheCurrentUserOnlyOnWindows() throws Exception {
+        Path dir = temp.newFolder("acl-tokens").toPath();
+        java.nio.file.attribute.AclFileAttributeView view =
+                Files.getFileAttributeView(dir, java.nio.file.attribute.AclFileAttributeView.class);
+        org.junit.Assume.assumeTrue("ACL file system (Windows)", view != null
+                && !dir.getFileSystem().supportedFileAttributeViews().contains("posix"));
+        System.setProperty("swingpilot.tokenDir", dir.toString());
+        try {
+            Path file = TokenFile.write(4711, TokenFile.generate());
+            List<java.nio.file.attribute.AclEntry> acl = Files.getFileAttributeView(file,
+                    java.nio.file.attribute.AclFileAttributeView.class).getAcl();
+            java.nio.file.attribute.UserPrincipal user = file.getFileSystem().getUserPrincipalLookupService()
+                    .lookupPrincipalByName(System.getProperty("user.name"));
+            assertEquals(acl.toString(), 1, acl.size());
+            assertEquals(user, acl.get(0).principal());
+            assertEquals(java.nio.file.attribute.AclEntryType.ALLOW, acl.get(0).type());
+            assertTrue(Files.isReadable(file));
         } finally {
             System.clearProperty("swingpilot.tokenDir");
         }

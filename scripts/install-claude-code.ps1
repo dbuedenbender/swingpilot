@@ -21,7 +21,15 @@ Assert-Java11 $Java
 $jar = Resolve-SwingPilotJar -Jar $Jar -Version $Version -Sha256 $Sha256
 
 $remove = @("mcp", "remove", "--scope", "user", "swingpilot")
-& claude @remove 2>$null | Out-Null
+# Windows PowerShell 5.1 turns native stderr into an error record, which "Stop" would make fatal when no entry
+# exists yet.
+$previous = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+try {
+    & claude @remove 2>$null | Out-Null
+} finally {
+    $ErrorActionPreference = $previous
+}
 
 $argsList = @("mcp", "add", "--scope", "user", "swingpilot", "-e", "SWINGPILOT_URL=$Url")
 if ($Token) {

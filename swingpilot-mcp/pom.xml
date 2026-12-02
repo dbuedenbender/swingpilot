@@ -5,7 +5,7 @@
     <parent>
         <groupId>io.github.dbuedenbender</groupId>
         <artifactId>swingpilot-parent</artifactId>
-        <version>0.2.0</version>
+        <version>0.3.0</version>
     </parent>
 
     <!-- published as swingpilot.jar, the file the launchers and MCP configurations name -->
@@ -16,8 +16,8 @@
     <description>MCP server (stdio) and replay CLI for the SwingPilot endpoint, Java 11.</description>
 
     <properties>
-        <!-- measured in phase 1: 71.5 % -->
-        <jacoco.minimum>0.68</jacoco.minimum>
+        <!-- measured 2026-11-30: 79.3 % -->
+        <jacoco.minimum>0.75</jacoco.minimum>
     </properties>
 
     <dependencies>

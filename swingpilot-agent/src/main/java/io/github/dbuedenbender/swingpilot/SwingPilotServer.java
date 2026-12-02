@@ -59,15 +59,18 @@ import javax.swing.UIManager;
  * <p>Disabled unless the system property {@code swingpilot.port} (or env {@code SWINGPILOT_PORT}) is set.
  * Binds to the loopback interface only and only answers requests whose {@code Host} header names the
  * loopback address and that carry no {@code Origin} header, so a web page cannot reach it through DNS
- * rebinding. If {@code swingpilot.token} / {@code SWINGPILOT_TOKEN} is set, every request must send it in the
- * {@code X-SwingPilot-Token} header; {@code auto} generates one and writes it to a per-user token file
- * (see {@link TokenFile}). {@link #setNotes(String)} or {@code -Dswingpilot.notes=...} publish
+ * rebinding. Every request must send the token in the {@code X-SwingPilot-Token} header. Without
+ * {@code swingpilot.token} / {@code SWINGPILOT_TOKEN}, or with {@code auto}, the endpoint generates one and writes
+ * it to a per-user token file (see {@link TokenFile}); {@code none} turns the check off. {@link #setNotes(String)} or {@code -Dswingpilot.notes=...} publish
  * application-specific hints (e.g. dangerous buttons) via /health.
  */
 public final class SwingPilotServer {
 
     /** Version of the HTTP API; additive changes keep it, breaking changes bump it. */
     static final String API_VERSION = "1";
+
+    /** Token value that switches authentication off; without any token the endpoint uses {@code auto}. */
+    static final String NO_TOKEN = "none";
 
     private static SwingPilotServer instance;
     private static volatile String notes;
@@ -105,8 +108,9 @@ public final class SwingPilotServer {
     private volatile String lastErrorCode;
 
     private SwingPilotServer(int port, String token) throws IOException {
-        this.tokenFile = TokenFile.AUTO.equalsIgnoreCase(token == null ? "" : token.trim());
-        this.token = tokenFile ? TokenFile.generate() : token;
+        String mode = Config.isBlank(token) ? TokenFile.AUTO : token.trim();
+        this.tokenFile = TokenFile.AUTO.equalsIgnoreCase(mode);
+        this.token = tokenFile ? TokenFile.generate() : NO_TOKEN.equalsIgnoreCase(mode) ? null : token;
         this.readOnly = Boolean.parseBoolean(Config.get("swingpilot.readonly", "SWINGPILOT_READONLY"));
         this.audit = new AuditLog(Config.get("swingpilot.auditFile", "SWINGPILOT_AUDIT_FILE"));
         this.server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
@@ -167,7 +171,8 @@ public final class SwingPilotServer {
 
     /**
      * Starts the endpoint on 127.0.0.1:{@code port}. Does nothing if it is already running. A {@code token}
-     * of {@code auto} generates a random token and writes it to the per-user token file for this port.
+     * of {@code auto}, {@code null} or blank generates a random token and writes it to the per-user token file
+     * for this port; {@code none} turns authentication off.
      */
     public static synchronized void start(int port, String token) {
         if (instance != null) {
@@ -221,8 +226,8 @@ public final class SwingPilotServer {
 
     private void warnIfPermissive() {
         if (token == null || token.isEmpty()) {
-            System.err.println("[swingpilot] WARNING: no token configured; any local process can drive the UI. "
-                    + "Set token=auto or token=<secret>, or use swingpilot.readonly=true.");
+            System.err.println("[swingpilot] WARNING: token=none; any local process can drive the UI. "
+                    + "Leave the token unset (auto) or set token=<secret>, or use swingpilot.readonly=true.");
         }
         if (Policy.dangerousAllowed()) {
             System.err.println("[swingpilot] WARNING: dangerous operations are enabled "
@@ -270,9 +275,7 @@ public final class SwingPilotServer {
     // ---------------------------------------------------------------- HTTP
 
     private void handle(HttpExchange ex) {
-        if (instance != null) {
-            instance.requests.incrementAndGet();
-        }
+        requests.incrementAndGet();
         String requestPath = ex.getRequestURI().getPath();
         try {
             if (!fromLoopbackClient(ex) || !authorized(ex)) {
@@ -386,7 +389,7 @@ public final class SwingPilotServer {
                     if (op.kind != Operations.Kind.READ) {
                         requirePost(ex);
                     }
-                    sendJson(ex, 200, op.handler.apply(p));
+                    sendJson(ex, 200, Settle.apply(op, p));
                     break;
                 }
                 default: {
@@ -399,7 +402,7 @@ public final class SwingPilotServer {
                     if (op.kind != Operations.Kind.READ) {
                         requirePost(ex);
                     }
-                    sendJson(ex, 200, op.handler.apply(p));
+                    sendJson(ex, 200, Settle.apply(op, p));
                 }
             }
         } catch (SwingPilotException e) {
@@ -420,7 +423,7 @@ public final class SwingPilotServer {
         }
     }
 
-    private static Map<String, Object> health() {
+    private Map<String, Object> health() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("status", "ok");
         m.put("version", version());
@@ -429,14 +432,15 @@ public final class SwingPilotServer {
         LookAndFeel laf = UIManager.getLookAndFeel();
         m.put("lookAndFeel", laf == null ? null : laf.getName());
         m.put("headless", GraphicsEnvironment.isHeadless());
-        m.put("uptimeMs", System.currentTimeMillis() - instance.startedAt);
-        m.put("requests", instance.requests.get());
-        m.put("readonly", instance.readOnly);
+        m.put("uptimeMs", System.currentTimeMillis() - startedAt);
+        m.put("requests", requests.get());
+        m.put("readonly", readOnly);
         m.put("dangerous", Policy.dangerousAllowed());
-        m.put("token", instance.token != null && !instance.token.isEmpty());
-        m.put("audit", instance.audit.enabled());
-        if (instance.lastErrorCode != null) {
-            m.put("lastError", instance.lastErrorCode);
+        m.put("token", token != null && !token.isEmpty());
+        m.put("audit", audit.enabled());
+        String lastError = lastErrorCode;
+        if (lastError != null) {
+            m.put("lastError", lastError);
         }
         List<Window> windows = WindowInfo.showingWindows();
         List<String> titles = new ArrayList<>();

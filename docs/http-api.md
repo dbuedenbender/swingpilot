@@ -1,8 +1,8 @@
 # HTTP API
 
 The agent endpoint listens on `127.0.0.1` only. Every request needs the `Host` header of this endpoint and no
-`Origin`; when a token is configured, every request also needs `X-SwingPilot-Token`. POSTs without a token need
-`X-SwingPilot-Client: swingpilot-mcp`.
+`Origin`, and every request needs `X-SwingPilot-Token`. Only with `token=none` the token check is off; POSTs
+then need `X-SwingPilot-Client: swingpilot-mcp`.
 
 ## Reads (GET)
 
@@ -28,9 +28,20 @@ Direct endpoints are aliases of `/exec`. They exist for clients that do not want
 
 ```
 /exec?op=click&selector=...
-/exec?op=tableRows&selector=ordersTable
+/exec?op=tableRows&selector=ordersTable&where=Code%3DSP01&cells=true
+/exec?op=tableClick&selector=ordersTable&row=Code%3DSP01&column=Recipe&clicks=2
+/exec?op=tableLookup&selector=ordersTable&row=3&column=Recipe
 /exec?op=window&action=accept
 ```
+
+Table operations take `row` as an index or as `Column=Value[;Column=Value]`, matched against the rendered text
+of the loaded rows. `tableRows` accepts `where` (answer: `matches`, the matching row indices) and `cells=true`
+(answer: `cells`, each row as a list of cell texts). `setText` and `type` take `commit=true|false|enter|tab|focus`;
+`setText` also takes `typed=true`.
+
+Every write operation accepts `settleMs` (0 to 10000, default 0): after a `done`, the endpoint waits that long and
+adds modal dialogs that opened in the meantime as `dialogs`. Dialog entries carry `defaultButton`, the button
+that ENTER and `window action=accept` press.
 
 `GET /operations` lists every operation and its kind. A write operation requires POST; a read operation works
 with GET and in read-only mode.

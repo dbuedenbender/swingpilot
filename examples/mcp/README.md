@@ -30,7 +30,8 @@ After changing the file, quit Claude Desktop completely and start it again.
 
 ## Token
 
-When the SwingPilot endpoint uses a token, add it to the MCP environment:
+By default the endpoint uses `token=auto`, and the MCP server reads the token file of the same OS user; no
+configuration is needed. For a static token, add it to the MCP environment:
 
 ```json
 "env": {

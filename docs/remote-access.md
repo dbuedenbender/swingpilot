@@ -48,7 +48,7 @@ They use these variables:
 | `SWINGPILOT_TOOLS` | `standard` | Tool profile (`core`, `standard` or `all`). |
 | `SWINGPILOT_EXEC` | `false` | Enables the raw `swing_exec` tool. |
 | `SWINGPILOT_DANGEROUS` | `false` | The remote wrapper disables closing windows and confines file tools to the working directory unless this is explicitly set. |
-| `SWINGPILOT_TOKEN` | unset | Static token when the application does not use `token=auto`. |
+| `SWINGPILOT_TOKEN` | unset | Static token when the application does not use `token=auto` (the default). |
 | `SWINGPILOT_TOKEN_DIR` | per-user default | Directory of the token file when the application uses a custom `token=auto` directory. |
 
 A minimal wrapper invocation looks like this:
@@ -163,13 +163,13 @@ scripts\install-claude-desktop-ssh.ps1 -SshHost appuser@apphost -RemoteWrapper "
 
 The endpoint token remains part of authentication; SSH does not replace it.
 
-- **Application and MCP server run as the same OS user:** start the application with `token=auto`. The MCP
+- **Application and MCP server run as the same OS user:** leave the token unset or use `token=auto`. The MCP
   server reads the per-user token file and picks up a new token when the application restarts.
 - **Different OS users:** use a static token on both sides, or a shared `swingpilot.tokenDir`. The token file is
-  created with owner-only permissions, so group access needs an explicit ACL change; a static token is usually
-  simpler.
-- **No token configured:** the endpoint accepts POSTs with only the `X-SwingPilot-Client` header. Do not use
-  that mode for remote access.
+  created readable by the current user only (POSIX permissions or a Windows ACL), so group access needs an
+  explicit ACL change; a static token is usually simpler.
+- **`token=none`:** the endpoint accepts POSTs with only the `X-SwingPilot-Client` header. Do not use that mode
+  for remote access.
 
 Keep the token out of the SSH command line: process lists, shell history and logs may record it. Put it in the
 remote wrapper, a file with owner-only permissions, or the remote user's service environment. `SWINGPILOT_TOKEN`
