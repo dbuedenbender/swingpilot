@@ -1,0 +1,16 @@
+{
+  "swingpilot": "0.3.0",
+  "name": "swingset3-combobox",
+  "steps": [
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates JComboBox"}},
+    {"tool": "swing_wait_for", "args": {"selector": "label=Presets:", "visible": true, "timeoutMs": 60000}},
+    {"tool": "swing_select", "args": {"selector": "label=Presets:", "value": "Howard, Scott, Hans"}},
+    {"tool": "swing_assert", "args": {"selector": "label=Hair:", "value": "Howard"}},
+    {"tool": "swing_assert", "args": {"selector": "label=Eyes & Nose:", "value": "Scott"}},
+    {"tool": "swing_assert", "args": {"selector": "label=Mouth:", "value": "Hans"}},
+    {"tool": "swing_select", "args": {"selector": "label=Mouth:", "value": "Jeff"}},
+    {"tool": "swing_assert", "args": {"selector": "label=Mouth:", "value": "Jeff"}},
+    {"tool": "swing_select", "args": {"selector": "label=Presets:", "value": "Philip, Howard, Jeff"}},
+    {"tool": "swing_assert", "args": {"selector": "label=Hair:", "value": "Philip"}}
+  ]
+}

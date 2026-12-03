@@ -1,0 +1,30 @@
+{
+  "swingpilot": "0.3.0",
+  "name": "swingset3-controls",
+  "steps": [
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates the JSlider"}},
+    {"tool": "swing_wait_for", "args": {"selector": "JSlider", "visible": true, "timeoutMs": 60000, "within": "title=Plain"}},
+    {"tool": "swing_set_value", "args": {"selector": "JSlider", "within": "title=Plain", "value": "55"}},
+    {"tool": "swing_assert", "args": {"selector": "text*=Slider Value", "text": "Slider Value: 55"}},
+    {"tool": "swing_set_value", "args": {"selector": "JSlider", "within": "title=Plain", "value": "20"}},
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates JSpinner"}},
+    {"tool": "swing_wait_for", "args": {"selector": "JSpinner", "visible": true, "timeoutMs": 60000, "within": "title=Steps 1..1000"}},
+    {"tool": "swing_set_value", "args": {"selector": "JSpinner", "within": "title=Steps 1..1000", "value": "7"}},
+    {"tool": "swing_assert", "args": {"selector": "JSpinner", "within": "title=Steps 1..1000", "value": "7"}},
+    {"tool": "swing_set_value", "args": {"selector": "JSpinner", "within": "title=Steps 1..1000", "value": "5"}},
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates JSplitPane"}},
+    {"tool": "swing_wait_for", "args": {"selector": "text=Vertical Split", "visible": true, "timeoutMs": 60000}},
+    {"tool": "swing_set_checked", "args": {"selector": "text=Vertical Split", "checked": true}},
+    {"tool": "swing_set_value", "args": {"selector": "label=Divider Size", "value": "20"}},
+    {"tool": "swing_assert", "args": {"selector": "label=Divider Size", "value": "20"}},
+    {"tool": "swing_set_value", "args": {"selector": "label=Divider Size", "value": "10"}},
+    {"tool": "swing_set_checked", "args": {"selector": "text=Horizontal Split", "checked": true}},
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates JTabbedPane"}},
+    {"tool": "swing_wait_for", "args": {"selector": "text=Left", "visible": true, "timeoutMs": 60000}},
+    {"tool": "swing_set_checked", "args": {"selector": "text=Left", "checked": true}},
+    {"tool": "swing_tab", "args": {"selector": "JTabbedPane", "within": "TabbedPaneDemo", "tab": "Miranda"}},
+    {"tool": "swing_assert", "args": {"selector": "JTabbedPane", "within": "TabbedPaneDemo", "selectedIndex": 1}},
+    {"tool": "swing_tab", "args": {"selector": "JTabbedPane", "within": "TabbedPaneDemo", "index": 0}},
+    {"tool": "swing_set_checked", "args": {"selector": "text=Top", "checked": true}}
+  ]
+}

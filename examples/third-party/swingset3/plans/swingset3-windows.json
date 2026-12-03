@@ -1,0 +1,14 @@
+{
+  "swingpilot": "0.3.0",
+  "name": "swingset3-windows",
+  "steps": [
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates JDialog"}},
+    {"tool": "swing_wait_for", "args": {"selector": "text=Show JDialog...", "visible": true, "timeoutMs": 60000}},
+    {"tool": "swing_click", "args": {"selector": "text=Show JDialog..."}},
+    {"tool": "swing_wait_for_window", "args": {"title": "Demo JDialog", "timeoutMs": 5000}},
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates JFrame"}},
+    {"tool": "swing_wait_for", "args": {"selector": "text=Show JFrame...", "visible": true, "timeoutMs": 60000}},
+    {"tool": "swing_click", "args": {"selector": "text=Show JFrame..."}},
+    {"tool": "swing_wait_for_window", "args": {"title": "Demo JFrame", "timeoutMs": 5000}}
+  ]
+}

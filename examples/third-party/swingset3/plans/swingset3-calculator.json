@@ -1,0 +1,21 @@
+{
+  "swingpilot": "0.3.0",
+  "name": "swingset3-calculator",
+  "steps": [
+    {"tool": "swing_click", "args": {"selector": "tooltip*=Demonstrates GridBagLayout"}},
+    {"tool": "swing_wait_for", "args": {"selector": "text=Backspace", "visible": true, "timeoutMs": 60000}},
+    {"tool": "swing_click", "args": {"selector": "text=C", "within": "GridBagLayoutDemo"}},
+    {"tool": "swing_click", "args": {"selector": "text=7", "within": "GridBagLayoutDemo"}},
+    {"tool": "swing_click", "args": {"selector": "text=*", "within": "GridBagLayoutDemo"}},
+    {"tool": "swing_click", "args": {"selector": "text=6", "within": "GridBagLayoutDemo"}},
+    {"tool": "swing_click", "args": {"selector": "text==", "within": "GridBagLayoutDemo"}},
+    {"tool": "swing_assert", "args": {"selector": "JTextField", "within": "GridBagLayoutDemo", "text": "42"}},
+    {"tool": "swing_click", "args": {"selector": "text=C", "within": "GridBagLayoutDemo"}},
+    {"tool": "swing_click", "args": {"selector": "text=1", "within": "GridBagLayoutDemo"}},
+    {"tool": "swing_click", "args": {"selector": "text=6", "within": "GridBagLayoutDemo"}},
+    {"tool": "swing_click", "args": {"selector": "text=sqrt", "within": "GridBagLayoutDemo"}},
+    {"tool": "swing_assert", "args": {"selector": "JTextField", "within": "GridBagLayoutDemo", "text": "4"}},
+    {"tool": "swing_click", "args": {"selector": "text=C", "within": "GridBagLayoutDemo"}},
+    {"tool": "swing_assert", "args": {"selector": "JTextField", "within": "GridBagLayoutDemo", "text": "0"}}
+  ]
+}
