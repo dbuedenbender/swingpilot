@@ -426,7 +426,8 @@ public class RecorderFormsUiTest {
     @Test
     public void aTabChangedWithTheKeyboardFromInsideThePageIsRecorded() throws Exception {
         JTabbedPane tabs = named(new JTabbedPane(), "tabs");
-        JTextField field = named(new JTextField(10), "field");
+        // wide, because CTRL+PAGE_DOWN stays in the row of tabs and two tabs wrap in a narrow pane
+        JTextField field = named(new JTextField(30), "field");
         tabs.addTab("First", field);
         tabs.addTab("Second", new JLabel("second"));
         show(tabs);
