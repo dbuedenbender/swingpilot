@@ -1,6 +1,7 @@
 # SwingPilot
 
 [![build](https://github.com/dbuedenbender/swingpilot/actions/workflows/build.yml/badge.svg)](https://github.com/dbuedenbender/swingpilot/actions/workflows/build.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.dbuedenbender/swingpilot-agent.svg)](https://central.sonatype.com/artifact/io.github.dbuedenbender/swingpilot-agent)
 
 <a href="https://cdn.jsdelivr.net/gh/dbuedenbender/swingpilot@main/docs/media/swingpilot-demo.mp4"><img src="docs/media/swingpilot-demo-preview.webp" alt="SwingPilot demo: an AI agent fills and saves a customer form and marks an order as shipped in a running Swing app on Java 7" width="880"></a>
 
@@ -211,12 +212,7 @@ java -Dswingpilot.port=8766 -Dswingpilot.readonly=true -cp "myapp.jar;C:\path\to
 On Linux and macOS use `:` as the classpath separator. `SwingPilotServer.start(8766, "auto")` binds a fixed port
 from code instead of reading the parameter.
 
-For Maven, install the released jar once and declare it like any other dependency:
-
-```bat
-mvn install:install-file -Dfile=swingpilot-agent.jar -DgroupId=io.github.dbuedenbender ^
-  -DartifactId=swingpilot-agent -Dversion=0.3.0 -Dpackaging=jar
-```
+For Maven, declare the agent from Maven Central like any other dependency:
 
 ```xml
 <dependency>
@@ -225,6 +221,8 @@ mvn install:install-file -Dfile=swingpilot-agent.jar -DgroupId=io.github.dbueden
   <version>0.3.0</version>
 </dependency>
 ```
+
+The MCP server and replay CLI are published as `io.github.dbuedenbender:swingpilot:0.3.0`.
 
 **What the agent can reach.** The endpoint runs inside the application and listens on `127.0.0.1` only. An agent
 gets the Swing UI of this one process, not the desktop: it sees no windows of other applications, and with the
@@ -449,6 +447,7 @@ SwingPilot uses its own names and port 8766, so FxPilot (8765) and SwingPilot ca
 - [Remote access](docs/remote-access.md) – SSH stdio, token handling, file paths and troubleshooting
 - [Compatibility](docs/compatibility.md) – tested JDKs, operating systems and look-and-feels
 - [Release](docs/release.md) – release checklist and artifact layout
+- [Maven Central](docs/maven-central.md) – namespace, GPG signing, tokens and publishing
 - [Versioning](docs/versioning.md) – SemVer, public API, HTTP/MCP/plan compatibility
 - [Troubleshooting](docs/troubleshooting.md) – token, host, selectors, pending actions and Java 7
 - [Security](SECURITY.md) – threat model and residual risks

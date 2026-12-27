@@ -20,6 +20,7 @@
         <!-- an example, not something to publish or install into the local repository -->
         <maven.install.skip>true</maven.install.skip>
         <maven.deploy.skip>true</maven.deploy.skip>
+        <central.skipPublishing>true</central.skipPublishing>
     </properties>
 
     <build>
