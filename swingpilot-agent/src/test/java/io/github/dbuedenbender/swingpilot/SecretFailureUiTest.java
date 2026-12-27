@@ -101,6 +101,7 @@ public class SecretFailureUiTest {
                     }
                 });
                 table.setName("table");
+                table.getColumnModel().getColumn(0).setMaxWidth(60); // so the middle of the table is a password cell
                 table.getColumnModel().getColumn(1).setCellEditor(new DefaultCellEditor(new JPasswordField()));
                 frame = new JFrame("Secret Failure Test");
                 frame.getContentPane().add(password, BorderLayout.NORTH);
@@ -219,8 +220,8 @@ public class SecretFailureUiTest {
         });
         assertHidden(error("tableClick", "selector", "name=table", "row", "1", "column", "Pin"));
         assertHidden(error("click", "selector", "name=table", "x", String.valueOf(cell.x + 5), "y", String.valueOf(cell.y + 5)));
-        assertTrue("other cells keep the message",
-                error("tableClick", "selector", "name=table", "row", "1", "column", "Id").contains(SECRET));
+        String other = error("tableClick", "selector", "name=table", "row", "1", "column", "Id");
+        assertTrue("other cells keep the message: " + other, other.contains(SECRET));
     }
 
     @Test

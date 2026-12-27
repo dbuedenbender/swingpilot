@@ -748,8 +748,9 @@ public class RecorderFormsUiTest {
         show(label, field);
         UserInput.click(menu);
         UserInput.click(book);
-        UserInput.click(field, field.getWidth() - 3, 5, 1, 0);
-        UserInput.click(field, 1, 5, 1, 0);
+        int middle = field.getHeight() / 2;
+        UserInput.click(field, field.getWidth() - 3, middle, 1, 0);
+        UserInput.click(field, 1, middle, 1, 0);
         String s = steps();
         assertEquals(s, 2, s.split("Book|fired a menu entry", -1).length - 1);
         assertTrue(s, s.contains("the application fired a menu entry after input that gave no step"));

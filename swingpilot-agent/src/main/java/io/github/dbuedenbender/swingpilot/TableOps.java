@@ -422,7 +422,7 @@ final class TableOps {
     static Map<String, Object> edit(final Map<String, String> p) {
         final java.util.concurrent.atomic.AtomicBoolean secret = new java.util.concurrent.atomic.AtomicBoolean();
         final java.util.concurrent.atomic.AtomicBoolean checked = new java.util.concurrent.atomic.AtomicBoolean();
-        Map<String, Object> result = new LinkedHashMap<>(Params.action(p, new Edt.Action() {
+        Map<String, Object> result = new LinkedHashMap<>(Params.cellAction(p, new Edt.Action() {
             @Override
             public void run(Component c) {
                 edit(c, p, secret, checked);
@@ -822,7 +822,7 @@ final class TableOps {
         final int button = InputOps.button(p.get("button"));
         final int modifiers = InputOps.modifiers(p.get("modifiers"));
         final JTable[] clicked = new JTable[1];
-        Map<String, Object> result = Params.action(p, new Edt.Action() {
+        Map<String, Object> result = Params.cellAction(p, new Edt.Action() {
             @Override
             public void run(Component c) {
                 JTable table = table(c);

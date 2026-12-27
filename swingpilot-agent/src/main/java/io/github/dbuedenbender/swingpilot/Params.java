@@ -113,18 +113,24 @@ final class Params {
     /** Resolves selector/within/nth and runs the action through {@link Edt#action}; see {@link RowSearch}. */
     static Map<String, Object> action(Map<String, String> p, Edt.Action action) {
         return new RowSearch().action(p, bool(p, "requireVisible", false), bool(p, "requireEnabled", false),
-                hidingSecrets(p, action));
+                hidingSecrets(p, action, true));
+    }
+
+    /** {@link #action} for a table cell; the action itself hides what an error says about a password in that cell. */
+    static Map<String, Object> cellAction(Map<String, String> p, Edt.Action action) {
+        return new RowSearch().action(p, bool(p, "requireVisible", false), bool(p, "requireEnabled", false),
+                hidingSecrets(p, action, false));
     }
 
     /** Errors can quote the text of the request, or a listener the content of the field; not for a password. */
-    private static Edt.Action hidingSecrets(final Map<String, String> p, final Edt.Action action) {
+    private static Edt.Action hidingSecrets(final Map<String, String> p, final Edt.Action action, final boolean atPoint) {
         return new Edt.Action() {
             @Override
             public void run(Component c) throws Exception {
                 // before the action, which can take a cell editor out of its table
                 boolean secret = CellText.isSecretTarget(c);
-                boolean near = secret || CellText.receivesSecret(c, intVal(p, "x", c.getWidth() / 2),
-                        intVal(p, "y", c.getHeight() / 2));
+                boolean near = secret || (atPoint ? CellText.receivesSecret(c, intVal(p, "x", c.getWidth() / 2),
+                        intVal(p, "y", c.getHeight() / 2)) : CellText.receivesSecret(c));
                 try {
                     action.run(c);
                 } catch (SwingPilotException e) {

@@ -432,7 +432,7 @@ public class UserRecorderTest {
     @Category(UiTest.class)
     public void treeSelectAndExpand() throws Exception {
         Rectangle child = f.tree.getRowBounds(1);
-        UserInput.click(f.tree, child.x + 2, child.y + 2, 1, 0);
+        UserInput.click(f.tree, child.x + child.width / 2, child.y + child.height / 2, 1, 0);
         UserInput.key(f.tree, KeyEvent.VK_LEFT);
         UserInput.key(f.tree, KeyEvent.VK_UP);
         UserInput.key(f.tree, KeyEvent.VK_DELETE, 0, (char) 127);
@@ -565,7 +565,7 @@ public class UserRecorderTest {
         f.tree.setCellRenderer(dots);
         UserInput.click(f.list, f.list.getCellBounds(1, 1).getLocation());
         Rectangle child = f.tree.getRowBounds(1);
-        UserInput.click(f.tree, child.x + 2, child.y + 2, 1, 0);
+        UserInput.click(f.tree, child.x + child.width / 2, child.y + child.height / 2, 1, 0);
         Map<String, Object> result = UserInput.call(recorder, "stop");
         assertFalse(content(result), content(result).contains("two") || content(result).contains("Child")
                 || content(result).contains("***"));
@@ -906,7 +906,7 @@ public class UserRecorderTest {
         UserInput.click(f.list, f.list.getCellBounds(1, 1).getLocation());
         UserInput.key(f.nameField, KeyEvent.VK_S, CTRL, (char) 19);
         Rectangle child = f.tree.getRowBounds(1);
-        UserInput.click(f.tree, child.x + 2, child.y + 2, 1, 0);
+        UserInput.click(f.tree, child.x + child.width / 2, child.y + child.height / 2, 1, 0);
         UserInput.key(f.tree, KeyEvent.VK_LEFT);
         Map<?, ?> status = (Map<?, ?>) Json.parse(Json.write(UserInput.call(recorder, "status")));
         Map<?, ?> result = (Map<?, ?>) Json.parse(Json.write(UserInput.call(recorder, "stop")));
