@@ -9,6 +9,7 @@
 
     <name>SwingPilot (parent)</name>
     <description>Local HTTP endpoint that lets AI agents drive Swing applications (Java 7+) via MCP.</description>
+    <url>https://github.com/dbuedenbender/swingpilot</url>
 
     <licenses>
         <license>
@@ -26,6 +27,18 @@
         </developer>
     </developers>
 
+    <scm>
+        <connection>scm:git:https://github.com/dbuedenbender/swingpilot.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/dbuedenbender/swingpilot.git</developerConnection>
+        <url>https://github.com/dbuedenbender/swingpilot</url>
+        <tag>HEAD</tag>
+    </scm>
+
+    <issueManagement>
+        <system>GitHub Issues</system>
+        <url>https://github.com/dbuedenbender/swingpilot/issues</url>
+    </issueManagement>
+
     <modules>
         <module>swingpilot-agent</module>
         <module>swingpilot-mcp</module>
@@ -36,7 +49,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Fixed timestamp for reproducible jars; update it for a release (or override on the command line). -->
-        <project.build.outputTimestamp>2026-11-30T00:00:00Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2026-12-28T00:00:00Z</project.build.outputTimestamp>
         <!-- The build runs on JDK 11 (the reference); 12-19 work as well. Modules that are loaded into the
              target application (agent, demo) override this with 7; JDK 20+ cannot compile for 7 any more.
              The enforcer plugin below fails fast when the Maven JVM is outside 11-19. -->
@@ -51,6 +64,9 @@
         <!-- -Xlint:-options silences JDK 11's warning that release 7 is deprecated, which -Werror would turn
              into an error. -->
         <compiler.lintOptions>-Xlint:-options</compiler.lintOptions>
+        <!-- central-publishing-maven-plugin bundles the whole reactor; modules that are not published set this
+             to true in their own POM. -->
+        <central.skipPublishing>false</central.skipPublishing>
     </properties>
 
     <build>
@@ -249,8 +265,7 @@
                 </plugins>
             </build>
         </profile>
-        <!-- Release only: mvnw.cmd -Prelease deploy (GPG signs artifacts, which CI must not do).
-             Maven Central publishing is not set up yet. -->
+        <!-- Release only: mvnw.cmd -Prelease,sbom deploy (GPG signs artifacts; see docs/maven-central.md). -->
         <profile>
             <id>release</id>
             <build>
@@ -271,6 +286,17 @@
                                 </goals>
                             </execution>
                         </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.12.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>false</autoPublish>
+                            <skipPublishing>${central.skipPublishing}</skipPublishing>
+                        </configuration>
                     </plugin>
                 </plugins>
             </build>

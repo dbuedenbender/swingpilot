@@ -45,6 +45,8 @@
 ### Build
 
 - The coverage gate of the MCP server rises from 68 % to 75 % (measured: 79 %).
+- Published to Maven Central as `io.github.dbuedenbender:swingpilot-agent` and
+  `io.github.dbuedenbender:swingpilot`; the release workflow deploys through the Sonatype Central Portal.
 
 ### Known limitations
 

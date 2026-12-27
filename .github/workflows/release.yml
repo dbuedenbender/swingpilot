@@ -1,6 +1,7 @@
-# Release for GitHub Actions. Builds and tests the tagged version, creates the distribution zip
-# (jars, demo, docs, plans, scripts, SBOM, checksums), signs the jars/SBOM with cosign, attests provenance
-# and attaches everything to a draft GitHub release. Publish the draft, then run scripts/pin-release.
+# Release for GitHub Actions. Builds and tests the tagged version, deploys to Maven Central when the release
+# secrets are configured, creates the distribution zip (jars, demo, docs, plans, scripts, SBOM, checksums),
+# signs the jars/SBOM with cosign, attests provenance and attaches everything to a draft GitHub release.
+# Check the draft and publish the Central deployment, then run scripts/pin-release.
 name: release
 
 on:
@@ -39,12 +40,59 @@ jobs:
           fi
           case "$VERSION" in *-SNAPSHOT) echo "::error::$VERSION is a snapshot"; exit 1;; esac
 
-      - name: Build and test
-        run: xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B -Psbom clean verify
-
       - name: Resolve version
         id: version
         run: echo "version=$(./mvnw -q -DforceStdout help:evaluate -Dexpression=project.version)" >> "$GITHUB_OUTPUT"
+
+      - name: Check Central credentials
+        id: central
+        env:
+          CENTRAL_USER: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+        run: |
+          if [ -n "$CENTRAL_USER" ] && [ -n "$GPG_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Maven Central secrets are not configured; publishing to Central is skipped."
+          fi
+
+      - name: Import GPG key
+        if: steps.central.outputs.enabled == 'true'
+        uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7.1.0
+        with:
+          gpg_private_key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+
+      - name: Configure Central Portal credentials
+        if: steps.central.outputs.enabled == 'true'
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings.xml <<EOF
+          <settings>
+            <servers>
+              <server>
+                <id>central</id>
+                <username>${MAVEN_CENTRAL_USERNAME}</username>
+                <password>${MAVEN_CENTRAL_PASSWORD}</password>
+              </server>
+            </servers>
+          </settings>
+          EOF
+
+      - name: Build, test and deploy to Central Portal
+        env:
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+          CENTRAL_ENABLED: ${{ steps.central.outputs.enabled }}
+        run: |
+          if [ "$CENTRAL_ENABLED" = "true" ]; then
+            xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B -Prelease,sbom deploy
+          else
+            xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B -Psbom clean verify
+          fi
 
       - name: Build release package
         run: bash scripts/build-release.sh "${{ steps.version.outputs.version }}"
