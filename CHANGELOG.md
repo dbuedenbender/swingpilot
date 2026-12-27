@@ -207,8 +207,8 @@ Launchers and logs:
 
 ### Build
 
-- CI checks that two builds produce identical jars, tests the plugin and bundle launchers on Linux and Windows, and runs
-  CodeQL and a dependency review.
+- CI checks that two builds produce identical jars, tests the plugin and bundle launchers on Linux and Windows, and runs a
+  dependency review.
 - The release workflow signs and attests the bundle, attests the SBOM, warns if the launchers still pin an older version,
   and stops if the release is already published.
 - `pin-release` also updates the Claude Code plugin and the version in the documentation.
