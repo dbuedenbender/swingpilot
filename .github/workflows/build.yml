@@ -29,6 +29,9 @@ jobs:
         # retries download failures only; a failing test fails the job at once. install also proves that every
         # published module assigns an artifact (verify alone would not catch a broken packaging configuration).
         run: xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B clean install
+      - name: Show the failed tests on the pull request
+        if: failure()
+        run: bash .github/annotate-failures.sh
       - name: MCP server smoke test
         run: bash .github/mcp-smoke.sh -jar swingpilot-mcp/target/swingpilot.jar
       - name: Tests of the plugin and MCPB launchers
@@ -91,6 +94,7 @@ jobs:
     # Same window tests under two look-and-feels; no coverage gate here (the main build measures it).
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         laf:
           - javax.swing.plaf.metal.MetalLookAndFeel
@@ -104,6 +108,9 @@ jobs:
           cache: maven
       - name: Window tests with ${{ matrix.laf }}
         run: xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B -pl swingpilot-agent -am test -Dtest.laf=${{ matrix.laf }} -Djacoco.skip=true
+      - name: Show the failed tests on the pull request
+        if: failure()
+        run: bash .github/annotate-failures.sh
 
   jdk-toolchain:
     # Maven runs on JDK 21 while the compiler uses a JDK 11 toolchain for the Java 7 agent and demo.
@@ -139,6 +146,9 @@ jobs:
           EOF
           java -version
           xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B -Pjdk11-toolchain verify
+      - name: Show the failed tests on the pull request
+        if: failure()
+        run: bash .github/annotate-failures.sh
 
   contract:
     # The demo runs on a real Java 7 JVM with the agent; the contract tests and the plan replays run from JDK 11.
@@ -166,3 +176,6 @@ jobs:
         env:
           JAVA7_HOME: ${{ steps.java7.outputs.home }}
         run: xvfb-run -a bash .github/retry-downloads.sh bash contract-tests/run.sh
+      - name: Show the failed tests on the pull request
+        if: failure()
+        run: bash .github/annotate-failures.sh
