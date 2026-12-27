@@ -3,7 +3,8 @@
 # rate limits, network resets). A test or replay failure fails at once, so flaky tests stay visible.
 set -uo pipefail
 
-log="$(mktemp)"
+# annotate-failures.sh reads it when no test failed
+log="${RUNNER_TEMP:-/tmp}/last-command.log"
 for attempt in 1 2 3; do
   if "$@" 2>&1 | tee "$log"; then
     exit 0
