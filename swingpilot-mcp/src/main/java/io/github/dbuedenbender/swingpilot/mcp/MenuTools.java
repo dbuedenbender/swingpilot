@@ -16,11 +16,15 @@
  */
 package io.github.dbuedenbender.swingpilot.mcp;
 
+import io.github.dbuedenbender.swingpilot.internal.Json;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** Menu and context-menu wrappers. */
 final class MenuTools {
+
+    private static final long POPUP_WAIT_MS = 2000;
 
     private MenuTools() {
     }
@@ -44,19 +48,49 @@ final class MenuTools {
         return ToolHandlers.exec("menu", args, base);
     }
 
-    /** Opens the context menu and, when {@code item} is given, fires that entry. */
+    /**
+     * Opens the context menu and, when {@code item} is given, fires that entry; without a selector in the
+     * open menu. The endpoint waits for a menu that
+     * opens late and lists its items; older endpoints look only once, so without items the entry is tried until 2 s
+     * after the start. When opening ran into a dialog, that answer comes back and no entry is fired.
+     */
     static Map<String, Object> contextMenu(Map<String, Object> a, String base) throws Exception {
+        if (isBlank(a.get("selector"))) {
+            if (isBlank(a.get("item"))) {
+                throw new RpcError(-32602, "selector or item is required");
+            }
+            return ToolHandlers.exec("contextMenuItem", a, base);
+        }
         Map<String, Object> open = new LinkedHashMap<>(a);
         open.remove("item");
+        long end = System.currentTimeMillis() + POPUP_WAIT_MS;
         Map<String, Object> first = ToolHandlers.exec("contextMenu", open, base);
         if (Boolean.TRUE.equals(first.get("isError")) || a.get("item") == null) {
             return first;
         }
-        Thread.sleep(150);
+        Object answer = Json.parse(Results.textOf(first));
+        Map<?, ?> opened = answer instanceof Map ? (Map<?, ?>) answer : Map.of();
+        if ("pending".equals(opened.get("status")) || opened.get("dialogs") != null) {
+            return first;
+        }
         Map<String, Object> args = new LinkedHashMap<>(a);
         args.remove("selector");
         args.remove("within");
         args.remove("nth");
-        return ToolHandlers.exec("contextMenuItem", args, base);
+        while (true) {
+            try {
+                return ToolHandlers.exec("contextMenuItem", args, base);
+            } catch (HttpFailure e) {
+                if (opened.get("items") != null || !"MENU_NOT_FOUND".equals(e.code)
+                        || System.currentTimeMillis() >= end) {
+                    throw e;
+                }
+                Thread.sleep(50);
+            }
+        }
+    }
+
+    private static boolean isBlank(Object value) {
+        return value == null || String.valueOf(value).isBlank();
     }
 }

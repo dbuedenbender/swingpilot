@@ -49,6 +49,7 @@ class AliasContractTest {
             {"/value", "value", missing + "&value=x"},
             {"/check", "check", missing + "&checked=true"},
             {"/expand", "expand", missing},
+            {"/scroll", "scroll", missing},
             {"/menu", "menu", "path=" + q("Nope > Nope")},
             {"/robotClick", "robotClick", ""},
             {"/robotDrag", "robotDrag", ""}

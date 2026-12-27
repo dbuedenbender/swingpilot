@@ -24,6 +24,9 @@ import java.lang.instrument.Instrumentation;
  */
 public final class SwingPilotAgent {
 
+    /** How long a busy port is retried: an app that restarts itself starts the new JVM before the old one ends. */
+    private static final long BIND_RETRY_MS = 10000;
+
     private SwingPilotAgent() {
     }
 
@@ -64,9 +67,12 @@ public final class SwingPilotAgent {
             return;
         }
         try {
-            SwingPilotServer.start(Integer.parseInt(port.trim()), token);
+            SwingPilotServer.startRetrying(Integer.parseInt(port.trim()), token, BIND_RETRY_MS);
         } catch (NumberFormatException e) {
             System.err.println("[swingpilot] invalid port '" + port + "'");
+        } catch (LinkageError e) {
+            // e.g. a runtime without com.sun.net.httpserver; an uncaught error in premain would end the JVM
+            System.err.println("[swingpilot] could not start, this Java runtime lacks a class: " + e);
         }
     }
 }

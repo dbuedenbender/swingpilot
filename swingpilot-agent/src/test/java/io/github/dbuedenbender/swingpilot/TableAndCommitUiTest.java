@@ -398,4 +398,166 @@ public class TableAndCommitUiTest {
         waitForStatus("late closed");
         assertNull("without a late dialog nothing is added", post("op=click&selector=bound&settleMs=100").get("dialogs"));
     }
+
+    @Test
+    public void clickWithModifiersExtendsTheSelection() throws Exception {
+        post("op=tableClick&selector=table&row=0&column=Code");
+        post("op=tableClick&selector=table&row=2&column=Code&modifiers=SHIFT");
+        assertEquals("[0, 1, 2]", selectedRows());
+        if (!System.getProperty("os.name", "").startsWith("Mac")) {
+            post("op=tableClick&selector=table&row=1&column=Code&modifiers=CTRL");
+            assertEquals("[0, 2]", selectedRows());
+        }
+        assertTrue(postRaw("op=tableClick&selector=table&row=0&column=Code&modifiers=HYPER").hasCode("INVALID_KEY"));
+    }
+
+    @Test
+    public void selectAllThroughTheEndpoint() throws Exception {
+        assertEquals("done", post("op=selectAll&selector=table").get("status"));
+        assertEquals("[0, 1, 2]", selectedRows());
+        assertNull(get("op=tableCell&selector=table&row=0&column=Code").get("rendererError"));
+    }
+
+    private static String selectedRows() {
+        return Edt.query(new Callable<String>() {
+            @Override
+            public String call() {
+                return Arrays.toString(table.getSelectedRows());
+            }
+        });
+    }
+
+    @Test
+    public void editingAPasswordCellIsAnsweredAsRedacted() throws Exception {
+        final javax.swing.table.TableCellEditor[] old = new javax.swing.table.TableCellEditor[1];
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                old[0] = table.getColumnModel().getColumn(1).getCellEditor();
+                table.getColumnModel().getColumn(1).setCellEditor(
+                        new javax.swing.DefaultCellEditor(new javax.swing.JPasswordField()));
+            }
+        });
+        Object before = cell(1, 1);
+        try {
+            RawHttp r = postRaw("op=tableEdit&selector=table&row=1&column=Group&value=s3cret");
+            assertEquals(r.toString(), 200, r.status);
+            assertTrue(r.body, !r.body.contains("s3cret"));
+            Map<?, ?> answer = (Map<?, ?>) Json.parse(r.body);
+            assertEquals(true, answer.get("redacted"));
+            assertEquals("the recorder looks here", true, ((Map<?, ?>) answer.get("node")).get("redacted"));
+            assertEquals("s3cret", cell(1, 1));
+            RawHttp read = RawHttp.get("/exec?op=tableCell&selector=table&row=1&column=Group");
+            assertTrue(read.body, !read.body.contains("s3cret") && read.body.contains("redacted"));
+            RawHttp click = postRaw("op=tableClick&selector=table&row=1&column=Group&clicks=2");
+            assertTrue(click.body, !click.body.contains("s3cret"));
+            EventQueue.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    table.removeEditor();
+                    table.changeSelection(1, 1, false, false);
+                }
+            });
+            assertEquals("a table passes keys on to the editor", true, post("op=pressKey&selector=table&key=S").get("redacted"));
+            EventQueue.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    table.removeEditor();
+                    table.changeSelection(1, 0, false, false);
+                }
+            });
+            assertNull(post("op=pressKey&selector=table&key=DOWN").get("redacted"));
+        } finally {
+            restore(old[0], before);
+        }
+        assertNull(post("op=tableEdit&selector=table&row=1&column=Group&value=" + before).get("redacted"));
+    }
+
+    @Test
+    public void aPendingEditSaysThatTheCellIsNoPasswordCell() throws Exception {
+        Object before = cell(1, 1);
+        final javax.swing.event.TableModelListener dialog = new javax.swing.event.TableModelListener() {
+            @Override
+            public void tableChanged(javax.swing.event.TableModelEvent e) {
+                table.getModel().removeTableModelListener(this);
+                javax.swing.JOptionPane.showMessageDialog(table, "Changed");
+            }
+        };
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                table.getModel().addTableModelListener(dialog);
+            }
+        });
+        Map<?, ?> answer = post("op=tableEdit&selector=table&row=1&column=Group&value=pendingValue");
+        assertEquals("pending", answer.get("status"));
+        assertEquals(false, answer.get("redacted"));
+        post("op=window&action=accept");
+        restore(null, before);
+    }
+
+    private static void restore(final javax.swing.table.TableCellEditor editor, final Object value) throws Exception {
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                if (table.isEditing()) {
+                    table.getCellEditor().cancelCellEditing();
+                }
+                table.getColumnModel().getColumn(1).setCellEditor(editor);
+                table.setValueAt(value, 1, 1);
+            }
+        });
+    }
+
+    /** Reading one cell takes a while, so the search needs several event-thread steps before the action. */
+    @Test
+    public void actionsFindTheirRowInASlowTable() throws Exception {
+        final JTable[] slow = new JTable[1];
+        final JFrame[] window = new JFrame[1];
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                slow[0] = new JTable(new DefaultTableModel(new Object[]{"Code", "Value"}, 1500) {
+                    private static final long serialVersionUID = 1L;
+
+                    @Override
+                    public Object getValueAt(int row, int column) {
+                        long begin = System.nanoTime();
+                        while (System.nanoTime() - begin < 300000) {
+                            // a slow model
+                        }
+                        return column == 0 ? "S" + row : super.getValueAt(row, column);
+                    }
+                });
+                slow[0].setName("slow");
+                window[0] = new JFrame("Slow Table");
+                window[0].getContentPane().add(new JScrollPane(slow[0]));
+                window[0].setSize(300, 200);
+                window[0].setLocation(520, 0);
+                window[0].setVisible(true);
+            }
+        });
+        try {
+            String row = "&selector=slow&row=" + q("Code=S1400");
+            assertEquals("done", post("op=tableEdit&column=Value&value=x" + row).get("status"));
+            assertEquals("x", get("op=tableCell&column=Value" + row).get("text"));
+            assertEquals("done", post("op=tableClick&column=Code" + row).get("status"));
+            assertEquals("done", post("op=tableSelect" + row).get("status"));
+            assertEquals("done", post("op=tableScroll" + row).get("status"));
+            assertEquals(1400, (int) Edt.query(new Callable<Integer>() {
+                @Override
+                public Integer call() {
+                    return slow[0].getSelectedRow();
+                }
+            }));
+            assertTrue(postRaw("op=tableSelect&selector=slow&row=" + q("Code=none")).hasCode("ROW_NOT_FOUND"));
+        } finally {
+            EventQueue.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    window[0].dispose();
+                }
+            });
+        }
+    }
 }

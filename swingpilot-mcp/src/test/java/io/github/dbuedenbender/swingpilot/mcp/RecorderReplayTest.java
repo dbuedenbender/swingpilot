@@ -94,6 +94,16 @@ class RecorderReplayTest {
     }
 
     @Test
+    void textActionsOnPasswordFieldsAreRedacted() throws Exception {
+        Recorder.startRecording(Map.of("name", "text-action"));
+        Recorder.recordStep("swing_text", Map.of("selector", "pw", "action", "append", "value", "s3cret"),
+                Results.text("{\"status\":\"done\",\"node\":{\"ref\":\"r\",\"name\":\"pw\",\"redacted\":true}}"));
+        String plan = Results.textOf(Recorder.stopRecording(Map.of()));
+        assertFalse(plan.contains("s3cret"), plan);
+        assertTrue(plan.contains("${pw}"), plan);
+    }
+
+    @Test
     void replayCliCanListAndDryRunWithoutAnApplication() throws Exception {
         Path path = write("preview.json", "{\"steps\":["
                 + "{\"tool\":\"swing_click\",\"args\":{\"selector\":\"save\"}},"

@@ -24,6 +24,7 @@ import org.junit.experimental.categories.Category;
 import java.awt.EventQueue;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -175,5 +176,56 @@ public class LazyTableUiTest {
         assertEquals(5, ((List<?>) limited.get("rows")).size());
         assertTrue(RawHttp.get("/exec?op=tableRows&selector=lazy&settleMs=x").hasCode("INVALID_NUMBER"));
         assertTrue(RawHttp.get("/exec?op=tableRows&selector=JFrame").hasCode("UNSUPPORTED_NODE"));
+    }
+
+    @Test
+    public void whereSearchesRowsOutsideThePageAndRestoresThePosition() throws Exception {
+        moveTo(700);
+        Map<?, ?> r = (Map<?, ?>) Json.parse(RawHttp.get("/exec?op=tableRows&selector=lazy&limit=5&where=Code%3DR250").body);
+        assertEquals("[250]", Json.write(r.get("matches")));
+        assertEquals(true, r.get("matchesComplete"));
+        assertEquals("R0 | 0", ((List<?>) r.get("rows")).get(0));
+        assertEquals(5, ((List<?>) r.get("rows")).size());
+        assertEquals(700, position());
+        moveTo(0);
+    }
+
+    @Test
+    public void aSearchCutShortIsNeverReportedAsNoMatch() throws Exception {
+        Map<String, String> p = new HashMap<>();
+        p.put("where", "Code=R290");
+        p.put("limit", "5");
+        moveTo(700);
+        Map<String, Object> r = TableOps.tableRows(table, p, 1500, 200);
+        assertEquals("[]", Json.write(r.get("matches")));
+        assertEquals(false, r.get("matchesComplete"));
+        assertEquals(0, ((Map<?, ?>) ((List<?>) r.get("searchedRows")).get(0)).get("from"));
+        assertEquals("the position is restored after a cut search too", 700, position());
+        moveTo(0);
+    }
+
+    @Test
+    public void rowsReadBeforeTheyWereLoadedAreReported() throws Exception {
+        Map<?, ?> r = (Map<?, ?>) Json.parse(RawHttp.get("/exec?op=tableRows&selector=lazy&settleMs=0").body);
+        assertTrue(r.toString(), ((Long) r.get("emptyRows")) > 0);
+        assertTrue(r.toString(), String.valueOf(r.get("warning")).contains("larger settleMs"));
+    }
+
+    private static void moveTo(final int y) throws Exception {
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                scroll.getViewport().setViewPosition(new Point(0, y));
+            }
+        });
+    }
+
+    private static int position() {
+        return Edt.query(new Callable<Integer>() {
+            @Override
+            public Integer call() {
+                return scroll.getViewport().getViewPosition().y;
+            }
+        });
     }
 }

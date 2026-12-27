@@ -29,7 +29,7 @@ supported but not continuously verified.
 
 ## Known limits
 
-Current as of 0.3.0; the same list is in [CHANGELOG.md](../CHANGELOG.md#known-limitations).
+Current as of 0.3.0 and the unreleased changes after it.
 
 - `ref` paths are positional. Use `uid` when popups or dialogs can change the path.
 - Clicks report `done` without checking what they caused. After a click that should close a dialog, check with
@@ -37,4 +37,8 @@ Current as of 0.3.0; the same list is in [CHANGELOG.md](../CHANGELOG.md#known-li
 - Dialogs opened later through `invokeLater` are reported only with `settleMs` on the action.
 - Custom painted components are readable only through component or accessible names, otherwise in screenshots.
 - Robot coordinates can be off on high-DPI setups.
+- Drag and drop of data between components works only with the real mouse (`swing_robot_drag`).
+- Modal internal frames are not recognised as modal dialogs.
+- The checks of the deny list were tested on Windows with JDK 17 and the default look and feel.
+- Recording user input has its own list: [What is not recorded](record-replay.md#what-is-not-recorded).
 - macOS is not tested.

@@ -1,5 +1,7 @@
 @echo off
 setlocal
+rem Without this, cmd starts a java.exe or powershell.exe from the working directory before the one on PATH.
+set "NoDefaultCurrentDirectoryInExePath=1"
 rem SHA-256 of the published default version, so the jar is checked against a value from this repository and not
 rem only against a file from the same server. pin-release updates this after a release.
 set "DEFAULT_VERSION=0.2.0"

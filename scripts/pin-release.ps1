@@ -1,6 +1,7 @@
-# Points the launchers at a published version and pins its SHA-256 in swingpilot-mcp.cmd, swingpilot-mcp.sh and
-# swingpilot-jar.ps1. Run it after the GitHub release is published (not a draft): the hash comes from the
-# release, and pinning before the jar is downloadable would make every launcher reject the new version.
+# Points the launchers at a published version and pins its SHA-256 in swingpilot-mcp.cmd, swingpilot-mcp.sh,
+# swingpilot-jar.ps1, the Claude Code plugin and the docs. Run it after the GitHub release is published (not a draft): the
+# hash comes from the release, and pinning before the jar is downloadable would make every launcher reject the
+# new version.
 param(
     [Parameter(Mandatory = $true)][string]$Version,
     [string]$Sha256 = ""
@@ -49,10 +50,22 @@ try {
     Update-File "swingpilot-mcp.sh" '(?m)^DEFAULT_SHA256="[^"]*"' "DEFAULT_SHA256=`"$Sha256`""
     Update-File "swingpilot-jar.ps1" '(?m)^\$SwingPilotDefaultVersion = "[^"]*"' "`$SwingPilotDefaultVersion = `"$Version`""
     Update-File "swingpilot-jar.ps1" '(?m)^\$SwingPilotDefaultSha256 = "[^"]*"' "`$SwingPilotDefaultSha256 = `"$Sha256`""
+    Update-File "..\plugins\swingpilot\server\index.js" '(?m)^const VERSION = "[^"]*"' "const VERSION = `"$Version`""
+    Update-File "..\plugins\swingpilot\server\index.js" '(?m)^const SHA256 = "[^"]*"' "const SHA256 = `"$Sha256`""
+    Update-File "..\plugins\swingpilot\.claude-plugin\plugin.json" '(?m)^  "version": "[^"]*"' "  `"version`": `"$Version`""
+    Update-File "..\.claude-plugin\marketplace.json" '(?m)^      "version": "[^"]*"' "      `"version`": `"$Version`""
+    # "download version x.y.z" is the wording for the pinned version; other mentions of a version stay as they are
+    foreach ($doc in @("README.md", "SKILL.md", "llms.txt", "docs\configuration.md", "docs\tools.md", "docs\use-with-claude.md",
+            "docs\use-with-other-clients.md")) {
+        Update-File "..\$doc" 'download version [0-9][0-9.]*[0-9]' "download version $Version"
+    }
+    Update-File "..\docs\use-with-other-clients.md" 'releases/download/v[0-9][0-9.]*[0-9]/' "releases/download/v$Version/"
+    Update-File "..\docs\use-with-other-clients.md" 'swingpilot-[0-9][0-9.]*[0-9]\.jar' "swingpilot-$Version.jar"
+    Update-File "..\docs\use-with-other-clients.md" 'SHA-256 of this file is `[0-9a-f]*`' "SHA-256 of this file is ``$Sha256``"
 } catch {
     [Console]::Error.WriteLine("[swingpilot] " + $_.Exception.Message)
     exit 1
 }
 
 Write-Host "[swingpilot] launchers now pin $Version ($Sha256)"
-Write-Host "[swingpilot] LauncherScriptsTest checks that the three scripts agree; commit the change."
+Write-Host "[swingpilot] LauncherScriptsTest checks that the scripts, the plugin and the docs agree; commit the change."

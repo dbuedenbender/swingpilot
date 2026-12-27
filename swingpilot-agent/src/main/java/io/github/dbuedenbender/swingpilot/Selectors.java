@@ -33,7 +33,6 @@ import javax.accessibility.AccessibleRole;
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
-import javax.swing.JPasswordField;
 import javax.swing.text.JTextComponent;
 
 /**
@@ -41,7 +40,8 @@ import javax.swing.text.JTextComponent;
  *
  * <p>Selectors: {@code name=<getName()>}, {@code text=<label>} (exact) and {@code text*=<part>}, {@code
  * accessible=} / {@code accessible*=} (accessible name, description or role), {@code label=} / {@code label*=}
- * (the component a JLabel is {@code labelFor}), {@code ref=<path>} as returned by the endpoint, and a type
+ * (the component a JLabel is {@code labelFor}), {@code tooltip=} / {@code tooltip*=}, {@code title=} / {@code
+ * title*=} (titled border), {@code ref=<path>} and {@code uid=<id>} as returned by the endpoint, and a type
  * name: simple ({@code JButton}) or fully qualified, matching the class and its superclasses. A bare word that
  * starts with a lower-case letter and has no dot is a name, so {@code saveButton} means {@code name=saveButton}.
  * There are no CSS selectors.
@@ -55,19 +55,14 @@ final class Selectors {
         return WindowInfo.showingWindows();
     }
 
-    /** By index or {@code title:<text>}; without one the focused window, or the first one. */
+    /** By index or {@code title:<text>}; without one {@link Modality#defaultWindow}. */
     static Window window(String index) {
         List<Window> all = windows();
         if (all.isEmpty()) {
             throw new SwingPilotException(404, Codes.WINDOW_NOT_FOUND, "No window is showing");
         }
         if (Config.isBlank(index)) {
-            for (Window w : all) {
-                if (w.isFocused()) {
-                    return w;
-                }
-            }
-            return all.get(0);
+            return Modality.defaultWindow(all, Modality.modals(), Modality.focused());
         }
         String key = index.trim();
         if (key.regionMatches(true, 0, "title:", 0, 6)) {
@@ -148,11 +143,12 @@ final class Selectors {
             return "type=" + s;
         }
         throw new SwingPilotException(400, Codes.INVALID_SELECTOR, "Selector '" + selector + "' is not valid. Use "
-                + "name=, text=, text*=, tooltip=, title=, accessible=, label=, ref= or a type name such as JButton; there are no "
-                + "CSS selectors.");
+                + "name=, text=, tooltip=, title=, accessible=, label= (each but name= also with *= for a part), ref=, uid= "
+                + "or a type name such as JButton; there are no CSS selectors.");
     }
 
-    /** Matches below the given roots, in tree order without duplicates; text-like selectors put showing ones first. */
+    /** Matches below the given roots, in tree order without duplicates; text-like selectors put showing ones first,
+     * and while a modal dialog is open the components a user can reach come before those behind it. */
     static List<Component> findAll(String selector, List<? extends Component> roots) {
         String sel = normalize(selector);
         int eq = sel.indexOf('=');
@@ -162,6 +158,7 @@ final class Selectors {
             throw new SwingPilotException(400, Codes.INVALID_SELECTOR, "Selector '" + selector + "' is incomplete");
         }
         List<Component> result = new ArrayList<>();
+        Component byUid = "uid".equals(kind) ? ComponentRegistry.find(value.trim()) : null;
         Set<Component> seen = Collections.newSetFromMap(new IdentityHashMap<Component, Boolean>());
         for (Component root : roots) {
             List<Component> found = new ArrayList<>();
@@ -170,10 +167,10 @@ final class Selectors {
                 if (hit != null) {
                     found.add(hit);
                 }
-            } else if ("uid".equals(kind)) {
-                Component hit = ComponentRegistry.find(value);
-                if (under(root, hit)) {
-                    found.add(hit);
+            } else if (byUid != null) {
+                // isAncestor also knows the items of closed menus, whose popup has no parent
+                if (under(root, byUid) || isAncestor(root, byUid)) {
+                    found.add(byUid);
                 }
             } else {
                 collect(root, kind, value, found);
@@ -184,9 +181,75 @@ final class Selectors {
                 }
             }
         }
+        if (byUid != null) {
+            if (result.isEmpty()) {
+                requireShownWindow(byUid, value.trim());
+            }
+            return result;
+        }
         boolean textLike = kind.startsWith("text") || kind.startsWith("accessible") || kind.startsWith("label")
                 || kind.startsWith("tooltip") || kind.startsWith("title");
-        return textLike ? preferShowing(result) : result;
+        return Modality.reachableFirst(textLike ? preferShowing(result) : result);
+    }
+
+    /** The application may still hold a component of a closed dialog, so the registry finds it. */
+    private static void requireShownWindow(Component c, String uid) {
+        Window w = Modality.windowOf(c);
+        if (w != null && w.isShowing()) {
+            return;
+        }
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("uid", uid);
+        details.put("hint", "The component is not in a showing window now. Fetch the tree/view again; if the application "
+                + "shows the same window again, the uid works again.");
+        throw new SwingPilotException(404, Codes.STALE_UID, "Component uid '" + uid + "' is not in a showing window", details);
+    }
+
+    static final int MAX_SIMILAR = 20;
+
+    /**
+     * Components whose name or text is close to that of a selector without a match: equal or contained, ignoring
+     * case. The content of password fields is never compared.
+     */
+    static List<Component> similar(String selector, List<? extends Component> roots) {
+        String sel = normalize(selector);
+        String kind = sel.substring(0, sel.indexOf('=')).replace("*", "");
+        String needle = sel.substring(sel.indexOf('=') + 1).trim().toLowerCase(Locale.ROOT);
+        if (needle.isEmpty() || !Arrays.asList("name", "text", "tooltip", "title", "label").contains(kind)) {
+            return Collections.emptyList();
+        }
+        boolean bareWord = !sel.equals(selector.trim());
+        List<Component> out = new ArrayList<>();
+        for (Component root : roots) {
+            collectSimilar(root, kind, needle, bareWord, out);
+        }
+        return Modality.reachableFirst(preferShowing(out));
+    }
+
+    private static void collectSimilar(Component c, String kind, String needle, boolean bareWord, List<Component> out) {
+        if (out.size() >= MAX_SIMILAR) {
+            return;
+        }
+        String actual;
+        switch (kind) {
+            case "name": actual = c.getName(); break;
+            case "text": actual = textOf(c); break;
+            case "tooltip": actual = tooltipOf(c); break;
+            case "title": actual = TreeInfo.borderTitle(c); break;
+            default: actual = NodeInfo.labeledBy(c); break;
+        }
+        // "save" is a name selector, but often means the button "Save"
+        if (isSimilar(actual, needle) || bareWord && isSimilar(textOf(c), needle)) {
+            out.add(c);
+        }
+        for (Component child : children(c)) {
+            collectSimilar(child, kind, needle, bareWord, out);
+        }
+    }
+
+    private static boolean isSimilar(String actual, String needle) {
+        String a = actual == null ? "" : actual.trim().toLowerCase(Locale.ROOT);
+        return !a.isEmpty() && (a.contains(needle) || a.length() >= 4 && needle.contains(a));
     }
 
     private static void collect(Component c, String kind, String value, List<Component> out) {
@@ -303,7 +366,7 @@ final class Selectors {
      * never returned, or {@code text=} would become a guessing oracle.
      */
     static String textOf(Component c) {
-        if (c instanceof JPasswordField) {
+        if (CellText.isSecretField(c)) {
             return null;
         }
         if (c instanceof AbstractButton) {
@@ -361,7 +424,7 @@ final class Selectors {
 
     static Component parent(Component c) {
         Component p = c.getParent();
-        if (c instanceof javax.swing.JMenuItem && p instanceof javax.swing.JPopupMenu
+        if (p instanceof javax.swing.JPopupMenu
                 && ((javax.swing.JPopupMenu) p).getInvoker() instanceof JMenu) {
             return ((javax.swing.JPopupMenu) p).getInvoker();
         }
@@ -375,8 +438,9 @@ final class Selectors {
      */
     static String path(Component c) {
         List<String> parts = new ArrayList<>();
-        for (Component n = c; n != null; n = parent(n)) {
-            Component p = parent(n);
+        for (Component n = c; n != null; n = n instanceof Window ? null : parent(n)) {
+            // the parent of a dialog is its owner, but a path starts at the window
+            Component p = n instanceof Window ? null : parent(n);
             int index = p == null ? 0 : children(p).indexOf(n);
             parts.add(0, typeName(n) + "[" + Math.max(0, index) + "]");
         }
@@ -426,7 +490,7 @@ final class Selectors {
     }
 
     private static boolean isAncestor(Component ancestor, Component c) {
-        for (Component n = c; n != null; n = parent(n)) {
+        for (Component n = c; n != null; n = n instanceof Window ? null : parent(n)) {
             if (n == ancestor) {
                 return true;
             }
@@ -466,12 +530,19 @@ final class Selectors {
         if (all.isEmpty()) {
             Map<String, Object> details = new LinkedHashMap<>();
             details.put("selector", selector);
-            details.put("nth", nth);
+            if (!Config.isBlank(nth)) {
+                details.put("nth", nth);
+            }
             details.put("matches", 0);
             details.put("candidates", candidates(all, 5));
-            details.put("hint", "Call swing_get_view or swing_find to list the components of the active window.");
-            throw new SwingPilotException(404, Codes.NODE_NOT_FOUND,
-                    "No component matches selector '" + selector + "'", details);
+            List<Component> similar = similar(selector, windows());
+            if (!similar.isEmpty()) {
+                details.put("similar", candidates(similar, 5));
+            }
+            details.put("hint", "Call swing_get_view or swing_find to list the components of the active window; "
+                    + "selectors are case-sensitive.");
+            throw new SwingPilotException(404, Codes.NODE_NOT_FOUND, "No component matches selector '" + selector + "'"
+                    + (similar.isEmpty() ? "" : ". Similar: " + describe(similar, 5)), details);
         }
         int index = 0;
         if (!Config.isBlank(nth)) {
@@ -528,7 +599,7 @@ final class Selectors {
             }
             String text = textOf(c);
             if (text != null && !text.isEmpty()) {
-                m.put("text", text);
+                m.put("text", text.length() > 60 ? text.substring(0, 60) + "..." : text);
             }
             m.put("ref", path(c));
             m.put("uid", ComponentRegistry.uid(c));
@@ -539,7 +610,7 @@ final class Selectors {
 
     /** True when {@code c} is {@code root} or below it (window or component subtree). */
     private static boolean under(Component root, Component c) {
-        for (Component cur = c; cur != null; cur = cur.getParent()) {
+        for (Component cur = c; cur != null; cur = cur instanceof Window ? null : cur.getParent()) {
             if (cur == root) {
                 return true;
             }

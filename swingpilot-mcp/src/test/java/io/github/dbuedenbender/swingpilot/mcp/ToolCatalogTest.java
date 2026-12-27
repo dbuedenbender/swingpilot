@@ -65,7 +65,7 @@ class ToolCatalogTest {
             assertEquals(e.kind == Kind.READ, annotations.get("readOnlyHint"), e.name);
             assertEquals(false, annotations.get("openWorldHint"));
         }
-        assertEquals(38, ToolCatalog.entries().size(), "tool count changed; update README and the profiles");
+        assertEquals(48, ToolCatalog.entries().size(), "tool count changed; update README and the profiles");
     }
 
     @Test
@@ -105,6 +105,28 @@ class ToolCatalogTest {
         assertFalse(core.contains("swing_replay"));
         assertFalse(standard.contains("swing_robot_click"), "robot tools stay opt-in with SWINGPILOT_TOOLS=all");
         assertEquals(ToolCatalog.entries().size(), all.size());
+    }
+
+    @Test
+    void scrollingPopupAndTextToolsAreStandardTheRareOnesOptIn() {
+        ToolCatalog.configure(Profile.CORE, true);
+        Set<String> core = listedNames();
+        ToolCatalog.configure(Profile.STANDARD, true);
+        Set<String> standard = listedNames();
+        for (String tool : new String[]{"swing_scroll", "swing_scroll_to", "swing_popup", "swing_text"}) {
+            assertTrue(standard.contains(tool), tool);
+            assertFalse(core.contains(tool), tool);
+        }
+        for (String tool : new String[]{"swing_wheel", "swing_drag", "swing_step"}) {
+            assertFalse(standard.contains(tool), tool);
+        }
+        for (String tool : new String[]{"swing_scroll", "swing_scroll_to", "swing_popup", "swing_text", "swing_wheel",
+                "swing_drag", "swing_step"}) {
+            assertTrue(ToolCatalog.isRecorded(tool), tool);
+            assertEquals(Kind.WRITE, ToolCatalog.entry(tool).kind, tool);
+            Map<?, ?> props = (Map<?, ?>) ((Map<?, ?>) definition(tool).get("inputSchema")).get("properties");
+            assertTrue(props.containsKey("settleMs") && props.containsKey("requireVisible"), tool);
+        }
     }
 
     @Test

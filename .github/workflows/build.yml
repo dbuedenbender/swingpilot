@@ -31,6 +31,21 @@ jobs:
         run: xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B clean install
       - name: MCP server smoke test
         run: bash .github/mcp-smoke.sh -jar swingpilot-mcp/target/swingpilot.jar
+      - name: Tests of the plugin and MCPB launchers
+        # uses the Node of the runner image; downloads run against a local HTTP server
+        run: node --test .github/node-launchers.test.js
+        env:
+          SWINGPILOT_TEST_JAR: swingpilot-mcp/target/swingpilot.jar
+      - name: Build the MCPB bundle
+        run: bash scripts/build-mcpb.sh
+      - name: Check that the jars are reproducible
+        # Two builds with the same JDK must produce the same bytes (project.build.outputTimestamp).
+        run: |
+          jars="swingpilot-agent/target/swingpilot-agent.jar swingpilot-mcp/target/swingpilot.jar examples/swing-demo/target/swing-demo.jar"
+          mkdir -p "$RUNNER_TEMP/first"
+          cp $jars "$RUNNER_TEMP/first/"
+          bash .github/retry-downloads.sh ./mvnw -B -q -DskipTests clean package
+          for jar in $jars; do cmp "$RUNNER_TEMP/first/$(basename "$jar")" "$jar"; done
       - name: Secret scan
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
@@ -53,6 +68,11 @@ jobs:
       - name: Maven verify without a display
         shell: bash
         run: ./mvnw -B -Pheadless verify
+      - name: Tests of the plugin and MCPB launchers
+        # the java lookup and replacing a jar in use behave differently on Windows
+        run: node --test .github/node-launchers.test.js
+        env:
+          SWINGPILOT_TEST_JAR: swingpilot-mcp/target/swingpilot.jar
 
   headless:
     # Unit tests only: proves the -Pheadless profile works without a display (UI tests are excluded).

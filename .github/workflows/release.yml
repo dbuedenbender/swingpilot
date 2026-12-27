@@ -1,5 +1,5 @@
 # Release for GitHub Actions. Builds and tests the tagged version, creates the distribution zip
-# (jars, demo, docs, plans, scripts, SBOM, checksums), signs the jars/SBOM with cosign, attests provenance
+# (jars, MCPB bundle, demo, docs, plans, scripts, SBOM, checksums), signs jars, bundle and SBOM with cosign, attests provenance
 # and attaches everything to a draft GitHub release. Publish the draft, then run scripts/pin-release.
 name: release
 
@@ -39,6 +39,17 @@ jobs:
           fi
           case "$VERSION" in *-SNAPSHOT) echo "::error::$VERSION is a snapshot"; exit 1;; esac
 
+      - name: The release must not be published yet
+        # A manual run for a published tag would replace assets whose checksums users and launchers have pinned.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DRAFT="$(gh release view "${GITHUB_REF_NAME}" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          if [ "$DRAFT" = "false" ]; then
+            echo "::error::${GITHUB_REF_NAME} is already published; its assets must not change. Release a new version instead."
+            exit 1
+          fi
+
       - name: Build and test
         run: xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B -Psbom clean verify
 
@@ -52,25 +63,33 @@ jobs:
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
-      - name: Sign release jars and SBOM
+      - name: Sign release jars, MCPB bundle and SBOM
         run: |
-          for f in dist/${{ steps.version.outputs.version }}/*.jar dist/${{ steps.version.outputs.version }}/swingpilot-sbom.json; do
+          for f in dist/${{ steps.version.outputs.version }}/*.jar dist/${{ steps.version.outputs.version }}/*.mcpb dist/${{ steps.version.outputs.version }}/swingpilot-sbom.json; do
             cosign sign-blob --yes --bundle "$f.bundle" "$f"
           done
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: 'dist/${{ steps.version.outputs.version }}/*.jar'
+          subject-path: |
+            dist/${{ steps.version.outputs.version }}/*.jar
+            dist/${{ steps.version.outputs.version }}/*.mcpb
+            dist/${{ steps.version.outputs.version }}/swingpilot-sbom.json
 
       - name: Attach to the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1 \
-            || gh release create "${GITHUB_REF_NAME}" --draft --title "SwingPilot ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
+          # checked again, because the draft may have been published during the build
+          case "$(gh release view "${GITHUB_REF_NAME}" --json isDraft --jq .isDraft 2>/dev/null || true)" in
+            true) ;;
+            false) echo "::error::${GITHUB_REF_NAME} is already published; its assets must not change."; exit 1;;
+            *) gh release create "${GITHUB_REF_NAME}" --draft --title "SwingPilot ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md;;
+          esac
           gh release upload "${GITHUB_REF_NAME}" "dist/swingpilot-${{ steps.version.outputs.version }}.zip" --clobber
           gh release upload "${GITHUB_REF_NAME}" dist/${{ steps.version.outputs.version }}/*.jar \
+            dist/${{ steps.version.outputs.version }}/*.mcpb \
             dist/${{ steps.version.outputs.version }}/*.sha256 \
             dist/${{ steps.version.outputs.version }}/*.bundle \
             dist/${{ steps.version.outputs.version }}/SHA256SUMS \
@@ -79,3 +98,12 @@ jobs:
             dist/${{ steps.version.outputs.version }}/CHANGELOG.md \
             dist/${{ steps.version.outputs.version }}/LICENSE \
             dist/${{ steps.version.outputs.version }}/NOTICE --clobber
+
+      - name: Remind to pin the launcher scripts
+        # The release is still a draft here, so its jar cannot be pinned yet; the warning keeps the step from being forgotten.
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          PINNED="$(sed -n 's/^DEFAULT_VERSION="\([^"]*\)".*/\1/p' scripts/swingpilot-mcp.sh)"
+          if [ "$PINNED" != "$VERSION" ]; then
+            echo "::warning::The launchers and the Claude Code plugin still pin $PINNED. After publishing the draft release, run scripts/pin-release.sh $VERSION and commit the change."
+          fi

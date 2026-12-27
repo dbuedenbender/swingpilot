@@ -1,0 +1,55 @@
+{
+  "name": "swingpilot",
+  "displayName": "SwingPilot",
+  "version": "0.2.0",
+  "description": "Drive, inspect and test a running Java Swing application with the SwingPilot MCP tools.",
+  "author": {
+    "name": "dbuedenbender",
+    "url": "https://github.com/dbuedenbender"
+  },
+  "homepage": "https://github.com/dbuedenbender/swingpilot#readme",
+  "repository": "https://github.com/dbuedenbender/swingpilot",
+  "license": "Apache-2.0",
+  "keywords": ["swing", "java", "mcp", "claude", "automation", "ui-testing"],
+  "network": {
+    "hosts": ["github.com", "release-assets.githubusercontent.com"]
+  },
+  "userConfig": {
+    "swingpilot_url": {
+      "type": "string",
+      "title": "SwingPilot endpoint",
+      "description": "HTTP endpoint inside the running Swing application",
+      "default": "http://127.0.0.1:8766",
+      "required": false
+    },
+    "swingpilot_token": {
+      "type": "string",
+      "title": "Static token (optional)",
+      "description": "Only for an application started with token=<secret>; leave empty to use the generated token file",
+      "sensitive": true,
+      "default": "",
+      "required": false
+    },
+    "swingpilot_tools": {
+      "type": "string",
+      "title": "Tool profile",
+      "description": "core, standard or all; empty means standard. all adds the tools that move the real mouse",
+      "default": "",
+      "required": false
+    },
+    "java": {
+      "type": "string",
+      "title": "Java executable for the MCP server",
+      "description": "Java 11 or newer: java on PATH or a full path. The application itself may run on Java 7",
+      "default": "java",
+      "required": false
+    },
+    "swingpilot_jar": {
+      "type": "string",
+      "title": "Local swingpilot.jar (optional)",
+      "description": "Full path of your own swingpilot.jar; it is started instead of the pinned release and nothing is downloaded",
+      "default": "",
+      "required": false
+    }
+  }
+}

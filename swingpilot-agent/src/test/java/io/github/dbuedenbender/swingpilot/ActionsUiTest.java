@@ -64,6 +64,9 @@ public class ActionsUiTest {
     private static JFrame frame;
     private static JLabel status;
     private static JTextField field;
+    private static JButton okButton;
+    private static JButton dangerButton;
+    private static JMenuItem copyItem;
 
     @BeforeClass
     public static void showWindow() throws Exception {
@@ -91,6 +94,8 @@ public class ActionsUiTest {
                 JButton ok = button("okButton", "OK", "Clicked OK");
                 JButton danger = button("dangerButton", "Danger", "Danger clicked");
                 danger.setMnemonic('G');
+                okButton = ok;
+                dangerButton = danger;
                 JButton dialog = new JButton("Open dialog");
                 dialog.setName("dialogButton");
                 dialog.addActionListener(new ActionListener() {
@@ -102,7 +107,9 @@ public class ActionsUiTest {
                 });
 
                 final JPopupMenu popup = new JPopupMenu();
-                popup.add(item("Copy", "Copied", null));
+                copyItem = item("Copy", "Copied", null);
+                copyItem.setMnemonic('C');
+                popup.add(copyItem);
                 JMenu more = new JMenu("More");
                 more.add(item("Detail", "Detail shown", null));
                 popup.add(more);
@@ -290,8 +297,11 @@ public class ActionsUiTest {
         assertEquals("the dialog is open while the click is pending", 2, windows.size());
         // reads still work: Swing runs a nested event loop for the modal dialog
         assertEquals(200, RawHttp.get("/view?window=" + q("title:Confirm")).status);
+        List<?> open = (List<?>) ((Map<?, ?>) Json.parse(RawHttp.get("/health").body)).get("dialogs");
+        assertEquals("/health reports the dialog", dialogs, open);
         post("/exec", "op=window&action=accept&window=" + q("title:Confirm"));
         waitForStatus("Dialog answer 0");
+        assertTrue(!((Map<?, ?>) Json.parse(RawHttp.get("/health").body)).containsKey("dialogs"));
         assertEquals(1, ((List<?>) Json.parse(RawHttp.get("/windows").body)).size());
     }
 
@@ -357,6 +367,145 @@ public class ActionsUiTest {
         assertEquals("Ready", status());
         post("/click", "selector=okButton");
         waitForStatus("Clicked OK");
+    }
+
+    private static void restartWithDeny(String patterns) {
+        SwingPilotServer.stop();
+        System.setProperty("swingpilot.deny", patterns);
+        SwingPilotServer.start(0, "none");
+        assertTrue(SwingPilotServer.isRunning());
+    }
+
+    /** Makes {@code button} the default button of the window and resets the text field. */
+    private static void prepareField(final JButton button, final String text) throws Exception {
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                frame.getRootPane().setDefaultButton(button);
+                field.setText(text);
+            }
+        });
+    }
+
+    private static String fieldText() {
+        return Edt.query(new Callable<String>() {
+            @Override
+            public String call() {
+                return field.getText();
+            }
+        });
+    }
+
+    @Test
+    public void committedAndTypedEnterRespectTheDenyList() throws Exception {
+        String[][] calls = {
+                {"/setText", "selector=field&text=new&commit=enter"},
+                {"/setText", "selector=field&text=new&commit=true"},
+                {"/setText", "selector=field&text=new&typed=true&commit=enter"},
+                {"/setText", "selector=field&text=" + q("new\n") + "&typed=true"},
+                {"/type", "selector=field&text=new&commit=true"},
+                {"/type", "selector=field&text=" + q("a\nb")},
+                {"/exec", "op=setText&selector=field&text=new&commit=enter"}};
+        restartWithDeny("dangerButton");
+        try {
+            for (String[] call : calls) {
+                prepareField(dangerButton, "before");
+                RawHttp r = postRaw(call[0], call[1]);
+                assertTrue(call[0] + " " + call[1] + " -> " + r, r.hasCode("NODE_DENIED"));
+                assertEquals("a denied call changes nothing", "before", fieldText());
+                assertEquals("Ready", status());
+            }
+            // without a key that reaches the button the text is not affected by the deny list
+            post("/setText", "selector=field&text=new&commit=focus");
+            post("/type", "selector=field&text=er");
+            assertEquals("newer", fieldText());
+            assertEquals("Ready", status());
+            prepareField(okButton, "before");
+            post("/setText", "selector=field&text=new&commit=enter");
+            waitForStatus("Clicked OK");
+        } finally {
+            prepareField(okButton, "");
+        }
+    }
+
+    @Test
+    public void enterIsDeniedWhenTheTextEnablesTheDeniedDefaultButton() throws Exception {
+        final javax.swing.event.DocumentListener enabler = new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                update();
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                update();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                update();
+            }
+
+            private void update() {
+                dangerButton.setEnabled(field.getDocument().getLength() > 0);
+            }
+        };
+        restartWithDeny("dangerButton");
+        field.getDocument().addDocumentListener(enabler);
+        try {
+            prepareField(dangerButton, "");
+            assertTrue(postRaw("/setText", "selector=field&text=new&commit=enter").hasCode("NODE_DENIED"));
+            prepareField(dangerButton, "");
+            assertTrue(postRaw("/type", "selector=field&text=" + q("a\n")).hasCode("NODE_DENIED"));
+            assertEquals("Ready", status());
+        } finally {
+            field.getDocument().removeDocumentListener(enabler);
+            prepareField(okButton, "");
+            EventQueue.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    dangerButton.setEnabled(true);
+                }
+            });
+        }
+    }
+
+    @Test
+    public void keysInAnOpenContextMenuFireItsItems() throws Exception {
+        post("/exec", "op=contextMenu&selector=list");
+        post("/key", "key=DOWN");
+        post("/key", "key=ENTER");
+        waitForStatus("Copied");
+    }
+
+    @Test
+    public void keysInAnOpenContextMenuRespectTheDenyList() throws Exception {
+        restartWithDeny("text=Copy");
+        post("/exec", "op=contextMenu&selector=list");
+        try {
+            RawHttp mnemonic = postRaw("/key", "key=C");
+            assertTrue("mnemonic: " + mnemonic, mnemonic.hasCode("NODE_DENIED"));
+            post("/key", "key=DOWN");
+            for (String key : new String[]{"ENTER", "SPACE"}) {
+                RawHttp r = postRaw("/key", "key=" + key);
+                assertTrue(key + ": " + r, r.hasCode("NODE_DENIED"));
+            }
+            RawHttp typed = postRaw("/type", "selector=field&text=" + q("\n"));
+            assertTrue("typed newline: " + typed, typed.hasCode("NODE_DENIED"));
+            assertTrue(postRaw("/setText", "selector=field&text=x&commit=enter").hasCode("NODE_DENIED"));
+            assertEquals("Ready", status());
+            // the next item is a submenu that is not denied
+            post("/key", "key=DOWN");
+            post("/key", "key=ENTER");
+            assertEquals("Ready", status());
+        } finally {
+            EventQueue.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
+                }
+            });
+        }
     }
 
     @Test

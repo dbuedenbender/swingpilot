@@ -21,19 +21,25 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The launchers pin the default version and its SHA-256 in three places; a release must update all of them. */
+/** The launchers, the Claude Code plugin and the docs pin the same version and SHA-256; pin-release must update all of them. */
 class LauncherScriptsTest {
 
     private static String value(String script, String regex) throws Exception {
-        String text = Files.readString(Path.of("..", "scripts", script), StandardCharsets.UTF_8);
+        return value(Path.of("..", "scripts", script), regex);
+    }
+
+    private static String value(Path file, String regex) throws Exception {
+        String text = Files.readString(file, StandardCharsets.UTF_8);
         Matcher m = Pattern.compile(regex, Pattern.MULTILINE).matcher(text);
-        assertTrue(m.find(), script + " has no match for " + regex);
+        assertTrue(m.find(), file + " has no match for " + regex);
         return m.group(1);
     }
 
@@ -45,5 +51,45 @@ class LauncherScriptsTest {
         assertEquals(sha256, value("swingpilot-mcp.cmd", "^set \"DEFAULT_SHA256=([0-9a-f]{64})\""));
         assertEquals(version, value("swingpilot-jar.ps1", "^\\$SwingPilotDefaultVersion = \"([^\"]+)\""));
         assertEquals(sha256, value("swingpilot-jar.ps1", "^\\$SwingPilotDefaultSha256 = \"([0-9a-f]{64})\""));
+    }
+
+    @Test
+    void pluginPinsTheSameVersionAndChecksum() throws Exception {
+        String version = value("swingpilot-mcp.sh", "^DEFAULT_VERSION=\"([^\"]+)\"");
+        Path plugin = Path.of("..", "plugins", "swingpilot");
+        Path launcher = plugin.resolve("server").resolve("index.js");
+        assertEquals(version, value(launcher, "^const VERSION = \"([^\"]+)\""));
+        assertEquals(value("swingpilot-mcp.sh", "^DEFAULT_SHA256=\"([0-9a-f]{64})\""),
+                value(launcher, "^const SHA256 = \"([0-9a-f]{64})\""));
+        // the same patterns as in pin-release
+        assertEquals(version, value(plugin.resolve(".claude-plugin").resolve("plugin.json"), "^  \"version\": \"([^\"]*)\""));
+        assertEquals(version, value(Path.of("..", ".claude-plugin", "marketplace.json"), "^      \"version\": \"([^\"]*)\""));
+    }
+
+    @Test
+    void docsNameThePinnedVersionAndChecksum() throws Exception {
+        String version = value("swingpilot-mcp.sh", "^DEFAULT_VERSION=\"([^\"]+)\"");
+        for (String doc : List.of("README.md", "SKILL.md", "llms.txt", "docs/configuration.md", "docs/tools.md",
+                "docs/use-with-claude.md", "docs/use-with-other-clients.md")) {
+            assertEquals(version, value(Path.of("..", doc), "download version (\\d[\\d.]*\\d)"), doc);
+            for (String script : List.of("pin-release.sh", "pin-release.ps1", "build-release.sh", "build-release.ps1")) {
+                String text = Files.readString(Path.of("..", "scripts", script), StandardCharsets.UTF_8);
+                assertTrue(text.replace('\\', '/').contains(doc), script + " does not update " + doc);
+            }
+        }
+        Path clients = Path.of("..", "docs", "use-with-other-clients.md");
+        assertEquals(version, value(clients, "releases/download/v([\\d.]+)/"));
+        assertEquals(version, value(clients, "swingpilot-([\\d.]+)\\.jar"));
+        assertEquals(value("swingpilot-mcp.sh", "^DEFAULT_SHA256=\"([0-9a-f]{64})\""),
+                value(clients, "SHA-256 of this file is `([0-9a-f]{64})`"));
+    }
+
+    @Test
+    void readmesNameNoPinnedVersion() throws Exception {
+        for (Path readme : new Path[] {Path.of("..", "scripts", "README.md"), Path.of("..", "plugins", "swingpilot", "README.md")}) {
+            Matcher m = Pattern.compile("swingpilot-\\d+\\.\\d+\\.\\d+\\.jar|[0-9a-f]{64}")
+                    .matcher(Files.readString(readme, StandardCharsets.UTF_8));
+            assertFalse(m.find(), readme + " names a version or checksum that pin-release does not update");
+        }
     }
 }

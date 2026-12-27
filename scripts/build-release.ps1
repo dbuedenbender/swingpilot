@@ -25,14 +25,17 @@ foreach ($jar in $jars) {
     }
     Copy-Item $source $out
 }
-foreach ($file in @("LICENSE", "NOTICE", "README.md", "CHANGELOG.md")) {
+foreach ($file in @("LICENSE", "NOTICE", "README.md", "CHANGELOG.md", "SECURITY.md", "CONTRIBUTING.md", "SUPPORT.md",
+        "CODE_OF_CONDUCT.md", "SKILL.md", "llms.txt")) {
     Copy-Item (Join-Path $root $file) $out
 }
 Copy-Item (Join-Path $root "docs") $out -Recurse
 Copy-Item (Join-Path $root "examples\plans") $out -Recurse
 Copy-Item (Join-Path $root "scripts") $out -Recurse
+& (Join-Path $PSScriptRoot "build-mcpb.ps1") -Version $Version -Jar (Join-Path $out "swingpilot.jar") `
+    -Out (Join-Path $out "swingpilot-$Version.mcpb") | Out-Null
 
-# Pin the copied launchers to this package's version and jar hash, so the zip is usable as-is.
+# Pin the copied launchers and docs to this package's version and jar hash, so the zip is usable as-is.
 $jarHash = (Get-FileHash (Join-Path $out "swingpilot.jar") -Algorithm SHA256).Hash.ToLowerInvariant()
 $launcher = Join-Path $out "scripts\swingpilot-jar.ps1"
 $text = [IO.File]::ReadAllText($launcher)
@@ -49,6 +52,19 @@ $text = [IO.File]::ReadAllText($sh)
 $text = [regex]::Replace($text, '(?m)^DEFAULT_VERSION=.*', { param($m) 'DEFAULT_VERSION="' + $Version + '"' })
 $text = [regex]::Replace($text, '(?m)^DEFAULT_SHA256=.*', { param($m) 'DEFAULT_SHA256="' + $jarHash + '"' })
 [IO.File]::WriteAllText($sh, $text, (New-Object System.Text.UTF8Encoding($false)))
+# the same replacements as in pin-release.ps1
+foreach ($doc in @("README.md", "SKILL.md", "llms.txt", "docs\configuration.md", "docs\tools.md", "docs\use-with-claude.md",
+        "docs\use-with-other-clients.md")) {
+    $path = Join-Path $out $doc
+    $text = [IO.File]::ReadAllText($path)
+    $text = [regex]::Replace($text, 'download version [0-9][0-9.]*[0-9]', "download version $Version")
+    if ($doc -eq "docs\use-with-other-clients.md") {
+        $text = [regex]::Replace($text, 'releases/download/v[0-9][0-9.]*[0-9]/', "releases/download/v$Version/")
+        $text = [regex]::Replace($text, 'swingpilot-[0-9][0-9.]*[0-9]\.jar', "swingpilot-$Version.jar")
+        $text = [regex]::Replace($text, 'SHA-256 of this file is `[0-9a-f]*`', "SHA-256 of this file is ``$jarHash``")
+    }
+    [IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))
+}
 
 $bom = Join-Path $root "target\bom.json"
 if (Test-Path $bom) {
@@ -60,7 +76,7 @@ $hashes = Get-ChildItem $out -File | Where-Object { $_.Name -ne "SHA256SUMS" } |
     "$hash *$($_.Name)"
 }
 Set-Content -Path (Join-Path $out "SHA256SUMS") -Value $hashes -Encoding ASCII
-Get-ChildItem $out -Filter *.jar | ForEach-Object {
+Get-ChildItem $out -File | Where-Object { $_.Extension -in ".jar", ".mcpb" } | ForEach-Object {
     $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
     Set-Content -Path "$($_.FullName).sha256" -Value $hash -Encoding ASCII
 }

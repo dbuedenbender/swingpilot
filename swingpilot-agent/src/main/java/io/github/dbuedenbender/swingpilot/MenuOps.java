@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
@@ -38,45 +39,70 @@ import javax.swing.RootPaneContainer;
  */
 final class MenuOps {
 
+    private static final long POPUP_WAIT_MS = 2000;
+
     private MenuOps() {
     }
 
     /**
      * {@code path=File > Export > PDF} (or {@code menu} and {@code item}). The menu bar is the one of the
-     * {@code selector} or of the window ({@code window}, default: the focused one). A path that ends at a menu
-     * opens it.
+     * {@code selector} or of the window ({@code window}, default: the focused one, then
+     * its owners, then the only other window with a menu bar). A path that ends at a menu opens it.
      */
     static Map<String, Object> menu(final Map<String, String> p) {
         final String path = menuPath(p);
         return Edt.interact(new Callable<Map<String, Object>>() {
             @Override
             public Map<String, Object> call() {
-                JMenuBar bar = menuBar(p);
-                String[] parts = split(path);
-                List<String> available = new ArrayList<>();
-                JMenu top = null;
-                for (int i = 0; i < bar.getMenuCount(); i++) {
-                    JMenu m = bar.getMenu(i);
-                    if (m != null) {
-                        available.add(m.getText());
-                        if (parts[0].equals(m.getText())) {
-                            top = m;
-                        }
-                    }
-                }
-                if (top == null) {
-                    throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "no menu '" + parts[0] + "'. Menus: " + available);
-                }
-                JMenuItem item = top;
-                for (int i = 1; i < parts.length; i++) {
-                    if (!(item instanceof JMenu)) {
-                        throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "'" + item.getText() + "' has no submenu");
-                    }
-                    item = child((JMenu) item, parts[i]);
-                }
-                return fire(item, path);
+                return fire(find(menuBar(p), path), path);
             }
         });
+    }
+
+    /** The entry a menu bar path leads to; opens and fires nothing. */
+    static JMenuItem find(JMenuBar bar, String path) {
+        String[] parts = split(path);
+        List<String> available = new ArrayList<>();
+        JMenu top = null;
+        for (int i = 0; i < bar.getMenuCount(); i++) {
+            JMenu m = bar.getMenu(i);
+            if (m != null) {
+                available.add(m.getText());
+                if (parts[0].equals(m.getText())) {
+                    top = m;
+                }
+            }
+        }
+        if (top == null) {
+            throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "no menu '" + parts[0] + "'. Menus: " + available);
+        }
+        return descend(top, parts);
+    }
+
+    /** The entry a context menu path leads to; opens and fires nothing. */
+    static JMenuItem find(JPopupMenu popup, String path) {
+        String[] parts = split(path);
+        JMenuItem item = null;
+        for (Component c : popup.getComponents()) {
+            if (c instanceof JMenuItem && parts[0].equals(((JMenuItem) c).getText())) {
+                item = (JMenuItem) c;
+            }
+        }
+        if (item == null) {
+            throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "no item '" + parts[0] + "'. Items: " + items(popup));
+        }
+        return descend(item, parts);
+    }
+
+    private static JMenuItem descend(JMenuItem from, String[] parts) {
+        JMenuItem item = from;
+        for (int i = 1; i < parts.length; i++) {
+            if (!(item instanceof JMenu)) {
+                throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "'" + item.getText() + "' has no submenu");
+            }
+            item = child((JMenu) item, parts[i]);
+        }
+        return item;
     }
 
     private static String menuPath(Map<String, String> p) {
@@ -109,10 +135,37 @@ final class MenuOps {
             // Older applications sometimes place the bar inside a panel instead of JRootPane.setJMenuBar.
             bar = findMenuBar(w);
         }
+        if (bar == null && !Params.has(p, "window")) {
+            bar = menuBarOfOtherWindow(w);
+        }
         if (bar == null) {
             throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "the window has no menu bar");
         }
         return bar;
+    }
+
+    /** A tool window or dialog without a menu bar has the focus: its owners first, then the only other bar. */
+    private static JMenuBar menuBarOfOtherWindow(Window window) {
+        for (Window w = window.getOwner(); w != null; w = w.getOwner()) {
+            JMenuBar bar = w.isShowing() ? findMenuBar(w) : null;
+            if (bar != null) {
+                return bar;
+            }
+        }
+        JMenuBar only = null;
+        List<String> titles = new ArrayList<>();
+        for (Window w : WindowInfo.showingWindows()) {
+            JMenuBar bar = findMenuBar(w);
+            if (bar != null) {
+                only = bar;
+                titles.add(WindowInfo.title(w));
+            }
+        }
+        if (titles.size() > 1) {
+            throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "the window has no menu bar, and several others have "
+                    + "one; name it with window=title:<text>. Titles: " + titles);
+        }
+        return only;
     }
 
     private static JMenuBar findMenuBar(Component c) {
@@ -162,6 +215,7 @@ final class MenuOps {
         if (item instanceof JMenu) {
             result.put("items", NodeInfo.info(item).get("items"));
         }
+        Modality.report(result, Modality.blocker(Modality.windowOf(item)));
         item.doClick(0);
         return result;
     }
@@ -183,19 +237,36 @@ final class MenuOps {
             }
         });
         if ("done".equals(result.get("status"))) {
+            List<String> items = awaitPopupItems();
+            if (items == null) {
+                Modality.warn(result, "no context menu opened; the component may have none");
+            } else {
+                result.put("items", items);
+            }
+        }
+        return result;
+    }
+
+    /** Applications also open their menu later, through invokeLater or after loading its entries. */
+    private static List<String> awaitPopupItems() {
+        long end = System.currentTimeMillis() + POPUP_WAIT_MS;
+        while (true) {
             List<String> items = Edt.query(new Callable<List<String>>() {
                 @Override
                 public List<String> call() {
                     return openPopupItems();
                 }
             });
-            if (items == null) {
-                result.put("warning", "no context menu opened; the component may have none");
-            } else {
-                result.put("items", items);
+            if (items != null || System.currentTimeMillis() >= end) {
+                return items;
+            }
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new SwingPilotException(500, Codes.INTERRUPTED, "interrupted");
             }
         }
-        return result;
     }
 
     /** Items of the context menu that is open now, for the agent to pick from. */
@@ -214,23 +285,20 @@ final class MenuOps {
                 if (popup == null) {
                     throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "no context menu is open; open it with contextMenu first");
                 }
-                String[] parts = split(path);
-                JMenuItem item = null;
-                for (Component c : popup.getComponents()) {
-                    if (c instanceof JMenuItem && parts[0].equals(((JMenuItem) c).getText())) {
-                        item = (JMenuItem) c;
+                JMenuItem item = find(popup, path);
+                Component invoker = popup.getInvoker();
+                boolean hide = CellText.receivesSecret(invoker);
+                Map<String, Object> result;
+                try {
+                    result = fire(item, path);
+                } catch (SwingPilotException e) {
+                    throw e;
+                } catch (RuntimeException | Error e) {
+                    if (hide || CellText.receivesSecret(invoker)) {
+                        throw Params.secretFailure(e);
                     }
+                    throw e;
                 }
-                if (item == null) {
-                    throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "no item '" + parts[0] + "'. Items: " + items(popup));
-                }
-                for (int i = 1; i < parts.length; i++) {
-                    if (!(item instanceof JMenu)) {
-                        throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "'" + item.getText() + "' has no submenu");
-                    }
-                    item = child((JMenu) item, parts[i]);
-                }
-                Map<String, Object> result = fire(item, path);
                 if (popup.isVisible() && !(item instanceof JMenu)) {
                     MenuSelectionManager.defaultManager().clearSelectedPath();
                 }
@@ -242,7 +310,8 @@ final class MenuOps {
     /** The showing popup menu of the menu selection (the open context menu), if any. Must run on the EDT. */
     static JPopupMenu openPopup() {
         javax.swing.MenuElement[] path = MenuSelectionManager.defaultManager().getSelectedPath();
-        if (path.length > 0 && path[0] instanceof JPopupMenu && ((JPopupMenu) path[0]).isVisible()) {
+        if (path.length > 0 && path[0] instanceof JPopupMenu && ((JPopupMenu) path[0]).isVisible()
+                && !(((JPopupMenu) path[0]).getInvoker() instanceof JComboBox)) {
             return (JPopupMenu) path[0];
         }
         for (Window w : WindowInfo.showingWindows()) {
@@ -255,7 +324,8 @@ final class MenuOps {
     }
 
     private static JPopupMenu findPopup(Component c) {
-        if (c instanceof JPopupMenu && c.isShowing() && !(((JPopupMenu) c).getInvoker() instanceof JMenu)) {
+        if (c instanceof JPopupMenu && c.isShowing() && !(((JPopupMenu) c).getInvoker() instanceof JMenu)
+                && !(((JPopupMenu) c).getInvoker() instanceof JComboBox)) {
             return (JPopupMenu) c;
         }
         if (c instanceof java.awt.Container) {

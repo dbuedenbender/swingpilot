@@ -106,11 +106,11 @@ final class Operations {
                 Actions.setChecked(c, Params.reqBool(p, "checked"));
             }
         }));
-        write("expand", component(new ComponentAction() {
+        write("expand", answering(new AnsweringAction() {
             @Override
-            public void run(Component c, Map<String, String> p) {
+            public Map<String, Object> run(Component c, Map<String, String> p) {
                 boolean expanded = Params.bool(p, "expanded", true);
-                Actions.setExpanded(c, p.get("value"), p.get("index"), expanded);
+                return Actions.setExpanded(c, p.get("value"), p.get("index"), expanded);
             }
         }));
         write("focus", component(new ComponentAction() {
@@ -123,6 +123,12 @@ final class Operations {
             @Override
             public void run(Component c, Map<String, String> p) {
                 Actions.selectRows(c, p.get("indices"));
+            }
+        }));
+        write("selectAll", component(new ComponentAction() {
+            @Override
+            public void run(Component c, Map<String, String> p) {
+                Actions.selectAll(c);
             }
         }));
         write("clearSelection", component(new ComponentAction() {
@@ -179,12 +185,12 @@ final class Operations {
                 TableOps.select(c, p);
             }
         }));
-        write("tableEdit", component(new ComponentAction() {
+        write("tableEdit", new Handler() {
             @Override
-            public void run(Component c, Map<String, String> p) {
-                TableOps.edit(c, p);
+            public Map<String, Object> apply(Map<String, String> p) {
+                return TableOps.edit(p);
             }
-        }));
+        });
         write("tableSort", component(new ComponentAction() {
             @Override
             public void run(Component c, Map<String, String> p) {
@@ -197,10 +203,10 @@ final class Operations {
                 TableOps.scroll(c, p);
             }
         }));
-        write("tree", component(new ComponentAction() {
+        write("tree", answering(new AnsweringAction() {
             @Override
-            public void run(Component c, Map<String, String> p) {
-                Actions.treeAction(c, p);
+            public Map<String, Object> run(Component c, Map<String, String> p) {
+                return Actions.treeAction(c, p);
             }
         }));
         write("tab", component(new ComponentAction() {
@@ -234,6 +240,48 @@ final class Operations {
                 return MenuOps.contextMenuItem(p);
             }
         });
+        write("scroll", new Handler() {
+            @Override
+            public Map<String, Object> apply(Map<String, String> p) {
+                return ScrollOps.scroll(p);
+            }
+        });
+        write("scrollTo", component(new ComponentAction() {
+            @Override
+            public void run(Component c, Map<String, String> p) {
+                ScrollOps.scrollTo(c, p);
+            }
+        }));
+        write("wheel", new Handler() {
+            @Override
+            public Map<String, Object> apply(Map<String, String> p) {
+                return ScrollOps.wheel(p);
+            }
+        });
+        write("drag", new Handler() {
+            @Override
+            public Map<String, Object> apply(Map<String, String> p) {
+                return DragOps.drag(p);
+            }
+        });
+        write("popup", component(new ComponentAction() {
+            @Override
+            public void run(Component c, Map<String, String> p) {
+                WidgetOps.popup(c, p);
+            }
+        }));
+        write("step", component(new ComponentAction() {
+            @Override
+            public void run(Component c, Map<String, String> p) {
+                WidgetOps.step(c, p);
+            }
+        }));
+        write("textAction", component(new ComponentAction() {
+            @Override
+            public void run(Component c, Map<String, String> p) throws Exception {
+                TextOps.textAction(c, p);
+            }
+        }));
         write("window", new Handler() {
             @Override
             public Map<String, Object> apply(Map<String, String> p) {
@@ -263,6 +311,36 @@ final class Operations {
                         action.run(c, p);
                     }
                 });
+            }
+        };
+    }
+
+    private interface AnsweringAction {
+        Map<String, Object> run(Component c, Map<String, String> p) throws Exception;
+    }
+
+    /** Like {@link #component}, for an action whose result goes into the answer once it is done. */
+    private static Handler answering(final AnsweringAction action) {
+        return new Handler() {
+            @Override
+            public Map<String, Object> apply(final Map<String, String> p) {
+                final Map<String, Object> extra = Collections.synchronizedMap(new LinkedHashMap<String, Object>());
+                Map<String, Object> result = Params.action(p, new Edt.Action() {
+                    @Override
+                    public void run(Component c) throws Exception {
+                        extra.putAll(action.run(c, p));
+                    }
+                });
+                if (!"done".equals(result.get("status"))) {
+                    return result;
+                }
+                Map<String, Object> answer = new LinkedHashMap<>(result);
+                Object warning = result.get("warning");
+                answer.putAll(extra);
+                if (warning != null && extra.containsKey("warning")) {
+                    answer.put("warning", extra.get("warning") + ". " + warning);
+                }
+                return answer;
             }
         };
     }

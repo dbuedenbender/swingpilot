@@ -32,7 +32,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Optional JSONL audit trail for write requests. Configured with {@code swingpilot.auditFile} /
+ * Optional JSONL audit trail for write requests and for failed or rejected requests. Configured with
+ * {@code swingpilot.auditFile} /
  * {@code SWINGPILOT_AUDIT_FILE}; disabled when the value is blank. Only request metadata is logged: never the
  * token, request body, text field contents or password values.
  */
@@ -66,7 +67,7 @@ final class AuditLog {
         append(entry);
     }
 
-    /** One failed write request; the message is omitted because it can contain typed text. */
+    /** One failed or rejected request; the message is omitted because it can contain typed text. */
     void error(String path, String code) {
         if (file == null) {
             return;

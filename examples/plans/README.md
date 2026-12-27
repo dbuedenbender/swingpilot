@@ -15,4 +15,5 @@ typed, so a replay needs the value:
 java -jar swingpilot-mcp\target\swingpilot.jar --replay examples\plans\demo-save.json --port 8766 --var password=anything
 ```
 
-Without `--var password=...` the replay stops before the first step.
+Without `--var password=...` the replay stops before the first step. All options and the plan format are in
+[Record and replay](https://github.com/dbuedenbender/swingpilot/blob/main/docs/record-replay.md).

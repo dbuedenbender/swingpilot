@@ -18,12 +18,16 @@ package io.github.dbuedenbender.swingpilot;
 
 import java.awt.Component;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import javax.swing.AbstractButton;
 import javax.swing.InputMap;
 import javax.swing.JButton;
@@ -34,6 +38,8 @@ import javax.swing.JPopupMenu;
 import javax.swing.JRootPane;
 import javax.swing.JTabbedPane;
 import javax.swing.KeyStroke;
+import javax.swing.MenuElement;
+import javax.swing.MenuSelectionManager;
 import javax.swing.RootPaneContainer;
 import javax.swing.SwingUtilities;
 
@@ -42,9 +48,11 @@ import javax.swing.SwingUtilities;
  * {@code accessible=}). A component that matches a pattern, or whose ancestor does, cannot be driven, which
  * turns the advisory notes into a real lock. Besides direct actions this covers the indirect ways to trigger a
  * component: menu items through their menu, context-menu items through the component that opened them, tabs,
- * keys that reach a denied focus owner, ENTER on a denied default button, accelerators of denied menu items,
+ * keys that reach a denied focus owner, ENTER on a denied default button, keys that fire a denied item of an open
+ * menu (also when they come from typed or committed text), accelerators of denied menu items,
  * mnemonics (ALT+letter) and other window-wide key bindings of denied components, and robot clicks at the
- * position of a denied component. Must be called on the EDT.
+ * position of a denied component. {@link EventGuard} finds the components behind mouse events, tab headers and cell
+ * editors. Must be called on the EDT.
  */
 final class DenyList {
 
@@ -55,6 +63,11 @@ final class DenyList {
 
     /** Invalid patterns fail here, so the endpoint does not start with a lock that does not work. */
     static void setDenyPatterns(List<String> patterns) {
+        denyPatterns = validated("deny", patterns);
+    }
+
+    /** Checked patterns of the {@code kind} list (deny or sensitive). */
+    static List<String> validated(String kind, List<String> patterns) {
         List<String> copy = new ArrayList<>();
         if (patterns != null) {
             for (String p : patterns) {
@@ -62,15 +75,19 @@ final class DenyList {
                 try {
                     sel = Selectors.normalize(p);
                 } catch (SwingPilotException e) {
-                    throw new IllegalArgumentException("deny pattern '" + p + "': " + e.getMessage());
+                    throw new IllegalArgumentException(kind + " pattern '" + p + "': " + e.getMessage());
                 }
                 if (sel.startsWith("ref=")) {
-                    throw new IllegalArgumentException("deny pattern '" + p + "': ref= is not allowed");
+                    throw new IllegalArgumentException(kind + " pattern '" + p + "': ref= is not allowed");
+                }
+                if (sel.startsWith("uid=")) {
+                    throw new IllegalArgumentException("deny pattern '" + p + "': uid= is not allowed, because uids "
+                            + "are assigned anew in every run; use name=, text= or another selector");
                 }
                 copy.add(p.trim());
             }
         }
-        denyPatterns = Collections.unmodifiableList(copy);
+        return Collections.unmodifiableList(copy);
     }
 
     static boolean isEmpty() {
@@ -117,24 +134,35 @@ final class DenyList {
      * menu items, and mnemonics and other WHEN_IN_FOCUSED_WINDOW bindings fire components anywhere in the window.
      */
     static void checkKey(Component target, KeyStroke key) {
+        checkKey(target, key, InputOps.typedChar(key));
+    }
+
+    /** {@code typed} is the character of the KEY_TYPED event between press and release, or CHAR_UNDEFINED. */
+    static void checkKey(Component target, KeyStroke key, char typed) {
         if (denyPatterns.isEmpty() || target == null) {
             return;
         }
         checkDenied(Selectors.typeName(target), target);
+        checkOpenMenu(key, typed);
+        List<KeyStroke> strokes = strokes(key, typed);
+        EventGuard.checkKey(target, strokes);
         Window window = target instanceof Window ? (Window) target : SwingUtilities.getWindowAncestor(target);
         if (window == null) {
             return;
         }
-        JRootPane root = window instanceof RootPaneContainer ? ((RootPaneContainer) window).getRootPane() : null;
-        if (root != null && key.getKeyCode() == KeyEvent.VK_ENTER && root.getDefaultButton() != null) {
-            JButton button = root.getDefaultButton();
-            if (button.isShowing() && button.isEnabled()) {
-                checkDenied("default button", button);
+        if (key.getKeyCode() == KeyEvent.VK_ENTER) {
+            // an internal frame has a default button of its own; the parent of a dialog is its owner, so stop there
+            for (Component n = target; n != null; n = n == window ? null : n.getParent()) {
+                JRootPane root = n instanceof RootPaneContainer ? ((RootPaneContainer) n).getRootPane() : null;
+                JButton button = root == null ? null : root.getDefaultButton();
+                if (button != null && button.isShowing() && button.isEnabled()) {
+                    checkDenied("default button", button);
+                }
             }
         }
         boolean alt = (key.getModifiers() & InputEvent.ALT_DOWN_MASK) != 0;
         for (Component c : all(window)) {
-            if (c instanceof JMenuItem && key.equals(((JMenuItem) c).getAccelerator())) {
+            if (c instanceof JMenuItem && strokes.contains(((JMenuItem) c).getAccelerator())) {
                 checkDenied("menu item with accelerator " + key, c);
             }
             if (alt && c instanceof AbstractButton && ((AbstractButton) c).getMnemonic() == key.getKeyCode()
@@ -145,10 +173,60 @@ final class DenyList {
                     && ((JLabel) c).getDisplayedMnemonic() != 0 && ((JLabel) c).getLabelFor() != null) {
                 checkDenied("mnemonic of label '" + ((JLabel) c).getText() + "'", ((JLabel) c).getLabelFor());
             }
+            if (alt && c instanceof JTabbedPane) {
+                checkTabMnemonics((JTabbedPane) c, key.getKeyCode());
+            }
             if (c instanceof JComponent) {
                 InputMap map = ((JComponent) c).getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
-                if (map != null && map.get(key) != null) {
-                    checkDenied("key binding " + key + " of " + Selectors.typeName(c), c);
+                for (KeyStroke stroke : strokes) {
+                    if (map != null && map.get(stroke) != null) {
+                        checkDenied("key binding " + stroke + " of " + Selectors.typeName(c), c);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void checkTabMnemonics(JTabbedPane pane, int code) {
+        for (int i = 0; i < pane.getTabCount(); i++) {
+            if (pane.getMnemonicAt(i) == code) {
+                checkTab(pane, i);
+            }
+        }
+    }
+
+    /** A key is sent as press, typed character (if it has one) and release, and bindings can wait for any of them. */
+    static List<KeyStroke> strokes(KeyStroke key, char typed) {
+        List<KeyStroke> strokes = new ArrayList<>();
+        strokes.add(key);
+        if (typed != KeyEvent.CHAR_UNDEFINED) {
+            strokes.add(KeyStroke.getKeyStroke(typed));
+        }
+        strokes.add(KeyStroke.getKeyStroke(key.getKeyCode(), key.getModifiers(), true));
+        return strokes;
+    }
+
+    /** An open menu takes the keys: ENTER and SPACE fire the selected item, a mnemonic without ALT fires its item. */
+    private static void checkOpenMenu(KeyStroke key, char typed) {
+        MenuElement[] path = MenuSelectionManager.defaultManager().getSelectedPath();
+        if (path.length == 0) {
+            return;
+        }
+        Component selected = path[path.length - 1].getComponent();
+        if (selected instanceof JMenuItem
+                && (key.getKeyCode() == KeyEvent.VK_ENTER || key.getKeyCode() == KeyEvent.VK_SPACE)) {
+            checkDenied("selected menu item", selected);
+        }
+        for (MenuElement element : path) {
+            if (!(element instanceof JPopupMenu)) {
+                continue;
+            }
+            for (MenuElement item : element.getSubElements()) {
+                int mnemonic = item instanceof JMenuItem ? ((JMenuItem) item).getMnemonic() : 0;
+                // Swing compares the character, so 1 on the number pad counts as well
+                if (mnemonic != 0 && (mnemonic == key.getKeyCode()
+                        || Character.toLowerCase((char) mnemonic) == Character.toLowerCase(typed))) {
+                    checkDenied("mnemonic of an open menu item", (JMenuItem) item);
                 }
             }
         }
@@ -158,9 +236,10 @@ final class DenyList {
      * Guards a robot click at {@code (x, y)} relative to the window's root pane (the area a window screenshot
      * shows). The robot clicks the real screen, so a point outside could hit another window or application and is
      * always rejected. Inside, every showing window at that screen position counts (popups and dialogs lie on top
-     * of their owner), and the deepest component under the point must not be denied in any of them.
+     * of their owner), and what a click there reaches must not be denied in any of them. {@code press} is false for the
+     * end of a drag, where no cell editor starts, and does not matter for a window that lies below one it owns.
      */
-    static Point checkPoint(Window window, double x, double y) {
+    static Point checkPoint(Window window, double x, double y, boolean press) {
         Component area = window instanceof RootPaneContainer ? ((RootPaneContainer) window).getRootPane() : window;
         if (Double.isNaN(x) || Double.isNaN(y) || x < 0 || y < 0 || x >= area.getWidth() || y >= area.getHeight()) {
             throw new SwingPilotException(400, Codes.INVALID_VALUE, "Point " + x + "," + y
@@ -171,12 +250,23 @@ final class DenyList {
         if (denyPatterns.isEmpty()) {
             return screen;
         }
+        List<Window> windows = new ArrayList<>();
+        Set<Window> covered = new HashSet<>();
         for (Window w : WindowInfo.showingWindows()) {
+            if (new Rectangle(w.getLocationOnScreen(), w.getSize()).contains(screen)) {
+                windows.add(w);
+                for (Window owner = w.getOwner(); owner != null; owner = owner.getOwner()) {
+                    covered.add(owner);
+                }
+            }
+        }
+        for (Window w : windows) {
+            boolean click = press && !covered.contains(w);
             Point p = new Point(screen);
             SwingUtilities.convertPointFromScreen(p, w);
-            if (p.x >= 0 && p.y >= 0 && p.x < w.getWidth() && p.y < w.getHeight()) {
-                checkDenied("component at " + (int) x + "," + (int) y, SwingUtilities.getDeepestComponentAt(w, p.x, p.y));
-            }
+            EventGuard.checkMouse(w, new MouseEvent(w, click ? MouseEvent.MOUSE_PRESSED : MouseEvent.MOUSE_MOVED,
+                    System.currentTimeMillis(), click ? InputEvent.BUTTON1_DOWN_MASK : 0, p.x, p.y, click ? 1 : 0, false,
+                    click ? MouseEvent.BUTTON1 : MouseEvent.NOBUTTON), false);
         }
         return screen;
     }

@@ -37,7 +37,7 @@ final class ToolHandlers {
     }
 
     /** Endpoint operations that only read; fetched once per endpoint and cached. */
-    static Set<String> readOps(String base) {
+    static Set<String> readOps(String base) throws InterruptedException {
         Set<String> cached = READ_OPS.get(base);
         if (cached != null) {
             return cached;
@@ -45,6 +45,8 @@ final class ToolHandlers {
         Set<String> parsed = null;
         try {
             parsed = parseReadOps(EndpointClient.get("/operations", Map.of(), base));
+        } catch (InterruptedException e) {
+            throw e; // cancelled: the operation that asked must not run
         } catch (Exception ignored) {
             // older endpoint or unreachable app: the fallback keeps the well-known read ops working
         }

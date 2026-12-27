@@ -47,7 +47,7 @@ class ReadOnlyContractTest {
 
     @Test
     void everyPostIsRejected() throws Exception {
-        for (String path : new String[]{"/click", "/setText", "/menu", "/exec", "/health"}) {
+        for (String path : new String[]{"/click", "/setText", "/menu", "/exec", "/health", "/record/start"}) {
             assertError(t.post(path, "selector=saveButton&text=x&path=File&op=idle"), 403, "READ_ONLY");
         }
     }

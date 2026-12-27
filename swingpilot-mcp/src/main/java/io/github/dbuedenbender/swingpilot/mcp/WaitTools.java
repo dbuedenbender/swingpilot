@@ -65,8 +65,18 @@ final class WaitTools {
         long end = System.currentTimeMillis() + Math.max(0, timeout);
         String last = "";
         while (true) {
-            last = EndpointClient.get("/windows", a, base);
-            Object parsed = Json.parse(last);
+            Object parsed = null;
+            try {
+                last = EndpointClient.get("/windows", a, base);
+                parsed = Json.parse(last);
+            } catch (java.io.IOException e) {
+                last = "app not reachable at " + base + " (" + e + ")";
+            } catch (HttpFailure e) {
+                if (!stillStarting(e)) {
+                    throw e;
+                }
+                last = e.getMessage();
+            }
             if (parsed instanceof List) {
                 for (Object item : (List<?>) parsed) {
                     Map<String, Object> window = Results.asMap(item);
@@ -82,5 +92,10 @@ final class WaitTools {
             }
             Thread.sleep(200);
         }
+    }
+
+    /** The endpoint answers, but the event dispatch thread is busy, e.g. while the application loads its data on it. */
+    private static boolean stillStarting(HttpFailure e) {
+        return "EDT_TIMEOUT".equals(e.code) || "TOOLKIT_NOT_RUNNING".equals(e.code);
     }
 }

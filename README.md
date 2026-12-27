@@ -41,7 +41,8 @@ that web developers know from browser automation now works for Swing:
 
 **Turn a manual test into an automated one.** Walk through a workflow once with the agent, record it with
 `swing_record_start` and save the plan. `java -jar swingpilot.jar --replay plan.json` runs it again after every
-change, with variables, retries, failure screenshots and a JUnit report for your CI.
+change, with variables, retries, failure screenshots and a JUnit report for your CI. The next version can also record
+what a person does in the application. See [Record and replay](docs/record-replay.md).
 
 **Explore and document screens you did not write.** Ask the agent which fields a screen has, which of them are
 required and what happens on save. It finds controls by label, text or tooltip, even in old screens where no
@@ -71,7 +72,9 @@ with a baseline.
    scripts\install-claude-code.cmd -Java C:\path\to\jdk-11\bin\java.exe
    ```
 
-   For Claude Desktop use `scripts\install-claude-desktop.cmd` with the same options.
+   For Claude Desktop use `scripts\install-claude-desktop.cmd` with the same options. The Claude Code plugin and
+   manual entries are described in [Use with Claude](docs/use-with-claude.md); for VS Code, IntelliJ IDEA, Cursor, Codex
+   and Gemini CLI see [Use with other clients](docs/use-with-other-clients.md).
 
 3. **Ask the agent.** For example: *"Call swing_health, then describe the main window and the menus of the app."*
 
@@ -114,7 +117,13 @@ directory are off by default, and an optional audit log records every write requ
 0.3.0 (2026-12-01) addresses table rows by content, clicks into cells, opens lookup editors, diffs table rows,
 reports late dialogs and their default button, and requires a token by default. 0.2.0 added SSH stdio remote
 access, an optional audit log and safer defaults. Contract tests run over HTTP against the demo on a real Java 7
-JVM. Known limitations are listed in [CHANGELOG.md](CHANGELOG.md).
+JVM. Known limits are listed in [Compatibility](docs/compatibility.md#known-limits).
+
+The source contains changes that are not released yet: ten more tools, the recording of user input, and fixes for the
+deny list and for secrets in plans that also concern the released versions. The [changelog](CHANGELOG.md#unreleased)
+lists them. This README and the guides describe the source. The installers, launchers and the plugin
+download version 0.2.0; to use the newer features, [build from source](#build-from-source) and register the MCP server
+with `-Jar`.
 
 [FxPilot](https://github.com/dbuedenbender/fxpilot) does the same for JavaFX. Both are plain Java under the
 Apache License 2.0, with no runtime dependencies in the agent.
@@ -170,7 +179,8 @@ application; see [Connecting your own application](#connecting-your-own-applicat
 
 ## Connecting your own application
 
-Both ways use the same `swingpilot-agent.jar` from the release package.
+Both ways use the same `swingpilot-agent.jar` from the release package. For Gradle builds see
+[Gradle](docs/gradle.md).
 
 **No code changes: Java agent.** Add the agent to the JVM options of the application; nothing else changes:
 
@@ -316,6 +326,10 @@ entry, token handling, file paths and troubleshooting.
 
 ## Tools
 
+The MCP server has 48 tools. The default profile `standard` lists 42 of them, `core` 16 and `all` 47; `swing_exec` is
+added by `SWINGPILOT_EXEC=true`. Parameters are described in [Tools](docs/tools.md). Tools with \* are not in 0.3.0
+or older.
+
 | Tool | Profile | What it does |
 |---|---|---|
 | `swing_health` | core | Java version, look and feel, window titles, app notes |
@@ -331,23 +345,29 @@ entry, token handling, file paths and troubleshooting.
 | `swing_wait_for_window` | standard | Waits for a window whose title contains a text |
 | `swing_click` | core | Click; buttons and menu items via `doClick`, otherwise synthetic mouse events |
 | `swing_set_text`, `swing_type` | core | Replace text, or type it as key events (`typed=true` on `swing_set_text` clears and types); `commit=enter` (or `true`), `tab` or `focus` hands the value to bindings that write on Enter, on a real focus change or on focus loss; `sensitive=true` keeps custom password values out of recordings |
+| `swing_text`\* | standard | Clears, appends, replaces or selects a part of a text; copy, cut and paste |
 | `swing_press_key` | core | Key with modifiers to a component or the focus owner |
 | `swing_hotkey` | standard | Key combination such as `CTRL+S` |
 | `swing_select` | core | Item of a combo box, list, table, tree or tab, by visible text or index |
-| `swing_set_value` | core | Slider, spinner, scroll bar, combo box |
+| `swing_set_value` | core | Slider, spinner, scroll bar, combo box, color chooser |
+| `swing_step`\* | all | Steps a spinner, slider or scroll bar up or down |
 | `swing_set_checked` | core | Check box, radio and toggle button |
 | `swing_set_expanded`, `swing_tree` | standard | Expand, collapse and select tree items |
+| `swing_popup`\* | standard | Opens or closes the drop-down of a combo box or menu and lists its items |
 | `swing_click_menu` | standard | Menu entry by path, e.g. `File > Export > PDF` |
-| `swing_context_menu` | standard | Open a context menu and fire an entry |
+| `swing_context_menu` | standard | Open a context menu and fire an entry, also of a menu that is already open |
 | `swing_table` | standard | Read cells or all rows (also of tables that load rows on scrolling), edit, click into a cell, open the lookup dialog of a cell editor, sort, select, scroll; rows by content (`row=Code=SP01`); snapshot and diff of the rows |
 | `swing_tab` | standard | Select a tab |
 | `swing_window` | standard | Focus, close, iconify, maximize, move, resize; accept or dismiss a dialog; reports `stillOpen` after close/dismiss |
 | `swing_focus`, `swing_selection`, `swing_hover`, `swing_idle` | standard | Focus, multi-selection, hover, wait for the event thread |
+| `swing_scroll`\*, `swing_scroll_to`\* | standard | Scroll by wheel notches, or to a row, component or position |
+| `swing_wheel`\*, `swing_drag`\* | all | Mouse wheel events and dragging, both without the real mouse |
 | `swing_robot_click`, `swing_robot_drag` | all | Real mouse at window coordinates |
 | `swing_exec` | core, opt-in | Any endpoint operation, also those whose tool the profile hides; requires `SWINGPILOT_EXEC=true` |
 | `swing_batch` | core | Several tool calls in one request |
-| `swing_retry` | standard | Repeats a tool call until it succeeds |
-| `swing_record_start`, `swing_record_stop`, `swing_replay` | standard | Record and replay plans |
+| `swing_retry` | standard | Repeats a tool call until it succeeds; one that changes the UI only after errors that prove it did not start |
+| `swing_record_start`, `swing_record_stop`, `swing_replay` | standard | Record and replay plans; `source=user`\* records a person's input |
+| `swing_record_pause`\*, `swing_record_resume`\*, `swing_record_discard`\* | standard | Pause, continue or drop a recording |
 
 ## Selectors
 
@@ -371,7 +391,11 @@ in. Paths break when the layout changes, so prefer labels, texts and tooltips. P
 their caption as `title`, which tells the agent which group a field or button belongs to.
 
 Tables, lists, combo boxes and trees report the text their cell renderers show, not the `toString()` of the
-model values. Password fields show `***`, are marked `redacted` and cannot be found with `text=`.
+model values. Password fields show `***`, are marked `redacted` and cannot be found with `text=`. Table cells, list items
+and tree nodes drawn or edited with a password field are masked in the same way.
+
+While a modal dialog is open, components of the dialog match first. When nothing matches, the error lists components
+whose name or text contains the one you gave, or is part of it, ignoring case. Misspelled names are not recognised.
 
 ## Actions and modal dialogs
 
@@ -389,12 +413,16 @@ Some applications open their dialogs later through `invokeLater`, after the list
 then answers `done`. Pass `settleMs` (up to 10000) to any write action: the endpoint waits that long afterwards
 and adds dialogs that opened in the meantime as `dialogs` to the answer.
 
+An action on a component behind an open dialog still runs, but its answer has `blockedBy` and a `warning`, because a
+user could not have done it.
+
 ### Tables
 
 - `row` takes an index or the row's content: `row=Materialcode=SP01`, several conditions joined by `;`. Exactly
   one row must match the rendered text; otherwise the answer is `ROW_NOT_FOUND` or `NODE_AMBIGUOUS`. Rows
   addressed by content stay correct when the application re-sorts the table after a change. Only loaded rows
-  can match; `action=rows` with `where=` scrolls through lazy tables and lists the matching indices.
+  can match; `action=rows` with `where=` scrolls through the whole table and lists the matching indices.
+  `matchesComplete=false` means that the time ran out before the end.
 - `action=click` clicks into a cell (`clicks=2` for a double click) through the table's mouse handling. When an
   editor is active afterwards, the answer names it with its `uid`, so its parts can be reached with
   `within=uid=...`.
@@ -403,56 +431,68 @@ and adds dialogs that opened in the meantime as `dialogs` to the answer.
   entry there and confirm.
 - `action=rows` with `snapshot=<name>` keeps the rows in the MCP server; `action=diff snapshot=<name>` reads
   them again and reports `added`, `removed` and `changed` cells. With `key=<column header>` rows are matched by
-  that column, so rows the application moved do not count as changed.
+  that column, so rows the application moved do not count as changed. A snapshot holds up to 5000 rows.
 
-When a plan is recorded, text that goes into a `JPasswordField` is replaced by `${password}` (or the field's
-name). Replaying the plan requires the value as a variable and stops before the first step without it.
+### Secrets in recorded plans
+
+When a plan is recorded, text for a `JPasswordField` or a password cell is replaced by a variable: `${password}`,
+or the name of the field. Text sent with `sensitive=true` is treated the same way. A replay needs the values and stops
+before the first step without them. The rules, and the cases they do not cover, are in
+[Record and replay](docs/record-replay.md#secrets).
 
 ## Configuration
 
-Endpoint (system property or environment variable):
+The most important settings of the endpoint, as system property or environment variable of the application:
 
 | Property | Environment | Meaning |
 |---|---|---|
 | `swingpilot.port` | `SWINGPILOT_PORT` | Port on 127.0.0.1; the endpoint stays off without it |
 | `swingpilot.token` | `SWINGPILOT_TOKEN` | Static token, `auto` (default) for a token file, or `none` to turn the check off |
-| `swingpilot.tokenDir` | `SWINGPILOT_TOKEN_DIR` | Directory of the token files |
 | `swingpilot.readonly` | `SWINGPILOT_READONLY` | `true` rejects every POST |
-| `swingpilot.dangerous` | `SWINGPILOT_DANGEROUS` | `true` enables dangerous operations (closing windows, file tools outside the working directory); default `false` |
-| `swingpilot.auditFile` | `SWINGPILOT_AUDIT_FILE` | Optional JSONL audit log for write requests; blank disables it |
-| `swingpilot.notes` | | Notes for the agent, returned by `/health` |
 | `swingpilot.deny` | `SWINGPILOT_DENY` | Comma-separated selectors of components that must not be driven |
-| `swingpilot.strictSelectors` | `SWINGPILOT_STRICT` | `true` rejects actions whose selector matches several components |
-| `swingpilot.actionTimeoutMs` | `SWINGPILOT_ACTION_TIMEOUT_MS` | Wait before an action answers `pending` (default 2000, 100–60000) |
+| `swingpilot.dangerous` | `SWINGPILOT_DANGEROUS` | `true` allows closing windows; default `false` |
+| `swingpilot.notes` | | Notes for the agent, returned by `swing_health` |
+| `swingpilot.auditFile` | `SWINGPILOT_AUDIT_FILE` | Audit log of write requests and errors as JSON lines; off by default |
+| `swingpilot.recorder`\* | `SWINGPILOT_RECORDER` | `false` turns the recording of user input off |
 
-The deny list takes names, types, `text=`, `label=` and `accessible=` selectors, for example
-`-Dswingpilot.deny=printButton,text=Delete all`. A denied component cannot be driven directly or through a
-child, its menu, the component that opens its context menu, its tab, its accelerator or mnemonic, ENTER on a
-denied default button, or a robot click at its position. An invalid pattern keeps the endpoint from starting.
+The deny list takes names, types and text selectors, for example `"-Dswingpilot.deny=printButton,text=Delete all"`.
+It also covers indirect ways: a click on the window at that position, menus, tabs and their keys, accelerators and
+other key bindings, the default button of a window or internal frame, cell editors (also SPACE in a selected cell) and
+robot clicks. An invalid pattern keeps the endpoint from starting. What it covers and what it cannot stop is described in
+[SECURITY.md](SECURITY.md#deny-list).
 
-`swingpilot.auditFile` is optional: it appends one JSONL line per write request with time, path, operation,
-selector, window and action, plus an error line with the stable code. Tokens, request bodies and text field
-contents are never written.
-
-MCP server: `SWINGPILOT_URL` (default `http://127.0.0.1:8766`), `SWINGPILOT_TOKEN`,
-`SWINGPILOT_TOOLS` (`core`, `standard` or `all`, default `standard`), `SWINGPILOT_DANGEROUS` (default
-`false`) and `SWINGPILOT_EXEC` (default `false`, enables `swing_exec`). The launchers read `SWINGPILOT_JAVA`
-(Java 11+ executable, default `java`); the SSH wrappers also read `SWINGPILOT_JAR` and `SWINGPILOT_WORKDIR`.
+The MCP server reads `SWINGPILOT_URL` (default `http://127.0.0.1:8766`), `SWINGPILOT_TOKEN`, `SWINGPILOT_TOOLS`
+(`core`, `standard` or `all`), `SWINGPILOT_DANGEROUS` and `SWINGPILOT_EXEC`; the launchers read `SWINGPILOT_JAVA`.
+[Configuration](docs/configuration.md) has all settings with their defaults.
 
 SwingPilot uses its own names and port 8766, so FxPilot (8765) and SwingPilot can run side by side in one agent.
 
 ## Documentation
 
+Using it:
+
+- [Use with Claude](docs/use-with-claude.md) – Claude Code, Claude Desktop, plugin and first prompts
+- [Use with other clients](docs/use-with-other-clients.md) – VS Code, IntelliJ IDEA, Cursor, Codex, Gemini CLI
+- [Tools](docs/tools.md) – profiles and parameters of all tools
+- [Record and replay](docs/record-replay.md) – plans, user input, secrets, CI
+- [Configuration](docs/configuration.md) – all properties and environment variables
+- [Error codes](docs/error-codes.md) – meaning and next step
+- [Gradle](docs/gradle.md) – start a Gradle application with the agent
+- [Launchers and installers](scripts/README.md) – options, cache and checksums
+- [Remote access](docs/remote-access.md) – SSH stdio, token handling, file paths and troubleshooting
+- [Troubleshooting](docs/troubleshooting.md) – token, host, selectors, pending actions and Java 7
+- [Security](SECURITY.md) – threat model, deny list and residual risks
+- [SKILL.md](SKILL.md) and [llms.txt](llms.txt) – the same in short form for AI agents
+
+Developing it:
+
 - [HTTP API](docs/http-api.md) – endpoints, operations, selectors, errors and limits
 - [Architecture](docs/architecture.md) – modules, layers and design decisions
 - [Build with a JDK 11 toolchain](docs/build-toolchain.md) – build on JDK 20+ with an older compiler toolchain
-- [Remote access](docs/remote-access.md) – SSH stdio, token handling, file paths and troubleshooting
 - [Compatibility](docs/compatibility.md) – tested JDKs, operating systems and look-and-feels
 - [Release](docs/release.md) – release checklist and artifact layout
 - [Versioning](docs/versioning.md) – SemVer, public API, HTTP/MCP/plan compatibility
-- [Troubleshooting](docs/troubleshooting.md) – token, host, selectors, pending actions and Java 7
-- [Security](SECURITY.md) – threat model and residual risks
-- [Support](SUPPORT.md) and [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Contributing](CONTRIBUTING.md), [Support](SUPPORT.md) and [Code of Conduct](CODE_OF_CONDUCT.md)
 
 ## License
 

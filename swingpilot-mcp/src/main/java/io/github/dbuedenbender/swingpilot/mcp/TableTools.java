@@ -28,6 +28,8 @@ import java.util.concurrent.ConcurrentHashMap;
 final class TableTools {
 
     static final String DEFAULT_SNAPSHOT = "default";
+    private static final String KEYS_NOT_UNIQUE =
+            "key values are not unique; rows with the same key are compared only once";
 
     /** Rows saved by action=rows with snapshot=..., per endpoint and name; they live as long as the server. */
     private static final Map<String, Snapshot> SNAPSHOTS = new ConcurrentHashMap<>();
@@ -42,6 +44,7 @@ final class TableTools {
         }
         switch (action) {
             case "rows": return ToolHandlers.exec("selectRows", a, base);
+            case "all": return ToolHandlers.exec("selectAll", a, base);
             case "clear": return ToolHandlers.exec("clearSelection", a, base);
             default: throw new RpcError(-32602, "Unknown selection action: " + action);
         }
@@ -66,24 +69,75 @@ final class TableTools {
         }
     }
 
+    /** Rows a snapshot and its diff read when the caller gives no limit; the endpoint's maximum. */
+    private static final int SNAPSHOT_LIMIT = 5000;
+
     static final class Snapshot {
         final List<String> columns;
         final List<List<String>> cells;
+        /** Table row of the first entry in {@code cells}. */
+        final int from;
+        /** The arguments that decide which rows are read and how; diff reads with the same ones. */
+        final Map<String, Object> scope;
+        /** What the read did not cover, or null. */
+        final String warning;
 
         Snapshot(List<String> columns, List<List<String>> cells) {
+            this(columns, cells, 0, Map.of(), null);
+        }
+
+        private Snapshot(List<String> columns, List<List<String>> cells, int from, Map<String, Object> scope,
+                String warning) {
             this.columns = columns;
             this.cells = cells;
+            this.from = from;
+            this.scope = scope;
+            this.warning = warning;
         }
+
+        static Snapshot of(Map<String, Object> rows, Map<String, Object> scope) {
+            return new Snapshot(strings(rows.get("columns")), cellRows(rows.get("cells")), number(rows.get("from"), 0),
+                    scope, coverage(rows));
+        }
+    }
+
+    /** What an answer of tableRows leaves out, plus the endpoint's own warning; null when it is the whole table. */
+    private static String coverage(Map<String, Object> rows) {
+        List<String> parts = new ArrayList<>();
+        int from = number(rows.get("from"), 0);
+        int count = number(rows.get("rowCount"), 0);
+        int to = number(rows.get("to"), count - 1);
+        if (from > 0 || to < count - 1) {
+            parts.add("only rows " + from + " to " + to + " of " + count
+                    + " were read, so changes in other rows are not found");
+        }
+        if (Boolean.FALSE.equals(rows.get("complete"))) {
+            parts.add("some of these rows could not be read, so rows can be compared with the wrong ones");
+        }
+        if (rows.get("warning") != null) {
+            parts.add(String.valueOf(rows.get("warning")));
+        }
+        return parts.isEmpty() ? null : String.join("; ", parts);
+    }
+
+    private static int number(Object o, int def) {
+        return o instanceof Number ? ((Number) o).intValue() : def;
     }
 
     /** action=rows with snapshot=<name>: reads the rows like rows, keeps their cells and answers as usual. */
     private static Map<String, Object> snapshot(Map<String, Object> a, String base) throws Exception {
-        Map<String, Object> result = readCells(a, base);
+        Map<String, Object> args = new LinkedHashMap<>(a);
+        args.putIfAbsent("limit", SNAPSHOT_LIMIT);
+        Map<String, Object> result = readCells(args, base);
         if (Boolean.TRUE.equals(result.get("isError"))) {
             return result;
         }
         Map<String, Object> rows = parse(result);
-        SNAPSHOTS.put(key(a, base), new Snapshot(strings(rows.get("columns")), cellRows(rows.get("cells"))));
+        Snapshot taken = Snapshot.of(rows, ToolHandlers.pick(args, "from", "to", "limit", "settleMs", "raw"));
+        SNAPSHOTS.put(key(a, base), taken);
+        if (taken.warning != null) {
+            rows.put("warning", "the snapshot is incomplete: " + taken.warning);
+        }
         if (!Boolean.TRUE.equals(a.get("cells"))) {
             rows.remove("cells");
         }
@@ -94,6 +148,7 @@ final class TableTools {
     /**
      * action=diff: reads the rows again and compares them with the snapshot. With {@code key} (a column header)
      * rows are matched by that column, so rows the application moved count as unchanged; without it, by index.
+     * Range, limit, settleMs and raw are those of the snapshot: other rows would be compared with the wrong ones.
      */
     private static Map<String, Object> diff(Map<String, Object> a, String base) throws Exception {
         Snapshot before = SNAPSHOTS.get(key(a, base));
@@ -101,12 +156,13 @@ final class TableTools {
             throw new ToolError("no snapshot '" + snapshotName(a) + "'; call swing_table action=rows snapshot="
                     + snapshotName(a) + " first");
         }
-        Map<String, Object> result = readCells(a, base);
+        Map<String, Object> args = ToolHandlers.pick(a, "selector", "within", "nth", "port");
+        args.putAll(before.scope);
+        Map<String, Object> result = readCells(args, base);
         if (Boolean.TRUE.equals(result.get("isError"))) {
             return result;
         }
-        Map<String, Object> rows = parse(result);
-        Snapshot after = new Snapshot(strings(rows.get("columns")), cellRows(rows.get("cells")));
+        Snapshot after = Snapshot.of(parse(result), before.scope);
         return Results.text(Json.write(compare(before, after, Results.str(a.get("key")), snapshotName(a))));
     }
 
@@ -119,6 +175,8 @@ final class TableTools {
             out.put("columnsBefore", before.columns);
             out.put("columnsChanged", true);
         }
+        warn(out, before.warning == null ? null : "the snapshot is incomplete: " + before.warning);
+        warn(out, after.warning == null ? null : "the rows read now are incomplete: " + after.warning);
         List<Object> added = new ArrayList<>();
         List<Object> removed = new ArrayList<>();
         List<Object> changed = new ArrayList<>();
@@ -153,11 +211,11 @@ final class TableTools {
                 List<String> was = i < before.cells.size() ? before.cells.get(i) : null;
                 List<String> is = i < after.cells.size() ? after.cells.get(i) : null;
                 if (was == null) {
-                    added.add(row("index", i, is, after.columns));
+                    added.add(row("index", after.from + i, is, after.columns));
                 } else if (is == null) {
-                    removed.add(row("index", i, was, before.columns));
+                    removed.add(row("index", after.from + i, was, before.columns));
                 } else if (!was.equals(is)) {
-                    changed.add(change("index", i, was, is, after.columns));
+                    changed.add(change("index", after.from + i, was, is, after.columns));
                 } else {
                     unchanged++;
                 }
@@ -172,13 +230,24 @@ final class TableTools {
 
     private static Map<String, List<String>> byKey(List<List<String>> cells, int column, Map<String, Object> out) {
         Map<String, List<String>> m = new LinkedHashMap<>();
+        boolean unique = true;
         for (List<String> r : cells) {
             String k = column < r.size() ? r.get(column) : "";
             if (m.put(k, r) != null) {
-                out.put("warning", "key values are not unique; rows with the same key are compared only once");
+                unique = false;
             }
         }
+        if (!unique) {
+            warn(out, KEYS_NOT_UNIQUE);
+        }
         return m;
+    }
+
+    private static void warn(Map<String, Object> out, String warning) {
+        String present = Results.str(out.get("warning"));
+        if (warning != null && (present == null || !present.contains(warning))) {
+            out.put("warning", present == null ? warning : present + ". " + warning);
+        }
     }
 
     private static Map<String, Object> row(String idName, Object id, List<String> cells, List<String> columns) {

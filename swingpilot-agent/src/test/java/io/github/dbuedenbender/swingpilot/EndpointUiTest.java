@@ -151,4 +151,28 @@ public class EndpointUiTest {
             assertTrue(query, r.body.startsWith("�PNG"));
         }
     }
+
+    @Test
+    public void missesSuggestSimilarComponents() throws Exception {
+        RawHttp r = RawHttp.get("/node?selector=" + q("text=save"));
+        assertTrue(r.toString(), r.hasCode("NODE_NOT_FOUND"));
+        assertTrue(r.toString(), r.body.contains("Similar: JButton name=saveButton"));
+        Map<?, ?> details = (Map<?, ?>) ((Map<?, ?>) Json.parse(r.body)).get("details");
+        assertEquals("saveButton", ((Map<?, ?>) ((List<?>) details.get("similar")).get(0)).get("name"));
+        assertFalse(details.containsKey("nth"));
+        RawHttp none = RawHttp.get("/node?selector=" + q("text=secre"));
+        assertFalse(none.toString(), none.body.contains("imilar") || none.body.contains("secret"));
+    }
+
+    @Test
+    public void viewShowsAccessibleNamesOfCustomComponents() throws Exception {
+        Edt.query(new java.util.concurrent.Callable<Object>() {
+            @Override
+            public Object call() {
+                f.functionKey.getAccessibleContext().setAccessibleName("Help key");
+                return null;
+            }
+        });
+        assertTrue(Json.write(json("/view")).contains("\"accessibleName\":\"Help key\""));
+    }
 }

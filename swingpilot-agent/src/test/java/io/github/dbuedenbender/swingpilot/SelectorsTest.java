@@ -205,4 +205,54 @@ public class SelectorsTest {
         assertEquals("JButton", Selectors.typeName(anonymous));
         assertEquals("JPanel", Selectors.typeName(new JPanel()));
     }
+
+    private static List<Component> similar(final String selector) {
+        return Fixture.onEdt(new Callable<List<Component>>() {
+            @Override
+            public List<Component> call() {
+                return Selectors.similar(selector, Collections.singletonList(f.root));
+            }
+        });
+    }
+
+    @Test
+    public void suggestsSimilarComponentsButNeverByPassword() {
+        assertTrue(similar("text=save").contains(f.saveButton));
+        assertTrue(similar("text*=SAVE").contains(f.saveItem));
+        assertTrue(similar("name=savebutton").contains(f.saveButton));
+        assertTrue("part of a longer name", similar("name=mainSaveButton2").contains(f.saveButton));
+        assertTrue("a bare word often means the text", similar("news").contains(f.newsletter));
+        assertTrue(similar("tooltip=show HELP").contains(f.functionKey));
+        assertTrue(similar("title=customer").contains(f.tabs.getComponentAt(0)));
+        assertTrue(similar("label=password").contains(f.password));
+        for (String none : new String[]{"text=secret", "text=secre", "secret", "text=my secret password", "text=zzz",
+                "JTree2", "accessible=save", "ref=JFrame[0]"}) {
+            assertEquals(none, 0, similar(none).size());
+        }
+        String label = Selectors.candidates(similar("label=password"), 5).toString() + Selectors.describe(similar("label=password"), 5);
+        assertFalse(label, label.contains("secret"));
+    }
+
+    @Test
+    public void candidateTextsAreShortened() {
+        StringBuilder log = new StringBuilder();
+        for (int i = 0; i < 1000; i++) {
+            log.append('x');
+        }
+        List<java.util.Map<String, Object>> candidates = Selectors.candidates(
+                Collections.<Component>singletonList(new javax.swing.JTextArea(log.toString())), 5);
+        assertEquals(log.substring(0, 60) + "...", candidates.get(0).get("text"));
+    }
+
+    @Test
+    public void invalidSelectorsNameEveryKind() {
+        try {
+            all("#css");
+            fail();
+        } catch (SwingPilotException e) {
+            for (String kind : new String[]{"name=", "text=", "tooltip=", "title=", "accessible=", "label=", "*=", "ref=", "uid="}) {
+                assertTrue(e.getMessage(), e.getMessage().contains(kind));
+            }
+        }
+    }
 }

@@ -9,7 +9,8 @@
   coverage gates. If Maven runs on JDK 20+, use a JDK 11 toolchain: `./mvnw -Pjdk11-toolchain clean verify`
   (see [Build with a JDK 11 toolchain](docs/build-toolchain.md)).
 - Without a display: `./mvnw -Pheadless verify` runs the unit tests only (the window tests are tagged `UiTest`)
-  and uses a lower coverage gate. `-Dtest.laf=javax.swing.plaf.nimbus.NimbusLookAndFeel` runs the window tests
+  and uses a lower coverage gate for the agent. In the MCP module the profile skips `UserRecordingDemoTest`, which
+  starts the demo with its windows. `-Dtest.laf=javax.swing.plaf.nimbus.NimbusLookAndFeel` runs the window tests
   with another look and feel.
 - SpotBugs runs in `verify` (`-Dspotbugs.skip=true` to skip it). `./mvnw -Psbom package` writes the CycloneDX
   SBOM to `target/bom.json`; the release workflow attaches it and attests the jars.
@@ -25,6 +26,11 @@
 - The agent tests open real windows (`*UiTest`), so the build needs a display: the desktop on Windows,
   `xvfb-run ./mvnw verify` on Linux. Test windows appear for a few seconds. `-Pheadless` excludes the window
   tests and uses the unit-test coverage gate instead.
+- Two builds of the same commit with the same JDK must produce identical jars. The timestamp in the jars is
+  `project.build.outputTimestamp` in `pom.xml`; the `build` job builds twice and compares the bytes.
+- `node --test .github/node-launchers.test.js` tests the launchers of the Claude Code plugin (`plugins/`) and the
+  MCPB bundle (`mcpb/`) against a local HTTP server. Set `SWINGPILOT_TEST_JAR` to a built `swingpilot.jar` to start
+  the real server as well.
 
 ## Contract tests
 

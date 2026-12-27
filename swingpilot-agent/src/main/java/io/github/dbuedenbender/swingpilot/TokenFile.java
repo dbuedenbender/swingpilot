@@ -19,9 +19,12 @@ package io.github.dbuedenbender.swingpilot;
 import io.github.dbuedenbender.swingpilot.internal.TokenFiles;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.AclEntry;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
@@ -29,6 +32,8 @@ import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.UserPrincipal;
 import java.security.MessageDigest;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Token exchange for {@code swingpilot.token=auto}: the endpoint generates a random token and writes it to
@@ -47,7 +52,70 @@ final class TokenFile {
     private static final char[] HEX = "0123456789abcdef".toCharArray();
     private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
 
+    /** The lock is taken during application start and in a shutdown hook, so waiting for it has a limit. */
+    static final long LOCK_WAIT_MS = 2000;
+    private static final long LOCK_INTERVAL_MS = 50;
+    private static final int MOVE_ATTEMPTS = 10;
+    private static final Object LOCK_GUARD = new Object();
+
     private TokenFile() {
+    }
+
+    private interface LockedOperation {
+        void run() throws IOException;
+    }
+
+    /**
+     * Serializes writes and ownership-checked deletes across threads and processes, so the shutdown hook of an old
+     * JVM cannot delete the token file a newer one just wrote. The lock file stays: deleting it would reopen the race.
+     */
+    private static void withLock(Path file, LockedOperation operation) throws IOException {
+        synchronized (LOCK_GUARD) {
+            FileChannel channel = lock(file.resolveSibling("." + file.getFileName() + ".lock"));
+            try {
+                operation.run();
+            } finally {
+                close(channel);
+            }
+        }
+    }
+
+    /** The locked channel (closing it releases the lock), or null when the lock was not to be had. */
+    private static FileChannel lock(Path lockFile) {
+        FileChannel channel = null;
+        Object reason = "still held after " + LOCK_WAIT_MS + " ms";
+        try {
+            channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+            long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(LOCK_WAIT_MS);
+            do {
+                try {
+                    if (channel.tryLock() != null) {
+                        return channel;
+                    }
+                } catch (OverlappingFileLockException e) {
+                    // held by a second copy of this class (another class loader) in the same JVM
+                }
+                Thread.sleep(LOCK_INTERVAL_MS);
+            } while (System.nanoTime() - deadline < 0);
+        } catch (IOException e) {
+            reason = e;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            reason = e;
+        }
+        close(channel);
+        System.err.println("[swingpilot] continuing without the token file lock " + lockFile + ": " + reason);
+        return null;
+    }
+
+    private static void close(FileChannel channel) {
+        if (channel != null) {
+            try {
+                channel.close();
+            } catch (IOException e) {
+                // nothing was written through it
+            }
+        }
     }
 
     /** 32 random bytes as 64 hex characters (java.util.Base64 is Java 8). */
@@ -67,8 +135,25 @@ final class TokenFile {
     }
 
     static Path write(int port, String token) throws IOException {
-        Path file = path(port);
+        return write(port, token, new AtomicBoolean());
+    }
+
+    /** Writes nothing when {@code cancelled} is set by the time the lock is taken. */
+    static Path write(int port, final String token, final AtomicBoolean cancelled) throws IOException {
+        final Path file = path(port);
         Files.createDirectories(file.getParent());
+        withLock(file, new LockedOperation() {
+            @Override
+            public void run() throws IOException {
+                if (!cancelled.get()) {
+                    replace(file, token);
+                }
+            }
+        });
+        return file;
+    }
+
+    private static void replace(Path file, String token) throws IOException {
         Path temp = Files.createTempFile(file.getParent(), ".token-", ".tmp");
         try {
             if (file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
@@ -77,16 +162,34 @@ final class TokenFile {
                 restrictAcl(temp);
             }
             Files.write(temp, token.getBytes(StandardCharsets.UTF_8));
-            try {
-                Files.move(temp, file, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
-                Files.move(temp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            }
+            move(temp, file);
         } finally {
             Files.deleteIfExists(temp);
         }
-        return file;
+    }
+
+    /** On Windows the replace fails while another process (virus scanner, a client) has the old file open. */
+    private static void move(Path temp, Path file) throws IOException {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                Files.move(temp, file, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                return;
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                Files.move(temp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                return;
+            } catch (java.nio.file.AccessDeniedException e) {
+                if (attempt == MOVE_ATTEMPTS) {
+                    throw e;
+                }
+                try {
+                    Thread.sleep(LOCK_INTERVAL_MS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
+        }
     }
 
     /**
@@ -125,20 +228,28 @@ final class TokenFile {
      * Deletes the token file only when it still contains this server's token. A late shutdown hook of an old
      * JVM on the same port must not remove the token file of a newer instance.
      */
-    static void deleteIfOwned(int port, String token) {
+    static void deleteIfOwned(int port, final String token) {
         if (token == null || token.isEmpty()) {
             return;
         }
-        Path file = path(port);
+        final Path file = path(port);
+        if (!Files.isDirectory(file.getParent())) {
+            return;
+        }
         try {
-            if (!Files.isRegularFile(file)) {
-                return;
-            }
-            String stored = new String(Files.readAllBytes(file), StandardCharsets.UTF_8).trim();
-            if (MessageDigest.isEqual(stored.getBytes(StandardCharsets.UTF_8),
-                    token.getBytes(StandardCharsets.UTF_8))) {
-                Files.deleteIfExists(file);
-            }
+            withLock(file, new LockedOperation() {
+                @Override
+                public void run() throws IOException {
+                    if (!Files.isRegularFile(file)) {
+                        return;
+                    }
+                    String stored = new String(Files.readAllBytes(file), StandardCharsets.UTF_8).trim();
+                    if (MessageDigest.isEqual(stored.getBytes(StandardCharsets.UTF_8),
+                            token.getBytes(StandardCharsets.UTF_8))) {
+                        Files.deleteIfExists(file);
+                    }
+                }
+            });
         } catch (IOException e) {
             System.err.println("[swingpilot] could not delete token file: " + e);
         }

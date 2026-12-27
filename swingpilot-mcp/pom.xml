@@ -18,6 +18,7 @@
     <properties>
         <!-- measured 2026-11-30: 79.3 % -->
         <jacoco.minimum>0.75</jacoco.minimum>
+        <test.headless>false</test.headless>
     </properties>
 
     <dependencies>
@@ -47,6 +48,15 @@
                 </includes>
             </resource>
         </resources>
+        <testResources>
+            <testResource>
+                <!-- the /record/* answers both sides are tested against -->
+                <directory>${project.basedir}/../swingpilot-agent/src/test/resources</directory>
+                <includes>
+                    <include>record/*.json</include>
+                </includes>
+            </testResource>
+        </testResources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -58,6 +68,8 @@
                 <configuration>
                     <systemPropertyVariables>
                         <java.awt.headless>true</java.awt.headless>
+                        <!-- the end-to-end test starts the demo in a JVM of its own, which needs a display -->
+                        <swingpilot.test.headless>${test.headless}</swingpilot.test.headless>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
@@ -140,4 +152,13 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>headless</id>
+            <properties>
+                <test.headless>true</test.headless>
+            </properties>
+        </profile>
+    </profiles>
 </project>

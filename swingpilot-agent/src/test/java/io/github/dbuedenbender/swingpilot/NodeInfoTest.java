@@ -368,4 +368,85 @@ public class NodeInfoTest {
             assertEquals("INVALID_VALUE", e.code);
         }
     }
+
+    private static Map<String, Object> limited(final Component c, final int maxDepth, final int maxNodes) {
+        return Fixture.onEdt(new Callable<Map<String, Object>>() {
+            @Override
+            public Map<String, Object> call() {
+                return TreeInfo.treeLimited(c, false, maxDepth, maxNodes);
+            }
+        });
+    }
+
+    @Test
+    public void nodeLimitTellsWhetherLimitOrDepthEndedTheTree() {
+        assertEquals(5, limited(f.root, 50, 5).get("nodeLimit"));
+        Map<String, Object> depth = limited(f.root, 1, 2000);
+        assertEquals(true, depth.get("truncated"));
+        assertFalse(depth.containsKey("nodeLimit"));
+        Map<String, Object> complete = limited(f.root, 50, 2000);
+        assertFalse(complete.containsKey("truncated"));
+        assertFalse(complete.containsKey("nodeLimit"));
+    }
+
+    private static List<Component> byUid(final Component c) {
+        return Fixture.onEdt(new Callable<List<Component>>() {
+            @Override
+            public List<Component> call() {
+                return Selectors.findAll("uid= " + ComponentRegistry.uid(c) + " ", Arrays.asList(f.root));
+            }
+        });
+    }
+
+    @Test
+    public void uidOfAClosedMenusItemResolvesAndOfARemovedComponentIsStale() {
+        assertEquals(Arrays.<Component>asList(f.saveItem), byUid(f.saveItem));
+        try {
+            byUid(new javax.swing.JButton("removed"));
+            fail("not in a window");
+        } catch (SwingPilotException e) {
+            assertEquals(Codes.STALE_UID, e.code);
+            assertTrue(String.valueOf(e.details.get("uid")).startsWith("c"));
+            assertTrue(e.details.containsKey("hint"));
+        }
+    }
+
+    /** A custom painted component as older applications have them. */
+    private static final class Gauge extends javax.swing.JComponent implements javax.accessibility.Accessible {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public javax.accessibility.AccessibleContext getAccessibleContext() {
+            if (accessibleContext == null) {
+                accessibleContext = new AccessibleJComponent() {
+                    private static final long serialVersionUID = 1L;
+                };
+            }
+            return accessibleContext;
+        }
+    }
+
+    @Test
+    public void viewUsesAccessibleNamesThatAddSomething() {
+        Fixture.onEdt(new Callable<Object>() {
+            @Override
+            public Object call() {
+                Gauge gauge = new Gauge();
+                assertFalse(TreeInfo.interesting(gauge));
+                gauge.getAccessibleContext().setAccessibleName("Pressure");
+                assertEquals("Pressure", NodeInfo.ownAccessibleName(gauge));
+                assertTrue(TreeInfo.interesting(gauge));
+                assertNull("same as the text", NodeInfo.ownAccessibleName(f.saveButton));
+                assertNull("same as the label", NodeInfo.ownAccessibleName(f.nameField));
+                assertNull("the selected tab", NodeInfo.ownAccessibleName(f.tabs));
+                javax.swing.JPasswordField password = new javax.swing.JPasswordField("secret");
+                password.getAccessibleContext().setAccessibleName("PIN");
+                assertNull(NodeInfo.ownAccessibleName(password));
+                javax.swing.JScrollPane scroll = new javax.swing.JScrollPane();
+                scroll.getAccessibleContext().setAccessibleName("Scroller");
+                assertFalse(TreeInfo.interesting(scroll));
+                return null;
+            }
+        });
+    }
 }

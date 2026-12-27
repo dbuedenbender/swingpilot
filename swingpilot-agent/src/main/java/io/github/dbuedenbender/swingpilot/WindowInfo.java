@@ -27,7 +27,6 @@ import java.util.List;
 import java.util.Map;
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
-import javax.swing.JPasswordField;
 import javax.swing.text.JTextComponent;
 
 /** Window lists, titles and modal dialogs for {@code /windows} and action answers. */
@@ -63,27 +62,42 @@ final class WindowInfo {
         List<Map<String, Object>> out = new ArrayList<>();
         List<Window> windows = showingWindows();
         for (int i = 0; i < windows.size(); i++) {
-            Window w = windows.get(i);
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("index", i);
-            m.put("type", Selectors.typeName(w));
-            m.put("uid", ComponentRegistry.uid(w));
-            m.put("title", title(w));
-            if (w.getName() != null) {
-                m.put("name", w.getName());
-            }
-            m.put("focused", w.isFocused());
-            if (w instanceof Dialog) {
-                m.put("modal", ((Dialog) w).isModal());
-            }
-            Window owner = w.getOwner();
-            if (owner != null && windows.contains(owner)) {
-                m.put("owner", windows.indexOf(owner));
-            }
-            m.put("bounds", bounds(w.getBounds()));
-            out.add(m);
+            out.add(windowInfo(windows.get(i), windows));
         }
         return out;
+    }
+
+    /** Entry of {@link #listWindows()}; {@code index} is missing for a window that is not showing (any more). */
+    static Map<String, Object> windowInfo(Window w, List<Window> windows) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (windows.contains(w)) {
+            m.put("index", windows.indexOf(w));
+        }
+        m.put("type", Selectors.typeName(w));
+        m.put("uid", ComponentRegistry.uid(w));
+        m.put("title", title(w));
+        if (w.getName() != null) {
+            m.put("name", w.getName());
+        }
+        m.put("focused", w.isFocused());
+        if (w instanceof Dialog) {
+            m.put("modal", ((Dialog) w).isModal());
+            m.put("modality", ((Dialog) w).getModalityType().name());
+        }
+        Window owner = w.getOwner();
+        if (owner != null && windows.contains(owner)) {
+            m.put("owner", windows.indexOf(owner));
+        }
+        Dialog blocker = Modality.blocker(w);
+        if (blocker != null) {
+            m.put("blockedBy", windows.indexOf(blocker));
+        }
+        String defaultButton = defaultButtonText(w);
+        if (defaultButton != null) {
+            m.put("defaultButton", defaultButton);
+        }
+        m.put("bounds", bounds(w.getBounds()));
+        return m;
     }
 
     /** Showing modal dialogs with title, message text and button labels, in the order of {@link #listWindows()}. */
@@ -139,7 +153,7 @@ final class WindowInfo {
     }
 
     private static void dialogTexts(Component c, List<String> texts, List<String> buttons, int depth) {
-        if (depth > 30 || !c.isVisible() || c instanceof JPasswordField) {
+        if (depth > 30 || !c.isVisible() || CellText.isSecretField(c)) {
             return;
         }
         if (c instanceof AbstractButton) {

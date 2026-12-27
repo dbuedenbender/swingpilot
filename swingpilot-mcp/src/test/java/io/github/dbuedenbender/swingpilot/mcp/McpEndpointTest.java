@@ -172,6 +172,16 @@ class McpEndpointTest {
             Map<String, Object> r = call(tool, Map.of("selector", "nameField", "text", "x"));
             assertTrue(Results.textOf(r).startsWith("NODE_NOT_FOUND"), tool + ": " + Results.textOf(r));
         }
+        Map<String, Map<String, Object>> more = Map.of(
+                "swing_scroll", Map.of(), "swing_scroll_to", Map.of("index", 1), "swing_wheel", Map.of("amount", 1),
+                "swing_drag", Map.of("dx", 5), "swing_popup", Map.of(), "swing_step", Map.of("amount", -1),
+                "swing_text", Map.of("action", "clear"));
+        for (Map.Entry<String, Map<String, Object>> e : more.entrySet()) {
+            Map<String, Object> args = new LinkedHashMap<>(e.getValue());
+            args.put("selector", "nameField");
+            Map<String, Object> r = call(e.getKey(), args);
+            assertTrue(Results.textOf(r).startsWith("NODE_NOT_FOUND"), e.getKey() + ": " + Results.textOf(r));
+        }
         Map<String, Object> robot = call("swing_robot_click", Map.of("x", 1, "y", 1));
         assertEquals(true, robot.get("isError"));
     }
@@ -229,5 +239,13 @@ class McpEndpointTest {
                 "screenshotOnFailure", true));
         assertEquals(true, r.get("isError"));
         assertTrue(Results.textOf(r).contains("step 1 swing_assert"), Results.textOf(r));
+    }
+
+    @Test
+    void aUidThatIsNoLongerShownCountsAsZero() throws Exception {
+        Map<String, Object> none = NodeAssert.assertNode(Map.of("selector", "uid=c999999", "count", 0, "port", port));
+        assertFalse(Boolean.TRUE.equals(none.get("isError")), Results.textOf(none));
+        Map<String, Object> one = NodeAssert.assertNode(Map.of("selector", "uid=c999999", "count", 1, "port", port));
+        assertTrue(Results.textOf(one).contains("count expected 1 but was 0"), Results.textOf(one));
     }
 }

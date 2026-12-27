@@ -109,6 +109,8 @@ public class SwingPilotServerTest {
         assertEquals(false, health.get("readonly"));
         assertEquals(false, health.get("token"));
         assertEquals(false, health.get("audit"));
+        assertEquals(Edt.ACTION_WAIT_MS, health.get("actionTimeoutMs"));
+        assertFalse(health.containsKey("dialogs"));
         assertEquals(200, RawHttp.get("/").status);
     }
 
@@ -154,6 +156,77 @@ public class SwingPilotServerTest {
                 // ok
             }
         }
+    }
+
+    @Test
+    public void invalidNumbersNameTheParameter() throws Exception {
+        SwingPilotServer.start(0, "none");
+        for (String query : new String[]{"/tree?maxDepth=deep", "/matches?selector=JButton&limit=99999999999"}) {
+            RawHttp r = RawHttp.get(query);
+            assertEquals(400, r.status);
+            assertTrue(r.hasCode("INVALID_NUMBER"));
+            String name = query.contains("maxDepth") ? "maxDepth" : "limit";
+            assertTrue(r.body, r.body.contains("'" + name + "' must be an integer"));
+        }
+        Map<String, String> p = new HashMap<>();
+        for (String bad : new String[]{"wide", "NaN"}) {
+            p.put("width", bad);
+            try {
+                Params.doubleParam(p, "width", 0);
+                throw new AssertionError(bad);
+            } catch (NumberFormatException e) {
+                assertEquals("'width' must be a finite number, not '" + bad + "'", e.getMessage());
+            }
+        }
+    }
+
+    @Test
+    public void auditLogRecordsRejectedRequests() throws Exception {
+        Path file = temp.newFile("rejected.jsonl").toPath();
+        System.setProperty("swingpilot.auditFile", file.toString());
+        try {
+            SwingPilotServer.start(0, "secret");
+            String token = "X-SwingPilot-Token: secret";
+            RawHttp.get("/health", "X-SwingPilot-Token: wrong-token");
+            RawHttp.get("/health", token, "Host: evil.example");
+            RawHttp.get("/health", token, "Origin: http://evil.example");
+            RawHttp.send("PUT", "/health", null, token);
+            RawHttp.get("/does-not-exist", token);
+            assertTrue(RawHttp.get("/health", token).body.contains("\"lastError\":\"UNKNOWN_ENDPOINT\""));
+            SwingPilotServer.stop();
+            SwingPilotServer.start(0, "none");
+            RawHttp.post("/click", "selector=x");
+            assertTrue(RawHttp.get("/health").body.contains("\"lastError\":\"FORBIDDEN\""));
+        } finally {
+            System.clearProperty("swingpilot.auditFile");
+        }
+        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        String[] codes = {"UNAUTHORIZED", "HOST_REJECTED", "ORIGIN_REJECTED", "METHOD_NOT_ALLOWED", "UNKNOWN_ENDPOINT",
+                "FORBIDDEN"};
+        assertEquals(lines.toString(), codes.length, lines.size());
+        for (int i = 0; i < codes.length; i++) {
+            assertTrue(lines.get(i), lines.get(i).contains("\"event\":\"error\""));
+            assertTrue(lines.get(i), lines.get(i).contains("\"code\":\"" + codes[i] + "\""));
+            assertFalse(lines.get(i), lines.get(i).contains("secret") || lines.get(i).contains("wrong-token"));
+        }
+    }
+
+    @Test
+    public void unauthenticatedRequestsCannotFloodTheAuditLog() throws Exception {
+        Path file = temp.newFile("flood.jsonl").toPath();
+        System.setProperty("swingpilot.auditFile", file.toString());
+        long start = System.nanoTime();
+        try {
+            SwingPilotServer.start(0, "secret");
+            for (int i = 0; i < 50; i++) {
+                assertEquals(401, RawHttp.get("/health").status);
+            }
+        } finally {
+            System.clearProperty("swingpilot.auditFile");
+        }
+        long seconds = (System.nanoTime() - start) / 1000000000L;
+        int lines = Files.readAllLines(file, StandardCharsets.UTF_8).size();
+        assertTrue(lines + " lines in " + seconds + " s", lines >= 1 && lines <= seconds + 2);
     }
 
     @Test
@@ -291,6 +364,148 @@ public class SwingPilotServerTest {
             assertEquals(200, RawHttp.get("/health").status);
         } finally {
             System.clearProperty("swingpilot.readonly");
+        }
+    }
+
+    @Test
+    public void readOnlyIgnoresBlanksAndCaseAndFailsSafe() throws Exception {
+        try {
+            for (String value : new String[]{"true ", " TRUE", "yes"}) {
+                System.setProperty("swingpilot.readonly", value);
+                SwingPilotServer.start(0, "none");
+                assertTrue("'" + value + "'", RawHttp.post("/health", "", "X-SwingPilot-Client: test").hasCode("READ_ONLY"));
+                SwingPilotServer.stop();
+            }
+            for (String value : new String[]{" ", "false ", "FALSE"}) {
+                System.setProperty("swingpilot.readonly", value);
+                SwingPilotServer.start(0, "none");
+                assertEquals("'" + value + "'", 200, RawHttp.post("/health", "", "X-SwingPilot-Client: test").status);
+                SwingPilotServer.stop();
+            }
+        } finally {
+            System.clearProperty("swingpilot.readonly");
+        }
+    }
+
+    @Test
+    public void blanksAroundAStaticTokenAreIgnored() throws Exception {
+        SwingPilotServer.start(0, " secret ");
+        assertEquals(200, RawHttp.get("/health", "X-SwingPilot-Token: secret").status);
+        assertEquals(401, RawHttp.get("/health", "X-SwingPilot-Token: secre").status);
+    }
+
+    private static String stderrOfStart(String token) throws Exception {
+        java.io.PrintStream saved = System.err;
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        System.setErr(new java.io.PrintStream(out, true, "UTF-8"));
+        try {
+            SwingPilotServer.start(0, token);
+        } finally {
+            System.setErr(saved);
+        }
+        SwingPilotServer.stop();
+        return out.toString("UTF-8");
+    }
+
+    @Test
+    public void startWarningsMatchTheMode() throws Exception {
+        assertTrue(stderrOfStart("none").contains("any local process can drive the UI"));
+        System.setProperty("swingpilot.readonly", "yes");
+        try {
+            String log = stderrOfStart("none");
+            assertTrue(log, log.contains("any local process can read the UI"));
+            assertFalse(log, log.contains("can drive the UI"));
+            assertTrue(log, log.contains("swingpilot.readonly must be true or false, not 'yes'"));
+        } finally {
+            System.clearProperty("swingpilot.readonly");
+        }
+        System.setProperty("swingpilot.deny", "saveButton,uid=12");
+        try {
+            String log = stderrOfStart("none");
+            assertTrue(log, log.contains("deny pattern 'uid=12': uid= is not allowed"));
+            assertFalse(log, log.contains("listening on"));
+        } finally {
+            System.clearProperty("swingpilot.deny");
+        }
+    }
+
+    private static int freePort() throws Exception {
+        try (java.net.ServerSocket s = new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
+            return s.getLocalPort();
+        }
+    }
+
+    @Test
+    public void aFailedStartLeavesNothingBehind() throws Exception {
+        int port = freePort();
+        Path notADirectory = temp.newFile("not-a-directory").toPath();
+        Path dir = temp.newFolder("failed-start").toPath();
+        try {
+            System.setProperty("swingpilot.tokenDir", notADirectory.toString());
+            SwingPilotServer.start(port, "auto");
+            assertFalse("the token file cannot be written", SwingPilotServer.isRunning());
+
+            System.setProperty("swingpilot.tokenDir", dir.toString());
+            System.setProperty("swingpilot.deny", "#css");
+            SwingPilotServer.start(port, "auto");
+            assertFalse("invalid deny pattern", SwingPilotServer.isRunning());
+            assertEquals(0, dir.toFile().list().length);
+
+            System.clearProperty("swingpilot.deny");
+            SwingPilotServer.start(port, "secret");
+            assertTrue("the port is free again", SwingPilotServer.isRunning());
+        } finally {
+            System.clearProperty("swingpilot.deny");
+            System.clearProperty("swingpilot.tokenDir");
+        }
+    }
+
+    @Test
+    public void noRequestIsAnsweredBeforeTheTokenFileExists() throws Exception {
+        final int port = freePort();
+        Path dir = temp.newFolder("token-order").toPath();
+        System.setProperty("swingpilot.tokenDir", dir.toString());
+        Thread start = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                SwingPilotServer.start(port, "auto");
+            }
+        });
+        java.nio.channels.FileChannel lock = java.nio.channels.FileChannel.open(dir.resolve("." + port + ".token.lock"),
+                java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE);
+        java.net.Socket socket = null;
+        try {
+            lock.lock(); // the start waits for it before it writes the token file
+            start.start();
+            long end = System.currentTimeMillis() + 10000;
+            while (socket == null) {
+                try {
+                    socket = new java.net.Socket("127.0.0.1", port);
+                } catch (java.net.ConnectException e) {
+                    assertTrue("the port is not bound", System.currentTimeMillis() < end);
+                    Thread.sleep(20);
+                }
+            }
+            socket.getOutputStream().write(("GET /health HTTP/1.1\r\nHost: 127.0.0.1:" + port + "\r\n\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            socket.setSoTimeout(500);
+            try {
+                socket.getInputStream().read();
+                throw new AssertionError("answered before the token file was written");
+            } catch (java.net.SocketTimeoutException expected) {
+                assertFalse(Files.exists(dir.resolve(port + ".token")));
+            }
+            lock.close();
+            socket.setSoTimeout(10000);
+            assertEquals('H', socket.getInputStream().read());
+            assertTrue(Files.exists(dir.resolve(port + ".token")));
+        } finally {
+            if (socket != null) {
+                socket.close();
+            }
+            lock.close();
+            start.join(10000);
+            System.clearProperty("swingpilot.tokenDir");
         }
     }
 

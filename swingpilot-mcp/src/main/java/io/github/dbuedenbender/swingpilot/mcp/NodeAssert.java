@@ -19,7 +19,6 @@ package io.github.dbuedenbender.swingpilot.mcp;
 import io.github.dbuedenbender.swingpilot.internal.Json;
 
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -95,21 +94,21 @@ final class NodeAssert {
                 || a.get("selected") != null || a.get("selectedIndex") != null || a.get("selectedIndices") != null
                 || a.get("rowCount") != null || a.get("focused") != null || a.get("progress") != null
                 || a.get("tooltip") != null || a.get("accessibleName") != null;
-        boolean expectExists = !Boolean.FALSE.equals(a.get("exists"));
+        boolean expectExists = a.get("exists") == null || boolArg(a, "exists");
         List<String> problems = new ArrayList<>();
         Integer actualCount = null;
 
         Object countArg = a.get("count");
         if (countArg != null) {
-            int want;
-            try {
-                want = Integer.parseInt(String.valueOf(countArg).trim());
-            } catch (NumberFormatException e) {
-                throw new RpcError(-32602, "count must be an integer");
-            }
-            HttpResponse<String> c = EndpointClient.http().send(EndpointClient.request("/matches", ToolHandlers.withSelector(a), false, base),
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (c.statusCode() != 200) {
+            int want = intArg(a, "count");
+            HttpResponse<String> c = EndpointClient.send("/matches", ToolHandlers.withSelector(a), false, base);
+            if (c.statusCode() == 404 && c.body().contains("\"STALE_UID\"")) {
+                // the component of a uid= selector is gone, e.g. with its dialog
+                actualCount = 0;
+                if (want != 0) {
+                    problems.add("count expected " + want + " but was 0");
+                }
+            } else if (c.statusCode() != 200) {
                 problems.add("HTTP " + c.statusCode() + ": " + c.body());
             } else {
                 Object count = Results.asMap(Json.parse(c.body())).get("count");
@@ -126,8 +125,7 @@ final class NodeAssert {
             needNode = false;
         }
         if (needNode) {
-            HttpResponse<String> r = EndpointClient.http().send(EndpointClient.request("/node", ToolHandlers.withSelector(a), false, base),
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<String> r = EndpointClient.send("/node", ToolHandlers.withSelector(a), false, base);
             if (r.statusCode() == 404) {
                 if (expectExists) {
                     problems.add("node does not exist");
@@ -155,35 +153,35 @@ final class NodeAssert {
             problems.add("value expected \"" + expectedValue + "\" but was \"" + node.get("value") + "\"");
         }
         if (a.get("visible") != null) {
-            boolean want = Boolean.parseBoolean(String.valueOf(a.get("visible")));
+            boolean want = boolArg(a, "visible");
             boolean actual = Boolean.TRUE.equals(node.get("visible"));
             if (want != actual) {
                 problems.add("visible expected " + want + " but was " + actual);
             }
         }
         if (a.get("enabled") != null) {
-            boolean want = Boolean.parseBoolean(String.valueOf(a.get("enabled")));
+            boolean want = boolArg(a, "enabled");
             boolean actual = !Boolean.TRUE.equals(node.get("disabled"));
             if (want != actual) {
                 problems.add("enabled expected " + want + " but was " + actual);
             }
         }
         if (a.get("checked") != null) {
-            boolean want = Boolean.parseBoolean(String.valueOf(a.get("checked")));
+            boolean want = boolArg(a, "checked");
             boolean actual = Boolean.TRUE.equals(node.get("selected"));
             if (want != actual) {
                 problems.add("checked expected " + want + " but was " + actual);
             }
         }
         if (a.get("selected") != null) {
-            boolean want = Boolean.parseBoolean(String.valueOf(a.get("selected")));
+            boolean want = boolArg(a, "selected");
             boolean actual = Boolean.TRUE.equals(node.get("selected"));
             if (want != actual) {
                 problems.add("selected expected " + want + " but was " + actual);
             }
         }
         if (a.get("selectedIndex") != null) {
-            int want = Integer.parseInt(String.valueOf(a.get("selectedIndex")).trim());
+            int want = intArg(a, "selectedIndex");
             int actual = node.get("selectedIndex") instanceof Number
                     ? ((Number) node.get("selectedIndex")).intValue() : -1;
             if (want != actual) {
@@ -198,24 +196,24 @@ final class NodeAssert {
             }
         }
         if (a.get("rowCount") != null) {
-            int want = Integer.parseInt(String.valueOf(a.get("rowCount")).trim());
+            int want = intArg(a, "rowCount");
             int actual = node.get("rowCount") instanceof Number ? ((Number) node.get("rowCount")).intValue() : -1;
             if (want != actual) {
                 problems.add("rowCount expected " + want + " but was " + actual);
             }
         }
         if (a.get("focused") != null) {
-            boolean want = Boolean.parseBoolean(String.valueOf(a.get("focused")));
+            boolean want = boolArg(a, "focused");
             boolean actual = Boolean.TRUE.equals(node.get("focused"));
             if (want != actual) {
                 problems.add("focused expected " + want + " but was " + actual);
             }
         }
         if (a.get("progress") != null) {
-            double want = Double.parseDouble(String.valueOf(a.get("progress")));
+            double want = doubleArg(a, "progress");
             double actual = node.get("progress") instanceof Number
                     ? ((Number) node.get("progress")).doubleValue() : Double.NaN;
-            if (Math.abs(want - actual) > 1e-6) {
+            if (!(Math.abs(want - actual) <= 1e-6)) { // also when actual is NaN: the node has no progress
                 problems.add("progress expected " + want + " but was " + actual);
             }
         }
@@ -233,6 +231,36 @@ final class NodeAssert {
                 problems.add("accessibleName expected \"" + want + "\" but was \"" + actual + "\"");
             }
         }
+    }
+
+    /** Replayed asserts do not pass the check in {@link ToolCatalog#invoke}, so the types are checked here too. */
+    private static boolean boolArg(Map<String, Object> a, String name) {
+        Boolean value = Results.bool(a.get(name));
+        if (value != null) {
+            return value;
+        }
+        throw new RpcError(-32602, name + " must be true or false");
+    }
+
+    private static int intArg(Map<String, Object> a, String name) {
+        try {
+            return Integer.parseInt(String.valueOf(a.get(name)).trim());
+        } catch (NumberFormatException e) {
+            throw new RpcError(-32602, name + " must be an integer");
+        }
+    }
+
+    private static double doubleArg(Map<String, Object> a, String name) {
+        double value;
+        try {
+            value = Double.parseDouble(String.valueOf(a.get(name)).trim());
+        } catch (NumberFormatException e) {
+            value = Double.NaN;
+        }
+        if (!Double.isFinite(value)) {
+            throw new RpcError(-32602, name + " must be a finite number");
+        }
+        return value;
     }
 
     private static String normalizeIndices(String raw) {

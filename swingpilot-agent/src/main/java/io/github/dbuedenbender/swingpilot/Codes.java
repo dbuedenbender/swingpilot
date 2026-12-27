@@ -69,6 +69,7 @@ final class Codes {
     static final String UNSUPPORTED_ACTION = "UNSUPPORTED_ACTION";
     static final String WINDOW_ACTION_FAILED = "WINDOW_ACTION_FAILED";
     static final String INVALID_OPERATION = "INVALID_OPERATION";
+    static final String TABLE_TOO_SLOW = "TABLE_TOO_SLOW";
 
     // runtime
     static final String TOOLKIT_NOT_RUNNING = "TOOLKIT_NOT_RUNNING";

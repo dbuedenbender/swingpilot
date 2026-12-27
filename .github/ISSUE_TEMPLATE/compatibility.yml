@@ -1,0 +1,59 @@
+name: Application or component not handled
+description: SwingPilot cannot read or drive a component, look and feel or third-party library in your application
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports about custom components, look and feels and libraries such as SwingX, JIDE or Oracle JClient help most.
+        Please remove tokens, passwords and application data from output and screenshots.
+  - type: input
+    id: component
+    attributes:
+      label: Component or library
+      description: Class name and, for a library, its name and version
+      placeholder: org.jdesktop.swingx.JXTreeTable, SwingX 1.6
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: SwingPilot and Java versions
+      description: SwingPilot release or commit, target application JVM and MCP server JVM
+      placeholder: SwingPilot 0.2.0, target 1.7.0_80, MCP 11.0.32
+    validations:
+      required: true
+  - type: input
+    id: laf
+    attributes:
+      label: Operating system and look and feel
+      placeholder: Windows 11, Nimbus
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: What did you try to do?
+      description: The tool call or prompt, for example `swing_select` on the component
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened?
+      description: Error code and the relevant part of `swing_get_node` or `swing_get_view` (redacted)
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal example
+      description: A small application, a public project or the steps that show the component. Optional, but it helps a lot
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmation
+      options:
+        - label: I removed secrets and sensitive data from this report.
+          required: true

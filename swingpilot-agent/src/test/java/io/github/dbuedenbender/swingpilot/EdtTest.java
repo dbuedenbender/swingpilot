@@ -111,4 +111,33 @@ public class EdtTest {
             assertTrue(e.getCause() instanceof IOException);
         }
     }
+
+    /** The message of a failure can quote the typed text, and stderr often ends up in a log file. */
+    @Test
+    public void lateFailureIsReportedWithoutItsMessage() throws Exception {
+        java.io.PrintStream saved = System.err;
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        System.setProperty("swingpilot.actionTimeoutMs", "100");
+        System.setErr(new java.io.PrintStream(out, true, "UTF-8"));
+        try {
+            for (final RuntimeException failure : new RuntimeException[]{new IllegalStateException("typed-secret"),
+                new SwingPilotException(400, Codes.INVALID_VALUE, "typed-secret")}) {
+                assertEquals("pending", Edt.interact(new Callable<java.util.Map<String, Object>>() {
+                    @Override
+                    public java.util.Map<String, Object> call() throws Exception {
+                        // longer than the action timeout and the search for open dialogs
+                        Thread.sleep(1500);
+                        throw failure;
+                    }
+                }).get("status"));
+                Edt.idle();
+            }
+        } finally {
+            System.setErr(saved);
+            System.clearProperty("swingpilot.actionTimeoutMs");
+        }
+        String log = out.toString("UTF-8");
+        assertTrue(log, log.contains("IllegalStateException") && log.contains(Codes.INVALID_VALUE));
+        assertTrue(log, !log.contains("typed-secret"));
+    }
 }

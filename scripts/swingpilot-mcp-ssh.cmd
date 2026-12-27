@@ -6,6 +6,8 @@ rem   ssh -T appuser@apphost C:\SwingPilot\scripts\swingpilot-mcp-ssh.cmd
 rem
 rem See docs/remote-access.md. Keep stdout clean: every diagnostic goes to stderr.
 setlocal
+rem Without this, cmd starts a java.exe or powershell.exe from the working directory before the one on PATH.
+set "NoDefaultCurrentDirectoryInExePath=1"
 
 if "%SWINGPILOT_URL%"=="" set "SWINGPILOT_URL=http://127.0.0.1:8766"
 if "%SWINGPILOT_TOOLS%"=="" set "SWINGPILOT_TOOLS=standard"

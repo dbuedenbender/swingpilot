@@ -1,5 +1,222 @@
 # Changelog
 
+## Unreleased
+
+Most of the new features come from [FxPilot](https://github.com/dbuedenbender/fxpilot), the JavaFX sibling, and were
+adapted to Swing: recording user input, the scroll, drag, popup and text tools, similar components in errors, the
+Claude Code plugin and the Claude Desktop bundle. Entries under [Security](#security) name the released versions that
+are affected, where this is known.
+
+### New
+
+Record and replay:
+
+- `swing_record_start source=user` records what a person does in the application (clicks, text, selections, tables,
+  menus, keys) as a plan for `swing_replay`. `swingpilot.recorder=false` turns it off, and
+  `swingpilot.sensitive=<selectors>` marks components whose content must not be recorded. Text typed into password fields
+  and password cells is replaced by variables before it leaves the application. The application does not show
+  that it is being recorded, so tell the person. See [Record and replay](docs/record-replay.md).
+- `swing_record_pause`, `swing_record_resume` and `swing_record_discard` work for both kinds of recording.
+- `swing_replay` lists `dryRun` and `listSteps` in its schema.
+
+Tools (48 instead of 38):
+
+- `swing_scroll` and `swing_scroll_to` scroll by wheel notches or to a row, item, component or position.
+  `swing_wheel` sends real wheel events, for example for CTRL+wheel zoom.
+- `swing_drag` drags with synthetic mouse events to a component or by a distance.
+- `swing_popup` opens or closes the drop-down of a combo box or menu and lists its items.
+- `swing_text` clears, appends, replaces or selects a part of a text, and copies, cuts and pastes.
+- `swing_step` steps a spinner, slider or scroll bar.
+- `swing_set_value` sets the color of a `JColorChooser` (`#rrggbb`).
+- `swing_selection action=all` selects everything; `action=rows` also works on trees.
+- `swing_context_menu` with `item` and without `selector` fires an entry of the menu that is already open.
+- `swing_window action=close force=true` closes a window that refuses to close. Unsaved changes are lost.
+- `swing_press_key` types the characters of the number pad keys.
+
+Dialogs and errors:
+
+- While a modal dialog is open, selectors find the components a user can reach first. An action on a component behind
+  the dialog still runs, but its answer has `blockedBy` and a `warning`.
+- `accept` and `dismiss` also work in dialogs without a default button or ESCAPE binding, if exactly one button has a
+  usual text such as OK or Cancel.
+- `NODE_NOT_FOUND` lists components whose name or text contains the one given or is part of it, ignoring case. The
+  details of an error, such as the candidates of an ambiguous selector, now reach the agent through the MCP server.
+- `/health` reports `actionTimeoutMs`, `recording` and open `dialogs`. `/windows` reports `defaultButton`, `modality` and
+  `blockedBy`.
+- `swing_get_view` shows accessible names and lists custom components that have nothing else.
+
+Tables:
+
+- `raw=true` reads and compares model values instead of the shown text.
+- `modifiers` for `action=click`, for example `CTRL` to add a row to the selection.
+- `action=rows` reports `wholeTable`, `emptyRows` and a `warning` if rows stayed empty or the table changed while it was
+  read.
+
+Installation and documentation:
+
+- Claude Code plugin in `plugins/swingpilot`, for use from a checkout, and scripts that build a Claude Desktop bundle
+  (`.mcpb`).
+- If its port is busy, the Java agent tries again for 10 seconds, so an application that restarts itself keeps its
+  endpoint.
+- New guides for [Claude](docs/use-with-claude.md), [other MCP clients](docs/use-with-other-clients.md) and
+  [Gradle](docs/gradle.md), new references for [tools](docs/tools.md), [configuration](docs/configuration.md) and
+  [error codes](docs/error-codes.md), a `SKILL.md` and an `llms.txt`.
+
+### Breaking and behaviour changes
+
+- `clicks` outside 1 to 3 and `settleMs` above 10000 are rejected with `INVALID_VALUE`; before, they were limited
+  silently. Plans that contain such values have to be corrected.
+- Spinner values outside the range of the spinner are rejected. `swing_type` and `typed=true` accept at most 10000
+  characters.
+- With `readonly` set to something other than `true` or `false`, for example `yes`, the endpoint starts read-only and
+  prints a warning. Before, it was writable.
+- While a modal dialog is open, `nth` and the first match can mean another component than before, because components of
+  the dialog come first. Without `window`, calls use the open modal dialog if it blocks the focused window.
+- A `uid` whose window is closed answers `STALE_UID` instead of `NODE_NOT_FOUND`.
+- Several rows on a control that allows only one block of rows fail unless they are adjacent. Before, only the last one
+  was selected.
+- `swing_set_expanded` and `swing_tree` fail with `ACTION_FAILED` if the application refuses to expand or collapse.
+- `where` searches the whole table for up to 20 seconds and reports with `matchesComplete` whether it got to the end.
+  `where` and `action=cell` fall back to the model value if no row shows the text (`matchedBy=value`).
+- Finding the row for an action by its text may take up to 20 seconds, whatever `swingpilot.actionTimeoutMs` says. The
+  application stays usable during that time. After that the action fails with the new code `TABLE_TOO_SLOW` and has
+  changed nothing.
+- `swing_table action=sort` keeps the columns sorted before as secondary keys, like clicks on the headers. Before, it
+  sorted by the new column only. `UNSORTED` still clears all.
+- Selecting in a table (`swing_select`, `swing_selection`, `swing_table action=select`) ends an open cell edit first, as
+  a click does. If the editor does not accept its value, the call fails with `ACTION_FAILED`. Before, the edit stayed
+  open.
+- Table snapshots hold up to 5000 rows instead of 1000. `diff` reads the same range as its snapshot.
+- `swing_context_menu` waits up to 2 seconds for a menu that opens late, so a component without a context menu fails
+  later than before.
+- The MCP server runs requests in the order it received them; before, two actions sent back to back could swap places.
+  Only reads that follow each other overlap.
+- `swing_retry` repeats a tool that changes the UI if the error proves that the action did not start; before, it needed
+  `force=true`. The `retries` of `swing_replay` now follow the same rule. Before, a click whose listener failed could run
+  several times.
+- Boolean parameters accept `true` and `false` as text and reject any other text. Before, the MCP server ignored text in
+  some of them, so `dryRun="true"` replayed the plan.
+- `swing_replay` checks all steps before it runs the first one. The JUnit report counts only the steps that ran.
+- With a deny list, some actions are refused as a precaution when SwingPilot cannot tell what they would reach, for
+  example arrow keys in a group of radio buttons with one denied button.
+
+### Fixes
+
+Text and keys:
+
+- ENTER on a text field (`commit=enter`, `swing_press_key`) could run the action of the field that had the focus before.
+  It now runs the action of the field it was sent to.
+- `swing_set_text` ignored `commit` and `typed` on an editable combo box, and `swing_type` did not work there.
+- ENTER in an editable combo box selects the typed text before the default button of the window runs. As with a real
+  key, the action listeners of the box can fire twice.
+
+Tables, trees and selectors:
+
+- If a cell edit was still open, `swing_table action=edit` could write into the wrong row, and `action=click` could hit the
+  wrong one: ending the open edit re-sorted the table, and the action used the old position. The answer was `done`. This
+  was reproduced with 0.3.0. `edit`, `click` and `lookup` now end the open edit first and follow the named row, or fail
+  if it is gone. `swing_click` with `x` and `y` and `swing_drag` fail if another row has moved under the point.
+- A failed table edit or lookup could leave the cell editor open, and the next edit then committed its content.
+- An exception in a renderer or `toString()` of the application no longer breaks a read or the answer to an action that
+  has already run.
+- An invalid index for `selectRows` no longer clears the selection.
+- `uid=` finds items of closed menus. `ref` paths of components in owned dialogs can be resolved.
+- Selecting by index no longer renders all rows.
+
+Endpoint:
+
+- The token file exists before the endpoint answers its first request; before, an early request got a 401.
+- An old JVM that is ending can no longer delete the token of its successor.
+- A failed start leaves no token file and no open port behind, and its exception does not reach the application.
+
+MCP server, record and replay:
+
+- A cancelled action that was still waiting could be sent anyway.
+- The MCP server gave up after 30 seconds although the endpoint can need longer, for example for large tables. It now
+  waits 75 seconds for an action, 95 if the action has to find a table row by its text, and longer with `settleMs`.
+- A request rejected with 401 is repeated once if the token file has changed. `swing_wait_for_window` keeps waiting while
+  the endpoint is not reachable or the event thread is busy.
+- `swing_record_stop` keeps the recording if the file cannot be written.
+- A click on a password field no longer adds a variable that the replay then asks for.
+- `swing_assert progress=...` passed on components that have no progress.
+- `pin-release.sh` keeps the executable bit of `swingpilot-mcp.sh`.
+
+### Security
+
+If you use 0.1.0, 0.2.0 or 0.3.0, check these points in particular: a deny list that protects something important, plans
+that were recorded with password input, and `SWINGPILOT_READONLY` set in `cmd.exe`.
+
+Deny list (`swingpilot.deny`). In 0.1.0, 0.2.0 and 0.3.0 a denied component could still be driven. The three most serious
+ways fired a denied button:
+
+- a click on its window or container at the position of the button;
+- a button in a table cell editor, by editing the cell or, in 0.3.0, clicking into it;
+- ENTER as the default button of an internal frame.
+
+The others, also in released versions:
+
+- `commit=true` or `commit=enter` (0.2.0 and later) and a typed line break pressed a denied default button of the window;
+- a click on the header or the arrow keys selected a denied tab;
+- key bindings on a typed character or on the release of a key were not checked;
+- neither were ENTER, SPACE and mnemonics in an open menu;
+- SPACE in a selected table cell opened the cell editor and pressed a denied button in it (found in the code of the
+  released versions, not tried there);
+- ENTER sent to one text field could run the action of a denied one.
+
+All of these are now refused with `NODE_DENIED`. [SECURITY.md](SECURITY.md#deny-list) describes what the list covers and
+what it cannot stop.
+
+Read-only mode and token:
+
+- `set SWINGPILOT_READONLY=true && java ...` in `cmd.exe` sets the value with a trailing blank. All released versions then
+  start a writable endpoint. Blanks are now ignored.
+- In all released versions the MCP server sent the token from the token file to the host in `SWINGPILOT_URL` even if that
+  was not this machine. It now sends it to loopback addresses only; another host needs `SWINGPILOT_TOKEN`.
+
+Passwords in answers:
+
+- In all released versions, reading a table cell that is drawn or edited with a password field returned the password.
+  Such cells, list items and tree nodes now read as `***`, and conditions on such a column are refused.
+- Copying from a password field with a key is refused even if the application allows it.
+- CTRL+C, CTRL+X and other copy keys on a table, list or tree are refused if the selection contains a password cell or
+  entry. Before, the password went to the clipboard in clear text. According to its code, 0.3.0 does this too; it was not
+  tried there.
+- Errors of actions on a password field or password cell no longer quote the text, also if a listener of the application
+  put it into its exception.
+
+Passwords in recorded plans. Plans recorded with a released version can contain a password in clear text in the cases
+below. Check such plans, and change the passwords if the plans were shared.
+
+- The login opened a dialog, so the action answered `pending`.
+- The password was entered key by key with `swing_press_key` or `swing_hotkey`.
+- It was entered into a password cell of a table, also through the open cell editor.
+- A value marked `sensitive=true` (0.2.0 and later) also appeared in an assertion or a selector.
+
+Secrets are now replaced by variables in all of these cases. [Record and replay](docs/record-replay.md#secrets) lists
+what is still not recognised. `swing_replay` also replaces them in its messages, its console output and the JUnit report,
+which could quote them before.
+
+Launchers and logs:
+
+- `swingpilot-mcp.cmd` and `swingpilot-mcp-ssh.cmd` could start a `java.exe` from the working directory instead of the
+  one on the `PATH`. This affects all released versions that contain these files.
+- An action that failed after it had answered `pending` printed its message to stderr, which could quote typed text. Now
+  only the error code or exception class and the place are printed.
+- The audit log and `lastError` include requests that were rejected for their token, `Host` or `Origin`.
+- `ref=` and `uid=` patterns in the deny list stop the start with a clear message.
+
+### Build
+
+- CI checks that two builds produce identical jars, tests the plugin and bundle launchers on Linux and Windows, and runs
+  CodeQL and a dependency review.
+- The release workflow signs and attests the bundle, attests the SBOM, warns if the launchers still pin an older version,
+  and stops if the release is already published.
+- `pin-release` also updates the Claude Code plugin and the version in the documentation.
+- The release package also contains `SECURITY.md`, `CONTRIBUTING.md`, `SUPPORT.md`, `CODE_OF_CONDUCT.md`, `SKILL.md` and
+  `llms.txt`.
+- A new test in the MCP module records input in the demo, replays the plan in a second demo and compares the result. It
+  needs a display; `-Pheadless` skips it.
+
 ## 0.3.0 (2026-12-01)
 
 ### New

@@ -38,6 +38,7 @@ final class EndpointClient {
 
     /** Sent on every request; the endpoint rejects POSTs without it when no token is configured. */
     private static final String CLIENT_HEADER = "swingpilot-mcp";
+    private static final String TOKEN_HEADER = "X-SwingPilot-Token";
     static final String BASE_URL = env("SWINGPILOT_URL", "http://127.0.0.1:8766").replaceAll("/+$", "");
     private static final String TOKEN = env("SWINGPILOT_TOKEN", "");
     private static HttpClient http;
@@ -63,14 +64,21 @@ final class EndpointClient {
     /**
      * SWINGPILOT_TOKEN for the endpoint in SWINGPILOT_URL. For other ports (the {@code port} argument) only the
      * token file that an endpoint started with {@code swingpilot.token=auto} wrote for that port is used, so the
-     * token is never sent to an unrelated service that happens to listen on a port a client named.
+     * token is never sent to an unrelated service that happens to listen on a port a client named. Token files
+     * count only for loopback URLs: another host never receives the token of the local port.
      */
     static String token(String base) {
         if (!TOKEN.isEmpty() && sameEndpoint(base, BASE_URL)) {
             return TOKEN;
         }
-        int port = URI.create(base).getPort();
-        if (port < 0) {
+        URI uri;
+        try {
+            uri = URI.create(base);
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
+        int port = uri.getPort();
+        if (port < 0 || !isLoopback(uri.getHost())) {
             return "";
         }
         Path file = TokenFiles.file(port);
@@ -137,11 +145,47 @@ final class EndpointClient {
     }
 
     static String get(String path, Map<String, Object> a, String base) throws Exception {
-        return send(request(path, a, false, base));
+        return body(send(path, a, false, base));
     }
 
     static String post(String path, Map<String, Object> a, String base) throws Exception {
-        return send(request(path, a, true, base));
+        return body(send(path, a, true, base));
+    }
+
+    /** Sends the request and returns the response; a status &gt;= 400 is no exception here. */
+    static HttpResponse<String> send(String path, Map<String, Object> a, boolean post, String base) throws Exception {
+        return exchange(path, a, post, base, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+    }
+
+    /** Body of a GET request that answers with a file, e.g. /screenshot. */
+    static byte[] getBytes(String path, Map<String, Object> a, String base) throws Exception {
+        HttpResponse<byte[]> r = exchange(path, a, false, base, HttpResponse.BodyHandlers.ofByteArray());
+        if (r.statusCode() != 200) {
+            throw failure(r.statusCode(), new String(r.body(), StandardCharsets.UTF_8));
+        }
+        return r.body();
+    }
+
+    /**
+     * On 401 the token is read again and the request repeated once if the token changed: right after an
+     * application starts, the first request can carry the token of the previous run or none. The endpoint checks
+     * the token before it does anything, so the rejected request had no effect.
+     */
+    private static <T> HttpResponse<T> exchange(String path, Map<String, Object> a, boolean post, String base,
+            HttpResponse.BodyHandler<T> handler) throws Exception {
+        if (Thread.interrupted()) {
+            // on JDK 11 an interrupted send may still reach the endpoint
+            throw new InterruptedException("cancelled");
+        }
+        HttpRequest first = request(path, a, post, base);
+        HttpResponse<T> r = http().send(first, handler);
+        if (r.statusCode() == 401) {
+            HttpRequest second = request(path, a, post, base);
+            if (!second.headers().firstValue(TOKEN_HEADER).equals(first.headers().firstValue(TOKEN_HEADER))) {
+                r = http().send(second, handler);
+            }
+        }
+        return r;
     }
 
     static HttpRequest request(String path, Map<String, Object> a, boolean post, String base) {
@@ -159,20 +203,70 @@ final class EndpointClient {
         }
         String token = token(base);
         if (!token.isEmpty()) {
-            b.header("X-SwingPilot-Token", token);
+            b.header(TOKEN_HEADER, token);
         }
-        return b.timeout(Duration.ofSeconds(30)).build();
+        return b.timeout(requestTimeout(path, a)).build();
     }
 
-    private static String send(HttpRequest req) throws Exception {
-        HttpResponse<String> r = http().send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+    /** Longest wait of the endpoint for one piece of work on the event dispatch thread. */
+    private static final long EDT_QUERY_MS = 10_000;
+    /** Up to three such waits. */
+    private static final long READ_TIMEOUT_MS = 3 * EDT_QUERY_MS;
+    /** Finding a table row by its text before the action (RowSearch.BUDGET_MS in the agent). */
+    private static final long ROW_SEARCH_MS = 20_000;
+    /** {@code swingpilot.actionTimeoutMs} is at most 60 s; a query and the answer follow. */
+    private static final long OPERATION_TIMEOUT_MS = 60_000 + EDT_QUERY_MS + 5_000;
+    private static final long MAX_TABLE_TIMEOUT_MS = 600_000;
+
+    /**
+     * What the endpoint may legitimately need, so the client does not give up while the endpoint still works.
+     * {@code settleMs} adds its wait and three queries around it. {@code tableRows} scrolls through the table and
+     * waits {@code settleMs} after each step; a step shows at least one row.
+     */
+    static Duration requestTimeout(String path, Map<String, Object> a) {
+        if (!"/exec".equals(path)) {
+            return Duration.ofMillis(READ_TIMEOUT_MS);
+        }
+        if ("tableRows".equals(a.get("op"))) {
+            long rows = number(a, "limit", 1000, 1, 5000);
+            long from = number(a, "from", 0, 0, Integer.MAX_VALUE);
+            long to = number(a, "to", Integer.MAX_VALUE, 0, Integer.MAX_VALUE);
+            rows = Math.min(rows, Math.max(1, to - from + 1));
+            long perRow = number(a, "settleMs", 300, 0, 5000) + 50;
+            return Duration.ofMillis(Math.min(MAX_TABLE_TIMEOUT_MS, OPERATION_TIMEOUT_MS + rows * perRow));
+        }
+        long settle = number(a, "settleMs", 0, 0, 10_000);
+        return Duration.ofMillis(OPERATION_TIMEOUT_MS + (searchesRow(a) ? ROW_SEARCH_MS : 0) + (settle == 0 ? 0 : settle + 3 * EDT_QUERY_MS));
+    }
+
+    /** row=Column=Value, or select by the text of a row. */
+    private static boolean searchesRow(Map<String, Object> a) {
+        return String.valueOf(a.get("row")).contains("=") || String.valueOf(a.get("index")).contains("=")
+                || "select".equals(a.get("op")) && a.get("value") != null;
+    }
+
+    /** A numeric argument within its limits; the endpoint reports values that are no number. */
+    private static long number(Map<String, Object> a, String name, long def, long min, long max) {
+        Object v = a.get(name);
+        try {
+            long n = v == null ? def : v instanceof Number ? ((Number) v).longValue() : Long.parseLong(String.valueOf(v).trim());
+            return Math.max(min, Math.min(max, n));
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
+    private static String body(HttpResponse<String> r) throws HttpFailure {
         if (r.statusCode() >= 400) {
             throw failure(r.statusCode(), r.body());
         }
         return r.body();
     }
 
-    /** Turns an error body into an HttpFailure that carries the stable SwingPilot error code. */
+    /**
+     * Turns an error body into an HttpFailure that carries the stable SwingPilot error code. The {@code details}
+     * (candidates of an ambiguous selector, hints) follow as JSON, because they tell the agent how to fix the call.
+     */
     static HttpFailure failure(int status, String body) {
         String code = null;
         String message = null;
@@ -180,6 +274,9 @@ final class EndpointClient {
             Map<String, Object> e = Results.asMap(Json.parse(body));
             code = Results.str(e.get("code"));
             message = Results.str(e.get("error"));
+            if (message != null && e.get("details") instanceof Map && !((Map<?, ?>) e.get("details")).isEmpty()) {
+                message += "\ndetails: " + Json.write(e.get("details"));
+            }
         } catch (RuntimeException ignored) {
             // not a JSON error body, fall back to the raw text
         }

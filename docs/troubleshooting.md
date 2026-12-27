@@ -5,6 +5,16 @@
 - `swingpilot.port` / `SWINGPILOT_PORT` must be set; without it the endpoint stays off.
 - Check the stderr line `[swingpilot] listening on ...` or `could not start on port ...`.
 - A port can only be used once. Use `port=0` to let the JVM pick one in tests, or a free port.
+- *Unreleased:* if the port is busy, the Java agent tries again for 10 seconds, so that an application that restarts
+  itself gets its port back. `could not start` appears only after that. `SwingPilotServer.start` in library mode tries
+  once.
+- An invalid pattern in `swingpilot.deny` or `swingpilot.sensitive`, or a `ref=` or `uid=` pattern, stops the start on
+  purpose. The message names the pattern.
+
+## `Cannot reach the app` right after the start
+
+The application has not opened the endpoint yet. Call `swing_wait_for_window` first; it keeps waiting while the
+endpoint is not reachable or the event thread is busy (`EDT_TIMEOUT`). Other tools fail at once.
 
 ## `swing_health` says `UNAUTHORIZED`
 
@@ -24,7 +34,17 @@ and use [SSH stdio](remote-access.md); a reverse proxy must rewrite `Host` to `1
 - Call `swing_get_view` or `swing_find` and use a `ref` or `uid` from the current state.
 - Refs are positional and can change when a popup/dialog opens; `uid` is stable for the component's lifetime.
 - The error details contain candidate components; use `nth=` or a more specific selector.
-- Older applications often do not call `setName()`; use `label=`, `text=`, `tooltip=` or `accessibility`.
+- Older applications often do not call `setName()`; use `label=`, `text=`, `tooltip=` or `accessible=`.
+- While a modal dialog is open, its components match first. `blockedBy` in an answer means that the target is behind
+  the dialog.
+
+## A table row is not found, or `TABLE_TOO_SLOW`
+
+- `row=Code=SP01` compares the text that the table shows and finds only rows that are loaded.
+  `swing_table action=rows where=Code=SP01` scrolls through the whole table.
+- If `matchesComplete` is `false`, the search ran out of time. Continue with `from=<first unsearched row>`.
+- `TABLE_TOO_SLOW` means that the search for the row took more than 20 seconds. Use the row index, or filter the table
+  in the application first.
 
 ## The action answers `pending`
 
@@ -34,8 +54,8 @@ dialog first; otherwise wait and read the UI (`swing_idle`, `swing_get_view`, sc
 
 ## A text field does not commit
 
-Legacy bindings often write on ENTER or focus loss. Use `swing_set_text` or `swing_type` with `commit=true`, or
-send `swing_press_key key=ENTER` afterwards.
+Legacy bindings often write on ENTER or focus loss. Use `swing_set_text` or `swing_type` with `commit=enter`,
+`commit=focus` or `commit=tab`; `tab` needs a focused window.
 
 ## A window action reports done but the window is still open
 
@@ -47,11 +67,24 @@ Check `stillOpen` in the response of `swing_window action=close`, `accept` or `d
 `swing_exec` is opt-in: set `SWINGPILOT_EXEC=true` in the MCP server environment. The direct HTTP `/exec`
 endpoint still reaches every operation when the endpoint itself is reachable.
 
+## Recording user input does not start
+
+- `too old for source=user`: the application runs with an older `swingpilot-agent.jar`. This needs a build from the
+  current source.
+- `READ_ONLY`: the endpoint is read-only. `FORBIDDEN`: `swingpilot.recorder` is switched off.
+- `CONFLICT`: the application already has a recording. Stop or discard it; this also works after a restart of the MCP
+  server.
+
+## A replay stops before the first step
+
+The plan needs a variable that was not given, or it contains `clicks` or `settleMs` outside the allowed range. The
+message names it. See [Record and replay](record-replay.md#replay).
+
 ## Audit log
 
 - No file is created unless `swingpilot.auditFile` / `SWINGPILOT_AUDIT_FILE` is set.
 - The endpoint writes JSONL lines for write requests and errors; a failure is reported once on stderr.
-- Tokens, request bodies, `text` and `value` parameters are intentionally not logged.
+- Tokens, request bodies, `text` and `value` parameters are intentionally not logged. Selectors are.
 - The file rotates to `<name>.1` when it exceeds 8 MiB.
 
 ## Remote SSH

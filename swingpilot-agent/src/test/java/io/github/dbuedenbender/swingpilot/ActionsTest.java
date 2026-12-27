@@ -31,10 +31,17 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JRadioButton;
+import javax.swing.JTable;
 import javax.swing.KeyStroke;
+import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerDateModel;
 import javax.swing.SpinnerListModel;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.table.AbstractTableModel;
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.DefaultTreeCellRenderer;
+import javax.swing.tree.DefaultTreeModel;
+import javax.swing.tree.TreeSelectionModel;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -322,6 +329,14 @@ public class ActionsTest {
         });
     }
 
+    private String sortKeys() {
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        for (javax.swing.RowSorter.SortKey key : f.table.getRowSorter().getSortKeys()) {
+            keys.add(key.getColumn() + " " + key.getSortOrder());
+        }
+        return keys.toString();
+    }
+
     @Test
     public void tableCellEditSortAndSelect() {
         f.table.setAutoCreateRowSorter(true);
@@ -332,7 +347,12 @@ public class ActionsTest {
                 TableOps.edit(f.table, params("row", "1", "column", "Paid", "value", "true"));
                 TableOps.sort(f.table, params("column", "Order", "order", "descending"));
                 assertEquals("#1002", CellText.cellText(f.table, 0, 0));
+                TableOps.sort(f.table, params("column", "Qty"));
+                assertEquals("like clicks on the headers", "[1 ASCENDING, 0 DESCENDING]", sortKeys());
+                TableOps.sort(f.table, params("column", "Order"));
+                assertEquals("[0 ASCENDING, 1 ASCENDING]", sortKeys());
                 TableOps.sort(f.table, params("column", "0", "order", "UNSORTED"));
+                assertEquals("[]", sortKeys());
                 TableOps.select(f.table, params("row", "1", "column", "Qty"));
                 TableOps.scroll(f.table, params("row", "0"));
             }
@@ -456,7 +476,7 @@ public class ActionsTest {
             }
         });
         assertFalse(DenyList.isEmpty());
-        for (String bad : new String[]{"#css", "ref=JFrame[0]"}) {
+        for (String bad : new String[]{"#css", "ref=JFrame[0]", "uid=12", " uid=12"}) {
             try {
                 DenyList.setDenyPatterns(Collections.singletonList(bad));
                 fail(bad);
@@ -490,5 +510,386 @@ public class ActionsTest {
             p.put(kv[i], kv[i + 1]);
         }
         return p;
+    }
+
+    @Test
+    public void selectAllAndTreeRows() {
+        edt(new Body() {
+            @Override
+            public void run() {
+                Actions.selectAll(f.list);
+                Actions.selectAll(f.table);
+                Actions.selectAll(f.tree);
+                assertEquals(3, f.list.getSelectedIndices().length);
+                assertEquals(2, f.table.getSelectedRowCount());
+                assertEquals(3, f.tree.getSelectionCount());
+                Actions.selectRows(f.tree, "2,0");
+                int[] rows = f.tree.getSelectionRows();
+                Arrays.sort(rows);
+                assertEquals("[0, 2]", Arrays.toString(rows));
+                javax.swing.JList<String> empty = new javax.swing.JList<>();
+                Actions.selectAll(empty);
+                assertTrue(empty.isSelectionEmpty());
+            }
+        });
+        fails("UNSUPPORTED_NODE", new Body() {
+            @Override
+            public void run() {
+                Actions.selectAll(f.saveButton);
+            }
+        });
+        fails("UNSUPPORTED_NODE", new Body() {
+            @Override
+            public void run() {
+                Actions.selectRows(f.saveButton, "0");
+            }
+        });
+    }
+
+    @Test
+    public void aRefusedSelectionKeepsTheOldOne() {
+        edt(new Body() {
+            @Override
+            public void run() {
+                f.table.setRowSelectionInterval(1, 1);
+                f.tree.setSelectionRow(1);
+            }
+        });
+        fails("ROW_NOT_FOUND", new Body() {
+            @Override
+            public void run() {
+                Actions.selectRows(f.table, "0,9");
+            }
+        });
+        fails("ROW_NOT_FOUND", new Body() {
+            @Override
+            public void run() {
+                Actions.selectRows(f.tree, "0,9");
+            }
+        });
+        fails("BAD_REQUEST", new Body() {
+            @Override
+            public void run() {
+                Actions.selectRows(f.table, ",");
+            }
+        });
+        edt(new Body() {
+            @Override
+            public void run() {
+                assertEquals("[1]", Arrays.toString(f.table.getSelectedRows()));
+                assertEquals("[1]", Arrays.toString(f.tree.getSelectionRows()));
+                f.list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+                f.table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+                f.tree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
+                f.list.setSelectedIndex(1);
+            }
+        });
+        fails("INVALID_VALUE", new Body() {
+            @Override
+            public void run() {
+                Actions.selectAll(f.list);
+            }
+        });
+        fails("INVALID_VALUE", new Body() {
+            @Override
+            public void run() {
+                Actions.selectAll(f.table);
+            }
+        });
+        fails("INVALID_VALUE", new Body() {
+            @Override
+            public void run() {
+                Actions.selectAll(f.tree);
+            }
+        });
+        fails("INVALID_VALUE", new Body() {
+            @Override
+            public void run() {
+                Actions.selectRows(f.list, "0,1");
+            }
+        });
+        fails("INVALID_VALUE", new Body() {
+            @Override
+            public void run() {
+                Actions.selectRows(f.tree, "0,1");
+            }
+        });
+        edt(new Body() {
+            @Override
+            public void run() {
+                assertEquals(1, f.list.getSelectedIndex());
+                Actions.selectRows(f.list, "2");
+                assertEquals(2, f.list.getSelectedIndex());
+            }
+        });
+    }
+
+    @Test
+    public void aSingleIntervalControlTakesOnlyAContiguousBlock() {
+        edt(new Body() {
+            @Override
+            public void run() {
+                f.list.setSelectionMode(ListSelectionModel.SINGLE_INTERVAL_SELECTION);
+                f.table.setSelectionMode(ListSelectionModel.SINGLE_INTERVAL_SELECTION);
+                f.tree.getSelectionModel().setSelectionMode(TreeSelectionModel.CONTIGUOUS_TREE_SELECTION);
+                Actions.selectRows(f.list, "2,1");
+                Actions.selectRows(f.table, "0,1");
+                Actions.selectRows(f.tree, "1,2");
+                assertEquals("[1, 2]", Arrays.toString(f.list.getSelectedIndices()));
+                assertEquals(2, f.table.getSelectedRowCount());
+                assertEquals(2, f.tree.getSelectionCount());
+            }
+        });
+        fails("INVALID_VALUE", new Body() {
+            @Override
+            public void run() {
+                Actions.selectRows(f.list, "0,2");
+            }
+        });
+        fails("INVALID_VALUE", new Body() {
+            @Override
+            public void run() {
+                Actions.selectRows(f.tree, "0,2");
+            }
+        });
+        edt(new Body() {
+            @Override
+            public void run() {
+                assertEquals("[1, 2]", Arrays.toString(f.list.getSelectedIndices()));
+                Actions.selectAll(f.list);
+                assertEquals(3, f.list.getSelectedIndices().length);
+            }
+        });
+    }
+
+    @Test
+    public void selectReadsNoMoreEntriesThanItNeeds() {
+        final java.util.Set<Integer> read = new java.util.TreeSet<>();
+        final JTable table = new JTable(new AbstractTableModel() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public int getRowCount() {
+                return 500;
+            }
+
+            @Override
+            public int getColumnCount() {
+                return 1;
+            }
+
+            @Override
+            public Object getValueAt(int row, int column) {
+                read.add(row);
+                return "R" + row;
+            }
+        });
+        edt(new Body() {
+            @Override
+            public void run() {
+                Actions.select(table, null, "400");
+                assertEquals(400, table.getSelectedRow());
+                assertTrue("rows read: " + read, read.isEmpty());
+                Actions.select(table, "R3", null);
+                assertEquals(3, table.getSelectedRow());
+                assertEquals("[0, 1, 2, 3]", read.toString());
+            }
+        });
+        fails("ROW_NOT_FOUND", new Body() {
+            @Override
+            public void run() {
+                Actions.select(table, null, "500");
+            }
+        });
+        fails("ROW_NOT_FOUND", new Body() {
+            @Override
+            public void run() {
+                Actions.select(table, "R500", null);
+            }
+        });
+        fails("ITEM_NOT_FOUND", new Body() {
+            @Override
+            public void run() {
+                Actions.select(f.list, null, "3");
+            }
+        });
+        fails("ITEM_NOT_FOUND", new Body() {
+            @Override
+            public void run() {
+                Actions.select(f.country, null, "-1");
+            }
+        });
+        fails("TABLE_TOO_SLOW", new Body() {
+            @Override
+            public void run() {
+                Actions.selectRow(table, "R9", null, new RowSearch(System.nanoTime() - 1));
+            }
+        });
+        edt(new Body() {
+            @Override
+            public void run() {
+                assertEquals("a search that ran out of time changes nothing", 3, table.getSelectedRow());
+            }
+        });
+    }
+
+    @Test
+    public void aHiddenRootIsNoTreeItem() {
+        edt(new Body() {
+            @Override
+            public void run() {
+                f.tree.setRootVisible(false);
+                f.tree.clearSelection();
+            }
+        });
+        fails("TREE_ITEM_NOT_FOUND", new Body() {
+            @Override
+            public void run() {
+                Actions.select(f.tree, "Root", null);
+            }
+        });
+        fails("TREE_ITEM_NOT_FOUND", new Body() {
+            @Override
+            public void run() {
+                Actions.setExpanded(f.tree, "Root", null, false);
+            }
+        });
+        fails("TREE_ITEM_NOT_FOUND", new Body() {
+            @Override
+            public void run() {
+                Actions.setExpanded(f.tree, "Root > ", null, false);
+            }
+        });
+        edt(new Body() {
+            @Override
+            public void run() {
+                assertTrue(f.tree.isSelectionEmpty());
+                assertEquals(2, f.tree.getRowCount());
+                Actions.setExpanded(f.tree, "Child", null, false);
+                Actions.select(f.tree, "Root > Child > Leaf", null);
+                assertEquals("Leaf", f.tree.getSelectionPath().getLastPathComponent().toString());
+                // a node below the hidden root may have its name
+                DefaultTreeModel model = (DefaultTreeModel) f.tree.getModel();
+                model.insertNodeInto(new DefaultMutableTreeNode("Root"), (DefaultMutableTreeNode) model.getRoot(), 1);
+                Actions.setExpanded(f.tree, "Child", null, false);
+                Actions.select(f.tree, "Root", null);
+                assertEquals(2, f.tree.getSelectionPath().getPathCount());
+            }
+        });
+    }
+
+    @Test
+    public void hiddenTreeItemsAreFoundByWhatTheRendererShows() {
+        edt(new Body() {
+            @Override
+            public void run() {
+                f.tree.setCellRenderer(new DefaultTreeCellRenderer() {
+                    private static final long serialVersionUID = 1L;
+
+                    @Override
+                    public java.awt.Component getTreeCellRendererComponent(javax.swing.JTree tree, Object value, boolean selected,
+                            boolean expanded, boolean leaf, int row, boolean focus) {
+                        super.getTreeCellRendererComponent(tree, value, selected, expanded, leaf, row, focus);
+                        setText("<" + value + ">");
+                        return this;
+                    }
+                });
+                Actions.treeAction(f.tree, params("action", "collapseAll"));
+                Actions.select(f.tree, "<Leaf>", null);
+                assertEquals("Leaf", f.tree.getSelectionPath().getLastPathComponent().toString());
+                Actions.treeAction(f.tree, params("action", "collapseAll"));
+                Actions.select(f.tree, "<Child> > <Leaf>", null);
+                assertEquals("Leaf", f.tree.getSelectionPath().getLastPathComponent().toString());
+                Actions.treeAction(f.tree, params("action", "collapseAll"));
+                Actions.select(f.tree, "Leaf", null);
+                assertEquals("Leaf", f.tree.getSelectionPath().getLastPathComponent().toString());
+            }
+        });
+    }
+
+    @Test
+    public void expandAnswersWhatHappened() {
+        edt(new Body() {
+            @Override
+            public void run() {
+                Map<String, Object> child = Actions.setExpanded(f.tree, "Child", null, false);
+                assertEquals("Child", child.get("item"));
+                assertEquals(false, child.get("expanded"));
+                assertEquals(2, child.get("visibleRows"));
+                assertFalse(child.containsKey("warning"));
+                Map<String, Object> leaf = Actions.treeAction(f.tree, params("action", "expand", "value", "Leaf"));
+                assertEquals(false, leaf.get("expanded"));
+                assertTrue(leaf.toString(), String.valueOf(leaf.get("warning")).startsWith("NO_CHILDREN"));
+                assertTrue(Actions.treeAction(f.tree, params("action", "expandAll")).isEmpty());
+            }
+        });
+        final javax.swing.event.TreeWillExpandListener veto = new javax.swing.event.TreeWillExpandListener() {
+            @Override
+            public void treeWillExpand(javax.swing.event.TreeExpansionEvent e) throws javax.swing.tree.ExpandVetoException {
+                throw new javax.swing.tree.ExpandVetoException(e);
+            }
+
+            @Override
+            public void treeWillCollapse(javax.swing.event.TreeExpansionEvent e) throws javax.swing.tree.ExpandVetoException {
+                throw new javax.swing.tree.ExpandVetoException(e);
+            }
+        };
+        edt(new Body() {
+            @Override
+            public void run() {
+                f.tree.addTreeWillExpandListener(veto);
+            }
+        });
+        fails("ACTION_FAILED", new Body() {
+            @Override
+            public void run() {
+                Actions.setExpanded(f.tree, "Child", null, false);
+            }
+        });
+        edt(new Body() {
+            @Override
+            public void run() {
+                f.tree.removeTreeWillExpandListener(veto);
+                Actions.setExpanded(f.tree, "Child", null, false);
+                f.tree.addTreeWillExpandListener(veto);
+            }
+        });
+        fails("ACTION_FAILED", new Body() {
+            @Override
+            public void run() {
+                Actions.setExpanded(f.tree, "Child", null, true);
+            }
+        });
+    }
+
+    @Test
+    public void aNodeThatLoadsItsChildrenOnExpansionExpands() {
+        final DefaultMutableTreeNode root = new DefaultMutableTreeNode("Root");
+        final DefaultMutableTreeNode lazy = new DefaultMutableTreeNode("Lazy");
+        root.add(lazy);
+        final DefaultTreeModel model = new DefaultTreeModel(root, true);
+        final javax.swing.JTree tree = new javax.swing.JTree(model);
+        tree.addTreeWillExpandListener(new javax.swing.event.TreeWillExpandListener() {
+            @Override
+            public void treeWillExpand(javax.swing.event.TreeExpansionEvent e) {
+                if (lazy.getChildCount() == 0) {
+                    model.insertNodeInto(new DefaultMutableTreeNode("Loaded", false), lazy, 0);
+                }
+            }
+
+            @Override
+            public void treeWillCollapse(javax.swing.event.TreeExpansionEvent e) {
+                // nothing to load
+            }
+        });
+        edt(new Body() {
+            @Override
+            public void run() {
+                Map<String, Object> r = Actions.setExpanded(tree, "Lazy", null, true);
+                assertEquals(true, r.get("expanded"));
+                assertEquals(3, r.get("visibleRows"));
+                assertFalse(r.containsKey("warning"));
+            }
+        });
     }
 }

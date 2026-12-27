@@ -18,7 +18,6 @@ package io.github.dbuedenbender.swingpilot.mcp;
 
 import io.github.dbuedenbender.swingpilot.internal.Json;
 
-import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -69,7 +68,7 @@ final class Replayer {
         Map<String, Object> plan = Results.asMap(Json.parse(Plan.read(path)));
         Object rawVersion = plan.get("planVersion");
         if (rawVersion != null && (!(rawVersion instanceof Number)
-                || ((Number) rawVersion).intValue() != Plan.VERSION)) {
+                || ((Number) rawVersion).doubleValue() != Plan.VERSION)) {
             return planError("Plan " + path.getFileName() + " has unsupported planVersion " + rawVersion
                     + " (this server supports " + Plan.VERSION + ")");
         }
@@ -78,12 +77,18 @@ final class Replayer {
             return planError("Plan " + path.getFileName() + " has no steps array");
         }
         List<?> steps = (List<?>) rawSteps;
-        boolean stopOnError = !Boolean.FALSE.equals(a.get("stopOnError"));
-        boolean screenshotOnFailure = Boolean.TRUE.equals(a.get("screenshotOnFailure"));
+        validateSteps(steps);
+        String limits = exceededLimits(steps);
+        if (limits != null) {
+            return planError("Plan " + path.getFileName() + " cannot run: " + limits);
+        }
+        boolean stopOnError = boolArg(a, "stopOnError", true);
+        boolean screenshotOnFailure = boolArg(a, "screenshotOnFailure", false);
         int retries = a.get("retries") instanceof Number ? ((Number) a.get("retries")).intValue() : 0;
         retries = Math.max(0, Math.min(10, retries));
         Map<String, Object> variables = a.get("variables") instanceof Map
                 ? new LinkedHashMap<>(Results.asMap(a.get("variables"))) : new LinkedHashMap<>();
+        variables.values().removeIf(java.util.Objects::isNull); // null is no value; it would be typed as "null"
         // without this a replay would type the literal placeholder into the password field
         List<String> missing = new ArrayList<>();
         if (plan.get("secrets") instanceof List) {
@@ -108,8 +113,9 @@ final class Replayer {
                     + String.join(", ", unknown) + ". Pass them with swing_replay variables={\"" + unknown.iterator().next()
                     + "\": \"...\"} or --var " + unknown.iterator().next() + "=...");
         }
-        boolean listSteps = Boolean.TRUE.equals(a.get("listSteps"));
-        boolean dryRun = Boolean.TRUE.equals(a.get("dryRun"));
+        SecretText secrets = SecretText.forOutput(secretValues(plan, steps, variables));
+        boolean listSteps = boolArg(a, "listSteps", false);
+        boolean dryRun = boolArg(a, "dryRun", false);
         if (listSteps || dryRun) {
             Map<String, Object> structured = new LinkedHashMap<>();
             structured.put("status", "PASS");
@@ -119,7 +125,12 @@ final class Replayer {
                 StringBuilder list = new StringBuilder();
                 for (int i = 0; i < steps.size(); i++) {
                     Map<?, ?> step = Results.asMap(steps.get(i));
-                    list.append(i + 1).append(' ').append(Results.str(step.get("tool"))).append('\n');
+                    list.append(i + 1).append(' ').append(Results.str(step.get("tool")));
+                    Object selector = step.get("args") instanceof Map ? ((Map<?, ?>) step.get("args")).get("selector") : null;
+                    if (selector != null) {
+                        list.append(' ').append(selector);
+                    }
+                    list.append('\n');
                 }
                 return Results.text(list.toString(), structured);
             }
@@ -162,6 +173,12 @@ final class Replayer {
                 if (!Boolean.TRUE.equals(result.get("isError"))) {
                     break;
                 }
+                if (attempt < retries && BatchTools.changesUi(tool, args)
+                        && !BatchTools.notStarted(tool, args, Results.textOf(result))) {
+                    result = Results.toolError(Results.textOf(result)
+                            + "\nNot retried: this error does not prove that the step did not run.");
+                    break;
+                }
                 if (attempt < retries) {
                     Thread.sleep(200);
                 }
@@ -169,7 +186,7 @@ final class Replayer {
             boolean failedStep = result == null || Boolean.TRUE.equals(result.get("isError"));
             if (failedStep) {
                 failed++;
-                String detail = result == null ? "no result" : Results.textOf(result);
+                String detail = result == null ? "no result" : secrets.replace(Results.textOf(result));
                 failures.append("  step ").append(i + 1).append(' ').append(tool).append(": ").append(detail).append('\n');
                 Map<String, Object> failure = new LinkedHashMap<>();
                 failure.put("step", i + 1);
@@ -202,7 +219,7 @@ final class Replayer {
                 Files.createDirectories(reportPath.getParent());
             }
             String reportXml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-                    + "<testsuite name=\"swingpilot\" tests=\"" + steps.size() + "\" failures=\"" + failed + "\">\n"
+                    + "<testsuite name=\"swingpilot\" tests=\"" + (passed + failed) + "\" failures=\"" + failed + "\">\n"
                     + report + "</testsuite>\n";
             Files.writeString(reportPath, reportXml, java.nio.charset.StandardCharsets.UTF_8);
         }
@@ -217,6 +234,105 @@ final class Replayer {
         structured.put("durationMs", duration);
         structured.put("failures", failureDetails);
         return failed == 0 ? Results.text(summary, structured) : Results.toolError(summary + "\n" + failures, structured);
+    }
+
+    private static boolean boolArg(Map<String, Object> a, String name, boolean def) {
+        if (a.get(name) == null) {
+            return def;
+        }
+        Boolean value = Results.bool(a.get(name));
+        if (value != null) {
+            return value;
+        }
+        throw new RpcError(-32602, name + " must be true or false");
+    }
+
+    /** Rejects malformed steps before the first one runs, also for dryRun and listSteps. */
+    private static void validateSteps(List<?> steps) {
+        for (int i = 0; i < steps.size(); i++) {
+            if (!(steps.get(i) instanceof Map)) {
+                throw new RpcError(-32602, "Invalid plan: step " + (i + 1) + " must be an object");
+            }
+            Map<?, ?> step = (Map<?, ?>) steps.get(i);
+            if (!(step.get("tool") instanceof String) || ((String) step.get("tool")).isBlank()) {
+                throw new RpcError(-32602, "Invalid plan: step " + (i + 1) + " has no tool name");
+            }
+            if (step.get("args") != null && !(step.get("args") instanceof Map)) {
+                throw new RpcError(-32602, "Invalid plan: args of step " + (i + 1) + " must be an object");
+            }
+        }
+    }
+
+    /** Values that agents up to 0.3.0 clamped and newer ones reject; found here, no step has run yet. */
+    private static String exceededLimits(List<?> steps) {
+        for (int i = 0; i < steps.size(); i++) {
+            Map<?, ?> step = (Map<?, ?>) steps.get(i);
+            Map<String, Object> args = step.get("args") == null ? Map.of() : Results.asMap(step.get("args"));
+            String tool = String.valueOf(step.get("tool"));
+            boolean exec = "swing_exec".equals(tool);
+            Map<String, Object> values = exec && args.get("args") instanceof Map ? Results.asMap(args.get("args")) : args;
+            String op = String.valueOf(args.get(exec ? "op" : "action"));
+            boolean clicks = "swing_click".equals(tool) || "swing_table".equals(tool) && "click".equals(op)
+                    || exec && List.of("click", "tableClick").contains(op);
+            String problem = clicks ? outside(values, "clicks", 1, 3) : null;
+            if (problem == null && BatchTools.changesUi(tool, args)) {
+                problem = outside(values, "settleMs", Double.NEGATIVE_INFINITY, 10_000);
+            }
+            if (problem != null) {
+                return "step " + (i + 1) + " (" + tool + ") has " + problem + ". Up to version 0.3.0 such a value was "
+                        + "silently limited; it is an error now. Correct it in the plan.";
+            }
+        }
+        return null;
+    }
+
+    private static String outside(Map<String, Object> args, String name, double min, double max) {
+        double value;
+        try {
+            value = Double.parseDouble(String.valueOf(args.get(name)).trim());
+        } catch (NumberFormatException e) {
+            return null; // absent, a variable, or malformed, which the endpoint reports
+        }
+        if (value >= min && value <= max) {
+            return null;
+        }
+        return name + "=" + SecretText.textOf(value) + ", but " + (value > max ? "at most " + (int) max : "at least " + (int) min)
+                + " is allowed";
+    }
+
+    /** Variable name per value: the secrets of the plan and the variables in steps marked sensitive. */
+    private static Map<String, String> secretValues(Map<String, Object> plan, List<?> steps, Map<String, Object> variables) {
+        Set<String> names = new LinkedHashSet<>();
+        if (plan.get("secrets") instanceof List) {
+            for (Object secret : (List<?>) plan.get("secrets")) {
+                names.add(String.valueOf(secret));
+            }
+        }
+        collectSensitive(steps, names);
+        Map<String, String> values = new LinkedHashMap<>();
+        for (String name : names) {
+            if (variables.get(name) != null) {
+                values.putIfAbsent(String.valueOf(variables.get(name)), name);
+            }
+        }
+        return values;
+    }
+
+    private static void collectSensitive(Object value, Set<String> names) {
+        if (value instanceof Map) {
+            Map<?, ?> map = (Map<?, ?>) value;
+            if (Boolean.TRUE.equals(Results.bool(map.get("sensitive")))) {
+                collectUnknownPlaceholders(map.get("text"), Set.of(), names);
+                collectUnknownPlaceholders(map.get("value"), Set.of(), names);
+            }
+            for (Object nested : map.values()) {
+                collectSensitive(nested, names);
+            }
+        } else if (value instanceof List) {
+            for (Object nested : (List<?>) value) {
+                collectSensitive(nested, names);
+            }
+        }
     }
 
     private static Map<String, Object> planError(String message) {
@@ -278,16 +394,12 @@ final class Replayer {
 
     private static void saveFailureScreenshot(Map<String, Object> args, String file, String base) {
         try {
-            HttpResponse<byte[]> response = EndpointClient.http().send(
-                    EndpointClient.request("/screenshot", ToolHandlers.withSelector(args, "window"), false, base),
-                    HttpResponse.BodyHandlers.ofByteArray());
-            if (response.statusCode() == 200) {
-                Path path = ToolPolicy.writablePath(file);
-                if (path.getParent() != null) {
-                    Files.createDirectories(path.getParent());
-                }
-                Files.write(path, response.body());
+            byte[] png = failureScreenshot(args, base);
+            Path path = ToolPolicy.writablePath(file);
+            if (path.getParent() != null) {
+                Files.createDirectories(path.getParent());
             }
+            Files.write(path, png);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt(); // the next sleep ends the cancelled replay
         } catch (Exception ignored) {
@@ -295,8 +407,23 @@ final class Replayer {
         }
     }
 
+    /** The component of the failed step; if it is gone, its window; if that is gone too, the focused window. */
+    private static byte[] failureScreenshot(Map<String, Object> args, String base) throws Exception {
+        HttpFailure failure = null;
+        for (Map<String, Object> target : new LinkedHashSet<>(List.of(ToolHandlers.withSelector(args, "window"),
+                ToolHandlers.pick(args, "window"), Map.<String, Object>of()))) {
+            try {
+                return ImageTools.capture(target, base);
+            } catch (HttpFailure e) {
+                failure = e;
+            }
+        }
+        throw failure;
+    }
+
+    /** Escapes an attribute value; control characters are not allowed in XML 1.0, not even escaped. */
     private static String xml(String value) {
-        return value == null ? "" : value.replace("&", "&amp;").replace("<", "&lt;")
+        return value == null ? "" : value.replaceAll("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]", "?").replace("&", "&amp;").replace("<", "&lt;")
                 .replace(">", "&gt;").replace("\"", "&quot;");
     }
 }

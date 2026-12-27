@@ -27,6 +27,7 @@ import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
 import javax.swing.JList;
 import javax.swing.JMenu;
 import javax.swing.JProgressBar;
@@ -52,19 +53,24 @@ final class TreeInfo {
     }
 
     static Map<String, Object> tree(Component c, boolean full, int depth, int maxDepth) {
-        return tree(c, full, depth, maxDepth, new int[]{0}, Integer.MAX_VALUE, new boolean[]{false});
+        return tree(c, full, depth, maxDepth, new int[]{0}, Integer.MAX_VALUE, new boolean[2]);
     }
 
-    /** Tree with a node budget; sets {@code truncated} on the node where the budget or depth ends. */
+    /** Tree with a node budget; sets {@code truncated} on the node where the budget or depth ends, and
+     * {@code nodeLimit} on the root when the budget was the reason. */
     static Map<String, Object> treeLimited(Component c, boolean full, int maxDepth, int maxNodes) {
-        boolean[] truncated = new boolean[]{false};
+        boolean[] truncated = new boolean[2];
         Map<String, Object> root = tree(c, full, 0, maxDepth, new int[]{0}, Math.max(1, maxNodes), truncated);
         if (truncated[0]) {
             root.put("truncated", true);
         }
+        if (truncated[1]) {
+            root.put("nodeLimit", Math.max(1, maxNodes));
+        }
         return root;
     }
 
+    /** {@code truncated}: [0] anything was left out, [1] because of {@code maxNodes}. */
     private static Map<String, Object> tree(Component c, boolean full, int depth, int maxDepth,
             int[] count, int maxNodes, boolean[] truncated) {
         count[0]++;
@@ -74,6 +80,7 @@ final class TreeInfo {
             if (!kids.isEmpty()) {
                 m.put("truncated", true);
                 truncated[0] = true;
+                truncated[1] |= depth < maxDepth;
             }
             return m;
         }
@@ -83,6 +90,7 @@ final class TreeInfo {
                 if (count[0] >= maxNodes) {
                     m.put("truncated", true);
                     truncated[0] = true;
+                    truncated[1] = true;
                     break;
                 }
                 list.add(tree(k, full, depth + 1, maxDepth, count, maxNodes, truncated));
@@ -206,6 +214,10 @@ final class TreeInfo {
             if (c instanceof JComponent && ((JComponent) c).getToolTipText() != null) {
                 m.put("tooltip", ((JComponent) c).getToolTipText());
             }
+            String accessibleName = NodeInfo.ownAccessibleName(c);
+            if (accessibleName != null) {
+                m.put("accessibleName", accessibleName);
+            }
             m.put("disabled", !c.isEnabled());
             m.put("focused", c.isFocusOwner());
             out.add(m);
@@ -240,11 +252,16 @@ final class TreeInfo {
         return false;
     }
 
-    private static boolean interesting(Component c) {
+    static boolean interesting(Component c) {
         if (c.getName() != null && !(c instanceof Window) && !(c instanceof JRootPane) && !rootPanePartName(c.getName())) {
             return true;
         }
         if (borderTitle(c) != null) {
+            return true;
+        }
+        // custom painted components often have nothing but an accessible name
+        if (c instanceof JComponent && !(c instanceof JRootPane) && !(c instanceof JLayeredPane)
+                && !(c instanceof JViewport) && !(c instanceof JScrollPane) && NodeInfo.ownAccessibleName(c) != null) {
             return true;
         }
         if (c instanceof JLabel) {

@@ -17,6 +17,7 @@
 package io.github.dbuedenbender.swingpilot;
 
 import java.awt.Component;
+import java.awt.Dialog;
 import java.awt.EventQueue;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,6 +26,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Runs component work on the event dispatch thread and waits for it with a timeout. Swing components are
@@ -53,11 +55,13 @@ final class Edt {
         EventQueue.invokeLater(new Runnable() {
             @Override
             public void run() {
+                boolean previous = InputOrigin.enterTask();
                 try {
                     result[0] = task.call();
                 } catch (Throwable t) {
                     failure[0] = t;
                 } finally {
+                    InputOrigin.exitTask(previous);
                     done.countDown();
                 }
             }
@@ -117,15 +121,17 @@ final class Edt {
         EventQueue.invokeLater(new Runnable() {
             @Override
             public void run() {
+                boolean previous = InputOrigin.enterTask();
                 try {
                     result[0] = task.call();
                 } catch (Throwable t) {
                     failure[0] = t;
                     if (abandoned.get()) {
                         // the caller got "pending" and no longer waits; the failure would otherwise vanish
-                        System.err.println("[swingpilot] pending action failed later: " + t);
+                        System.err.println("[swingpilot] pending action failed later: " + describe(t));
                     }
                 } finally {
+                    InputOrigin.exitTask(previous);
                     done.countDown();
                 }
             }
@@ -152,6 +158,13 @@ final class Edt {
         @SuppressWarnings("unchecked")
         Map<String, Object> value = (Map<String, Object>) result[0];
         return value;
+    }
+
+    /** Without the message, which can quote the typed text. */
+    private static String describe(Throwable t) {
+        StackTraceElement[] stack = t.getStackTrace();
+        return (t instanceof SwingPilotException ? ((SwingPilotException) t).code : t.getClass().getName())
+                + (stack.length == 0 ? "" : " at " + stack[0]);
     }
 
     static final long DIALOG_QUERY_MS = 1000;
@@ -194,7 +207,10 @@ final class Edt {
      */
     static Map<String, Object> action(final String selector, final String within, final String nth,
             final boolean requireVisible, final boolean requireEnabled, final Action action) {
-        return interact(new Callable<Map<String, Object>>() {
+        // Set before the action starts, so a pending answer still names its target. A recording needs "redacted"
+        // to know that the text went into a password field.
+        final AtomicReference<Map<String, Object>> target = new AtomicReference<>();
+        Map<String, Object> answer = interact(new Callable<Map<String, Object>>() {
             @Override
             public Map<String, Object> call() throws Exception {
                 List<Component> all = Selectors.findAll(selector, within);
@@ -209,33 +225,70 @@ final class Edt {
                 if (all.size() > 1 && !disambiguated && strictSelectors()) {
                     Map<String, Object> details = new LinkedHashMap<>();
                     details.put("selector", selector);
-                    details.put("within", within);
-                    details.put("nth", nth);
+                    if (!Config.isBlank(within)) {
+                        details.put("within", within);
+                    }
                     details.put("matches", all.size());
                     details.put("candidates", Selectors.candidates(all, 5));
-                    details.put("hint", "Use a more specific selector, nth=<index>, or call swing_find to list them.");
+                    details.put("hint", "Use a more specific selector, nth=<index>, uid=<uid of a candidate>, or call swing_find to list them.");
                     throw new SwingPilotException(409, Codes.NODE_AMBIGUOUS, "Selector '" + selector + "' matches "
                             + all.size() + " components: " + Selectors.describe(all, 5)
                             + ". Use a more specific selector, nth=<index>, or call swing_find to list them.", details);
                 }
                 DenyList.checkDenied(selector, c);
+                target.set(pendingNode(c));
+                // before the action, which may close the dialog
+                Dialog blocker = Modality.blocker(Modality.windowOf(c));
                 action.run(c);
                 Map<String, Object> result = new LinkedHashMap<>();
                 result.put("status", "done");
-                result.put("node", NodeInfo.info(c));
+                result.put("node", target.get().containsKey("redacted") ? secretNode(c) : NodeInfo.info(c));
                 if (all.size() > 1 && !disambiguated) {
                     result.put("matches", all.size());
                     result.put("warning", "Selector matched " + all.size() + " components, used the first one. "
                             + "Add name=, text=, label=, within= or nth=<index> to be specific, or call swing_find.");
                 }
+                Modality.report(result, blocker);
                 return result;
             }
         });
+        if (target.get() != null && "pending".equals(answer.get("status"))) {
+            answer.put("node", target.get());
+        }
+        return answer;
+    }
+
+    static Map<String, Object> pendingNode(Component c) {
+        Map<String, Object> node = new LinkedHashMap<>();
+        node.put("type", Selectors.typeName(c));
+        node.put("ref", Selectors.path(c));
+        node.put("uid", ComponentRegistry.uid(c));
+        if (c.getName() != null) {
+            node.put("name", c.getName());
+        }
+        if (CellText.isSecretTarget(c)) {
+            node.put("redacted", true);
+        }
+        return node;
+    }
+
+    /** The action can take a cell editor out of its table; then nothing shows any more that its text is a password. */
+    private static Map<String, Object> secretNode(Component c) {
+        Map<String, Object> node = NodeInfo.info(c);
+        if (!Boolean.TRUE.equals(node.get("redacted"))) {
+            if (node.containsKey("text")) {
+                node.put("text", CellText.MASK);
+            }
+            for (String key : new String[]{"value", "accessibleName", "items", "selectedItems"}) {
+                node.remove(key);
+            }
+            node.put("redacted", true);
+        }
+        return node;
     }
 
     static boolean strictSelectors() {
-        String v = Config.get("swingpilot.strictSelectors", "SWINGPILOT_STRICT");
-        return Boolean.parseBoolean(v == null ? null : v.trim());
+        return Config.isTrue("swingpilot.strictSelectors", "SWINGPILOT_STRICT");
     }
 
     /** Waits until the EDT has processed what was queued when the call arrived. */
@@ -252,12 +305,15 @@ final class Edt {
     }
 
     private static <T> T call(Callable<T> task) {
+        boolean previous = InputOrigin.enterTask();
         try {
             return task.call();
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
             throw new RuntimeException(e);
+        } finally {
+            InputOrigin.exitTask(previous);
         }
     }
 

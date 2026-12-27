@@ -29,6 +29,7 @@ import javax.swing.AbstractButton;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JColorChooser;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JFormattedTextField;
@@ -148,7 +149,7 @@ final class NodeInfo {
         }
         AccessibleContext ac = c.getAccessibleContext();
         if (ac != null) {
-            if (ac.getAccessibleName() != null && !ac.getAccessibleName().isEmpty() && !(c instanceof JPasswordField)) {
+            if (ac.getAccessibleName() != null && !ac.getAccessibleName().isEmpty() && !CellText.isSecretField(c)) {
                 m.put("accessibleName", ac.getAccessibleName());
             }
             if (ac.getAccessibleDescription() != null && !ac.getAccessibleDescription().isEmpty()) {
@@ -181,8 +182,10 @@ final class NodeInfo {
 
     /** Text of buttons, labels and text components; a password field gets {@code ***} and {@code redacted}. */
     static void putText(Component c, Map<String, Object> m) {
-        if (c instanceof JPasswordField) {
-            m.put("text", CellText.MASK);
+        if (CellText.isSecretField(c)) {
+            if (c instanceof JLabel || c instanceof JTextComponent) {
+                m.put("text", CellText.MASK);
+            }
             m.put("redacted", true);
         } else if (c instanceof AbstractButton || c instanceof JLabel || c instanceof JTextComponent) {
             m.put("text", Selectors.textOf(c));
@@ -207,6 +210,27 @@ final class NodeInfo {
         m.put("icon", info);
     }
 
+    /**
+     * The accessible name when it says more than the other texts of the component. Swing falls back to the text,
+     * the label, the border title or the selected tab, which would only repeat them. Null for password fields and
+     * the editors of password cells.
+     */
+    static String ownAccessibleName(Component c) {
+        AccessibleContext ac = CellText.isSecretField(c) ? null : c.getAccessibleContext();
+        String name = ac == null || ac.getAccessibleName() == null ? "" : ac.getAccessibleName().trim();
+        if (name.isEmpty()) {
+            return null;
+        }
+        String tab = c instanceof JTabbedPane && ((JTabbedPane) c).getSelectedIndex() >= 0
+                ? ((JTabbedPane) c).getTitleAt(((JTabbedPane) c).getSelectedIndex()) : null;
+        for (String other : new String[]{Selectors.textOf(c), labeledBy(c), TreeInfo.borderTitle(c), Selectors.tooltipOf(c), tab}) {
+            if (other != null && other.trim().equals(name)) {
+                return null;
+            }
+        }
+        return name;
+    }
+
     /** Text of the JLabel whose labelFor is this component (JLabel.setLabelFor sets "labeledBy"). */
     static String labeledBy(Component c) {
         if (c instanceof JComponent) {
@@ -220,6 +244,9 @@ final class NodeInfo {
 
     /** Current value of value-holding components, as text where the user sees text. */
     static Object value(Component c) {
+        if (CellText.isSecretField(c)) {
+            return null;
+        }
         if (c instanceof JComboBox) {
             JComboBox<?> combo = (JComboBox<?>) c;
             Object selected = combo.getSelectedItem();
@@ -236,6 +263,9 @@ final class NodeInfo {
         }
         if (c instanceof JProgressBar) {
             return ((JProgressBar) c).getValue();
+        }
+        if (c instanceof JColorChooser) {
+            return String.format("#%06x", ((JColorChooser) c).getColor().getRGB() & 0xFFFFFF);
         }
         if (c instanceof JFormattedTextField) {
             return CellText.str(((JFormattedTextField) c).getValue());
@@ -275,8 +305,12 @@ final class NodeInfo {
     private static void comboInfo(JComboBox<?> combo, Map<String, Object> m) {
         List<String> items = new ArrayList<>();
         JList<Object> list = new JList<>();
+        boolean secret = CellText.isSecretField(combo);
         for (int i = 0; i < combo.getItemCount() && i < MAX_ITEMS; i++) {
-            items.add(CellText.comboText(combo, combo.getItemAt(i), i, list));
+            items.add(secret ? CellText.MASK : CellText.comboText(combo, combo.getItemAt(i), i, list));
+        }
+        if (secret || CellText.isSecret(combo)) {
+            m.put("redacted", true);
         }
         more(items, combo.getItemCount());
         m.put("items", items);
@@ -292,6 +326,9 @@ final class NodeInfo {
             items.add(CellText.listText(list, i));
         }
         more(items, model.getSize());
+        if (CellText.isSecret(list)) {
+            m.put("redacted", true);
+        }
         m.put("items", items);
         m.put("rowCount", model.getSize());
         m.put("selectedIndex", list.getSelectedIndex());
@@ -314,6 +351,9 @@ final class NodeInfo {
                 cm.put("modelName", table.getColumnName(col));
             }
             cm.put("width", table.getColumnModel().getColumn(col).getWidth());
+            if (CellText.isSecretColumn(table, col)) {
+                cm.put("redacted", true);
+            }
             columns.add(cm);
         }
         m.put("columns", columns);
@@ -363,6 +403,10 @@ final class NodeInfo {
             rows.add(sb.toString());
         }
         more(rows, count);
+        Object root = tree.getModel() == null ? null : tree.getModel().getRoot();
+        if (root != null && CellText.isSecret(tree, root)) {
+            m.put("redacted", true);
+        }
         m.put("items", rows);
         m.put("rowCount", count);
         int[] selection = tree.getSelectionRows();

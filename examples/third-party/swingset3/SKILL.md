@@ -106,9 +106,10 @@ it. Setting `-Duser.dir=/C:/...` instead does not work: Java 7 then fails at sta
 - Plans must set the state they rely on (check boxes, filters) at the start. A run that stops halfway leaves the
   demo changed.
 - Replay counts a step as passed when it answers `pending` with a modal dialog the plan did not expect, such as
-  the "SwingSet3 Error" dialog. The failure shows up one or more steps later (`MENU_NOT_FOUND: the window has
-  no menu bar`, because the dialog has the focus). After a failed run, check `swing_list_windows` for leftover
-  dialogs and restart SwingSet3 before the next run.
+  the "SwingSet3 Error" dialog. The failure shows up one or more steps later. Up to SwingPilot 0.3.0 the next menu
+  step fails with `MENU_NOT_FOUND: the window has no menu bar`, because the dialog has the focus. Newer versions find the
+  menu bar of the main window, run the step and report the open dialog as `blockedBy` with a `warning`. After a failed
+  run, check `swing_list_windows` for leftover dialogs and restart SwingSet3 before the next run.
 
 ## Plans
 

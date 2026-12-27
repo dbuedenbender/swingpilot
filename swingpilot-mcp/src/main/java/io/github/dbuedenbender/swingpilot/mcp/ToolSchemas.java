@@ -97,8 +97,11 @@ final class ToolSchemas {
 
     /** props(name, type, description, name, type, description, ...) */
     static Map<String, Object> props(String... spec) {
+        if (spec.length % 3 != 0) {
+            throw new IllegalArgumentException("props needs name, type and description for every property");
+        }
         Map<String, Object> m = new LinkedHashMap<>();
-        for (int i = 0; i + 2 < spec.length; i += 3) {
+        for (int i = 0; i < spec.length; i += 3) {
             m.put(spec[i], Map.of("type", spec[i + 1], "description", spec[i + 2]));
         }
         return m;

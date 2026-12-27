@@ -36,7 +36,9 @@ final class Settle {
     }
 
     static Map<String, Object> apply(Operations.Operation op, Map<String, String> p) {
-        int settleMs = op.kind == Operations.Kind.WRITE ? Params.intParam(p, "settleMs", 0, 0, MAX_SETTLE_MS) : 0;
+        // a negative value has always meant no wait
+        int settleMs = op.kind == Operations.Kind.WRITE && Params.intVal(p, "settleMs", 0) > 0
+                ? Params.bounded(p, "settleMs", 0, 0, MAX_SETTLE_MS) : 0;
         if (settleMs == 0) {
             return op.handler.apply(p);
         }

@@ -1,5 +1,10 @@
 # MCP configurations
 
+The full guides are [Use with Claude](../../docs/use-with-claude.md) and
+[Use with other clients](../../docs/use-with-other-clients.md) (VS Code, IntelliJ IDEA, Cursor, Codex, Gemini CLI).
+[`generic-mcp.json`](generic-mcp.json) works for most of them. If `java` on the `PATH` is older than 11, write the full
+path of a newer one.
+
 ## Claude Code
 
 ```bat

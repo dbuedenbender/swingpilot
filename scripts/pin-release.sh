@@ -1,9 +1,10 @@
 #!/usr/bin/env sh
 set -eu
 
-# Points the launchers at a published version and pins its SHA-256 in swingpilot-mcp.cmd, swingpilot-mcp.sh and
-# swingpilot-jar.ps1. Run it after the GitHub release is published (not a draft): the hash comes from the
-# release, and pinning before the jar is downloadable would make every launcher reject the new version.
+# Points the launchers at a published version and pins its SHA-256 in swingpilot-mcp.cmd, swingpilot-mcp.sh,
+# swingpilot-jar.ps1, the Claude Code plugin and the docs. Run it after the GitHub release is published (not a draft): the
+# hash comes from the release, and pinning before the jar is downloadable would make every launcher reject the
+# new version.
 #
 # Usage: scripts/pin-release.sh <version> [sha256]
 #   <version>  published version, e.g. 1.1.1
@@ -52,7 +53,9 @@ replace() { # file sed-pattern replacement
         exit 1
     fi
     sed "s|$2|$3|" "$1" > "$1.pin-release.tmp"
-    mv "$1.pin-release.tmp" "$1"
+    # not mv: the temporary file does not have the executable bit of the script
+    cat "$1.pin-release.tmp" > "$1"
+    rm "$1.pin-release.tmp"
 }
 
 replace swingpilot-mcp.cmd '^set "DEFAULT_VERSION=[^"]*"' 'set "DEFAULT_VERSION='"$VERSION"'"'
@@ -61,6 +64,17 @@ replace swingpilot-mcp.sh '^DEFAULT_VERSION="[^"]*"' 'DEFAULT_VERSION="'"$VERSIO
 replace swingpilot-mcp.sh '^DEFAULT_SHA256="[^"]*"' 'DEFAULT_SHA256="'"$SHA"'"'
 replace swingpilot-jar.ps1 '^\$SwingPilotDefaultVersion = "[^"]*"' '$SwingPilotDefaultVersion = "'"$VERSION"'"'
 replace swingpilot-jar.ps1 '^\$SwingPilotDefaultSha256 = "[^"]*"' '$SwingPilotDefaultSha256 = "'"$SHA"'"'
+replace ../plugins/swingpilot/server/index.js '^const VERSION = "[^"]*"' 'const VERSION = "'"$VERSION"'"'
+replace ../plugins/swingpilot/server/index.js '^const SHA256 = "[^"]*"' 'const SHA256 = "'"$SHA"'"'
+replace ../plugins/swingpilot/.claude-plugin/plugin.json '^  "version": "[^"]*"' '  "version": "'"$VERSION"'"'
+replace ../.claude-plugin/marketplace.json '^      "version": "[^"]*"' '      "version": "'"$VERSION"'"'
+# "download version x.y.z" is the wording for the pinned version; other mentions of a version stay as they are
+for doc in README.md SKILL.md llms.txt docs/configuration.md docs/tools.md docs/use-with-claude.md docs/use-with-other-clients.md; do
+    replace "../$doc" 'download version [0-9][0-9.]*[0-9]' "download version $VERSION"
+done
+replace ../docs/use-with-other-clients.md 'releases/download/v[0-9][0-9.]*[0-9]/' "releases/download/v$VERSION/"
+replace ../docs/use-with-other-clients.md 'swingpilot-[0-9][0-9.]*[0-9]\.jar' "swingpilot-$VERSION.jar"
+replace ../docs/use-with-other-clients.md 'SHA-256 of this file is `[0-9a-f]*`' 'SHA-256 of this file is `'"$SHA"'`'
 
 echo "[swingpilot] launchers now pin $VERSION ($SHA)"
-echo "[swingpilot] LauncherScriptsTest checks that the three scripts agree; commit the change."
+echo "[swingpilot] LauncherScriptsTest checks that the scripts, the plugin and the docs agree; commit the change."

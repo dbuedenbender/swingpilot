@@ -44,6 +44,12 @@ final class Results {
         return o == null ? null : String.valueOf(o);
     }
 
+    /** True or false for a boolean or its text, as the endpoint accepts it; null for anything else. */
+    static Boolean bool(Object o) {
+        String s = String.valueOf(o).trim();
+        return "true".equalsIgnoreCase(s) ? Boolean.TRUE : "false".equalsIgnoreCase(s) ? Boolean.FALSE : null;
+    }
+
     static Map<String, Object> text(String s) {
         return Map.of("content", List.of(Map.of("type", "text", "text", s)));
     }

@@ -20,9 +20,11 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.Set;
 
@@ -69,6 +71,67 @@ public class TokenFileTest {
         TokenFile.deleteIfOwned(23456, "old-process-token");
         assertTrue("another process's token must survive", Files.exists(file));
         assertEquals("new-process-token", new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void deleteWaitsForTheLockOfAnotherProcess() throws Exception {
+        Path dir = temp.newFolder("tokens-lock").toPath();
+        System.setProperty("swingpilot.tokenDir", dir.toString());
+        Path file = TokenFile.write(45678, "old-token");
+        Thread delete = deleteInBackground(45678, "old-token");
+        try (FileChannel other = FileChannel.open(dir.resolve(".45678.token.lock"), StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE)) {
+            other.lock();
+            delete.start();
+            Thread.sleep(500);
+            assertTrue("the delete waits", Files.exists(file));
+            Files.write(file, "new-token".getBytes(StandardCharsets.UTF_8));
+        }
+        delete.join(10000);
+        assertEquals("new-token", new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+    }
+
+    @Test(timeout = 20000)
+    public void aLockThatIsNeverReleasedDoesNotBlock() throws Exception {
+        Path dir = temp.newFolder("tokens-stuck").toPath();
+        System.setProperty("swingpilot.tokenDir", dir.toString());
+        try (FileChannel other = FileChannel.open(dir.resolve(".45679.token.lock"), StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE)) {
+            other.lock();
+            Path file = TokenFile.write(45679, "token");
+            assertEquals("token", new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+        }
+    }
+
+    @Test
+    public void aConcurrentDeleteOfTheOldTokenKeepsTheNewOne() throws Exception {
+        Path dir = temp.newFolder("tokens-race").toPath();
+        System.setProperty("swingpilot.tokenDir", dir.toString());
+        for (int i = 0; i < 100; i++) {
+            Path file = TokenFile.write(45680, "old-" + i);
+            Thread delete = deleteInBackground(45680, "old-" + i);
+            delete.start();
+            TokenFile.write(45680, "new-" + i);
+            delete.join(10000);
+            assertEquals("new-" + i, new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+        }
+    }
+
+    private static Thread deleteInBackground(final int port, final String token) {
+        return new Thread(new Runnable() {
+            @Override
+            public void run() {
+                TokenFile.deleteIfOwned(port, token);
+            }
+        });
+    }
+
+    @Test
+    public void deleteIfOwnedDoesNotCreateAMissingDirectory() throws Exception {
+        Path dir = temp.getRoot().toPath().resolve("missing");
+        System.setProperty("swingpilot.tokenDir", dir.toString());
+        TokenFile.deleteIfOwned(34567, "own-token");
+        assertFalse(Files.exists(dir));
     }
 
     @Test

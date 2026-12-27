@@ -1,0 +1,40 @@
+# SwingPilot
+
+> SwingPilot lets an AI agent inspect and drive a running Java Swing application. A Java 7 agent inside the application
+> opens an HTTP endpoint on 127.0.0.1; a separate Java 11 MCP server gives the AI client the swing_* tools over stdio.
+> Its sibling FxPilot does the same for JavaFX.
+
+SwingPilot is published as GitHub releases only. It is not on Maven Central and not in an MCP registry or a plugin
+directory. The launchers download version 0.2.0; the documentation describes the current source and marks what is newer.
+
+- Start the application: `java -javaagent:swingpilot-agent.jar=port=8766,token=auto -Dswingpilot.readonly=true -jar YourApp.jar`
+- MCP server: `java -jar swingpilot.jar` with `SWINGPILOT_URL=http://127.0.0.1:8766`
+- First calls: `swing_health`, then `swing_get_view`. "Cannot reach the app" means that the application does not run
+  with the agent.
+- `swingpilot-agent.jar` and `swingpilot.jar` are different files; only the first belongs into the application.
+- There are no CSS selectors. Components are found by name, type, label, text, tooltip, border title or accessible name.
+
+## Setup
+
+- [README](https://github.com/dbuedenbender/swingpilot/blob/main/README.md): overview, demo, selectors and dialogs
+- [Use with Claude](https://github.com/dbuedenbender/swingpilot/blob/main/docs/use-with-claude.md): Claude Code and Claude Desktop
+- [Use with other clients](https://github.com/dbuedenbender/swingpilot/blob/main/docs/use-with-other-clients.md): VS Code, Junie, AI Assistant, Cursor, Codex, Gemini CLI
+- [Gradle](https://github.com/dbuedenbender/swingpilot/blob/main/docs/gradle.md): start a Gradle application with the agent
+- [Remote access](https://github.com/dbuedenbender/swingpilot/blob/main/docs/remote-access.md): application on another machine, over SSH
+
+## Reference
+
+- [Tools](https://github.com/dbuedenbender/swingpilot/blob/main/docs/tools.md): 48 tools, profiles and parameters
+- [Configuration](https://github.com/dbuedenbender/swingpilot/blob/main/docs/configuration.md): properties and environment variables
+- [Error codes](https://github.com/dbuedenbender/swingpilot/blob/main/docs/error-codes.md): meaning and next step
+- [Record and replay](https://github.com/dbuedenbender/swingpilot/blob/main/docs/record-replay.md): plans, secrets, CI
+- [HTTP API](https://github.com/dbuedenbender/swingpilot/blob/main/docs/http-api.md): endpoints and operations
+- [Security](https://github.com/dbuedenbender/swingpilot/blob/main/SECURITY.md): threat model and limits
+
+## Optional
+
+- [Skill](https://github.com/dbuedenbender/swingpilot/blob/main/SKILL.md): workflow and rules for an agent
+- [Architecture](https://github.com/dbuedenbender/swingpilot/blob/main/docs/architecture.md)
+- [Troubleshooting](https://github.com/dbuedenbender/swingpilot/blob/main/docs/troubleshooting.md)
+- [Compatibility](https://github.com/dbuedenbender/swingpilot/blob/main/docs/compatibility.md)
+- [Changelog](https://github.com/dbuedenbender/swingpilot/blob/main/CHANGELOG.md)

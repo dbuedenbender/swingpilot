@@ -1,0 +1,6 @@
+{"status":"recording","recordingId":"3f9c0a5be1d24c77","name":"checkout",
+ "startedAt":"2026-12-26T09:30:00.000Z","stepCount":7,"droppedSteps":0,
+ "secrets":["password"],
+ "skipped":[{"action":"click","reason":"NODE_DENIED: Component 'deleteButton' is denied by swingpilot.deny='deleteButton'","target":"deleteButton"}],
+ "warnings":[{"action":"table","reason":"row recorded by index","target":"ordersTable","step":3}],
+ "captureMaxMs":4}

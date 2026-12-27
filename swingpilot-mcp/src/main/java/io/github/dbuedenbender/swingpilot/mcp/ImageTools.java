@@ -18,8 +18,6 @@ package io.github.dbuedenbender.swingpilot.mcp;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
@@ -35,16 +33,16 @@ final class ImageTools {
     }
 
     static Map<String, Object> screenshot(Map<String, Object> a, String base) throws Exception {
-        HttpResponse<byte[]> r = EndpointClient.http().send(EndpointClient.request("/screenshot", a, false, base),
-                HttpResponse.BodyHandlers.ofByteArray());
-        if (r.statusCode() != 200) {
-            throw EndpointClient.failure(r.statusCode(), new String(r.body(), StandardCharsets.UTF_8));
-        }
         Map<String, Object> img = new LinkedHashMap<>();
         img.put("type", "image");
-        img.put("data", Base64.getEncoder().encodeToString(r.body()));
+        img.put("data", Base64.getEncoder().encodeToString(capture(a, base)));
         img.put("mimeType", "image/png");
         return Map.of("content", List.of(img));
+    }
+
+    /** PNG of the window or component the arguments name. */
+    static byte[] capture(Map<String, Object> a, String base) throws Exception {
+        return EndpointClient.getBytes("/screenshot", a, base);
     }
 
     static Map<String, Object> screenshotDiff(Map<String, Object> a, String base) throws Exception {
@@ -60,13 +58,8 @@ final class ImageTools {
                 ? ToolPolicy.writablePath(requested.toString())
                 : ToolPolicy.readablePath(requested.toString());
         double tolerance = a.get("tolerance") instanceof Number ? ((Number) a.get("tolerance")).doubleValue() : 0.01;
-        HttpResponse<byte[]> r = EndpointClient.http().send(
-                EndpointClient.request("/screenshot", ToolHandlers.withSelector(a, "window"), false, base),
-                HttpResponse.BodyHandlers.ofByteArray());
-        if (r.statusCode() != 200) {
-            throw EndpointClient.failure(r.statusCode(), new String(r.body(), StandardCharsets.UTF_8));
-        }
-        BufferedImage current = ImageIO.read(new ByteArrayInputStream(r.body()));
+        BufferedImage current = ImageIO.read(new ByteArrayInputStream(
+                capture(ToolHandlers.withSelector(a, "window"), base)));
         if (current == null) {
             return Results.toolError("Screenshot is not a readable PNG");
         }

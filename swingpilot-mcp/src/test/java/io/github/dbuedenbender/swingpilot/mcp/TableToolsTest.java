@@ -15,12 +15,20 @@
  */
 package io.github.dbuedenbender.swingpilot.mcp;
 
+import com.sun.net.httpserver.HttpServer;
+import io.github.dbuedenbender.swingpilot.internal.Json;
 import org.junit.jupiter.api.Test;
 
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -94,5 +102,92 @@ class TableToolsTest {
         assertEquals(List.of("boolean", "string"), ((Map<?, ?>) setText.get("commit")).get("type"));
         assertTrue(setText.containsKey("typed"));
         assertTrue(setText.containsKey("settleMs"));
+    }
+
+    /** Runs {@code body} against a stub endpoint that answers /exec with {@code answer} and records the queries. */
+    private static List<String> withStub(AtomicReference<String> answer, Body body) throws Exception {
+        List<String> queries = new CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            boolean exec = exchange.getRequestURI().getPath().equals("/exec");
+            if (exec) {
+                String form = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                queries.add("&" + (form.isEmpty() ? exchange.getRequestURI().getQuery() : form) + "&");
+            }
+            byte[] out = (exec ? answer.get() : "{}").getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, out.length);
+            exchange.getResponseBody().write(out);
+            exchange.close();
+        });
+        server.start();
+        try {
+            body.run("http://127.0.0.1:" + server.getAddress().getPort());
+        } finally {
+            server.stop(0);
+        }
+        return queries;
+    }
+
+    private interface Body {
+        void run(String base) throws Exception;
+    }
+
+    private static Map<?, ?> table(String base, Map<String, Object> args) throws Exception {
+        return (Map<?, ?>) Json.parse(Results.textOf(TableTools.table(args, base)));
+    }
+
+    private static String rows(int from, int to, int count, String cells) {
+        return "{\"columns\":[\"Code\"],\"rowCount\":" + count + ",\"from\":" + from + ",\"to\":" + to
+                + ",\"complete\":true,\"rows\":[],\"cells\":" + cells + "}";
+    }
+
+    @Test
+    void snapshotReadsTheMaximumAndWarnsWhenRowsAreLeftOut() throws Exception {
+        AtomicReference<String> answer = new AtomicReference<>(rows(0, 1, 2, "[[\"A\"],[\"B\"]]"));
+        List<String> queries = withStub(answer, base -> {
+            assertNull(table(base, Map.of("action", "rows", "snapshot", "s", "selector", "t")).get("warning"));
+            assertNull(table(base, Map.of("action", "diff", "snapshot", "s", "selector", "t")).get("warning"));
+            answer.set(rows(0, 1, 6000, "[[\"A\"],[\"B\"]]"));
+            String after = String.valueOf(table(base, Map.of("action", "diff", "snapshot", "s", "selector", "t")).get("warning"));
+            assertTrue(after.contains("read now are incomplete") && after.contains("0 to 1 of 6000"), after);
+            String taken = String.valueOf(table(base, Map.of("action", "rows", "snapshot", "s", "selector", "t")).get("warning"));
+            assertTrue(taken.contains("snapshot is incomplete"), taken);
+            answer.set(rows(0, 1, 2, "[[\"A\"],[\"B\"]]"));
+            String before = String.valueOf(table(base, Map.of("action", "diff", "snapshot", "s", "selector", "t")).get("warning"));
+            assertTrue(before.contains("snapshot is incomplete"), before);
+            answer.set(answer.get().replace("\"complete\":true", "\"complete\":false"));
+            assertTrue(String.valueOf(table(base, Map.of("action", "rows", "snapshot", "s", "selector", "t"))
+                    .get("warning")).contains("could not be read"));
+        });
+        for (String q : queries) {
+            assertTrue(q.contains("&limit=5000&"), q);
+        }
+    }
+
+    @Test
+    void diffReadsTheRowsOfTheSnapshot() throws Exception {
+        AtomicReference<String> answer = new AtomicReference<>(rows(10, 11, 50, "[[\"A\"],[\"B\"]]"));
+        List<String> queries = withStub(answer, base -> {
+            table(base, Map.of("action", "rows", "snapshot", "s", "selector", "t", "from", 10, "to", 11, "raw", true,
+                    "where", "Code=A", "settleMs", 50));
+            answer.set(rows(10, 11, 50, "[[\"A\"],[\"C\"]]"));
+            Map<?, ?> diff = table(base, Map.of("action", "diff", "snapshot", "s", "selector", "t", "from", 0, "limit", 5,
+                    "where", "Code=A"));
+            Map<?, ?> changed = (Map<?, ?>) ((List<?>) diff.get("changed")).get(0);
+            assertEquals(11L, ((Number) changed.get("index")).longValue(), "the index is the row in the table");
+        });
+        assertTrue(queries.get(0).contains("&where=Code"), queries.get(0));
+        String diff = queries.get(1);
+        for (String part : List.of("&from=10&", "&to=11&", "&raw=true&", "&settleMs=50&", "&limit=5000&", "&cells=true&")) {
+            assertTrue(diff.contains(part), part + " in " + diff);
+        }
+        assertFalse(diff.contains("&where="), diff);
+    }
+
+    @Test
+    void selectionAllCallsSelectAll() throws Exception {
+        List<String> queries = withStub(new AtomicReference<>("{\"status\":\"done\"}"),
+                base -> TableTools.selection(Map.of("action", "all", "selector", "t"), base));
+        assertTrue(queries.get(0).contains("&op=selectAll&"), queries.get(0));
     }
 }

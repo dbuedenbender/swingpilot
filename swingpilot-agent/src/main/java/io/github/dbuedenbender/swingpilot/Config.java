@@ -29,6 +29,12 @@ final class Config {
         return v != null ? v : System.getenv(env);
     }
 
+    /** {@code true} in any case, with or without blanks around it; {@code set X=true && ...} in cmd.exe leaves one. */
+    static boolean isTrue(String property, String env) {
+        String v = get(property, env);
+        return v != null && "true".equalsIgnoreCase(v.trim());
+    }
+
     static boolean isBlank(String s) {
         return s == null || s.trim().isEmpty();
     }
