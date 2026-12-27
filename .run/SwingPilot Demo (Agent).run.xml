@@ -1,0 +1,12 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="SwingPilot Demo (Agent)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="io.github.dbuedenbender.swingpilot.demo.DemoApp" />
+    <module name="swing-demo" />
+    <option name="VM_PARAMETERS" value="-javaagent:$PROJECT_DIR$/swingpilot-agent/target/swingpilot-agent.jar=port=8766,token=auto" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <method v="2">
+      <option name="Maven.BeforeRunTask" enabled="true" file="$PROJECT_DIR$/pom.xml" goal="package -DskipTests" />
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

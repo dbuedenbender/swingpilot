@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="SwingPilot Replay (demo-save)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="io.github.dbuedenbender.swingpilot.mcp.SwingPilotMcpServer" />
+    <module name="swingpilot" />
+    <option name="PROGRAM_PARAMETERS" value="--replay examples/plans/demo-save.json --port 8766 --delay 0 --var password=contract" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>
