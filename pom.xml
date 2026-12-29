@@ -67,6 +67,8 @@
         <!-- central-publishing-maven-plugin bundles the whole reactor; modules that are not published set this
              to true in their own POM. -->
         <central.skipPublishing>false</central.skipPublishing>
+        <!-- The release profile signs every module; non-published modules set this to true to skip GPG. -->
+        <gpg.skip>false</gpg.skip>
     </properties>
 
     <build>
@@ -276,6 +278,7 @@
                         <version>3.2.8</version>
                         <configuration>
                             <bestPractices>true</bestPractices>
+                            <skip>${gpg.skip}</skip>
                         </configuration>
                         <executions>
                             <execution>
