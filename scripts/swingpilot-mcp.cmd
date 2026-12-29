@@ -2,8 +2,8 @@
 setlocal
 rem SHA-256 of the published default version, so the jar is checked against a value from this repository and not
 rem only against a file from the same server. pin-release updates this after a release.
-set "DEFAULT_VERSION=0.2.0"
-set "DEFAULT_SHA256=1100352fcc4ae1b24e68bac2836071b599ba4f490d3ea90b264a8e92cee6b2ad"
+set "DEFAULT_VERSION=0.3.0"
+set "DEFAULT_SHA256=2fa3bd9fb80acb8784bbd2381de39665b0fc0aa7d27389ce2049336f3bd4d840"
 
 if "%SWINGPILOT_VERSION%"=="" set "SWINGPILOT_VERSION=%DEFAULT_VERSION%"
 set "CACHE_DIR=%LOCALAPPDATA%\SwingPilot"

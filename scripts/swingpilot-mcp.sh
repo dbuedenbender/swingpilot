@@ -3,8 +3,8 @@ set -eu
 
 # SHA-256 of the published default version, so the jar is checked against a value from this repository and not
 # only against a file from the same server. pin-release updates this after a release.
-DEFAULT_VERSION="0.2.0"
-DEFAULT_SHA256="1100352fcc4ae1b24e68bac2836071b599ba4f490d3ea90b264a8e92cee6b2ad"
+DEFAULT_VERSION="0.3.0"
+DEFAULT_SHA256="2fa3bd9fb80acb8784bbd2381de39665b0fc0aa7d27389ce2049336f3bd4d840"
 
 VERSION="${SWINGPILOT_VERSION:-$DEFAULT_VERSION}"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/swingpilot"
