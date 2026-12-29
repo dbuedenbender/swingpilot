@@ -15,7 +15,8 @@
     <description>HTTP tests against a running SwingPilot agent (the demo on a Java 7 JVM); skipped without a target.</description>
 
     <properties>
-        <!-- Test-only module: the jar goal skips the empty jar, so install must not expect an artifact. -->
+        <!-- Test-only module: not installed, deployed or published. An empty jar is still assembled so the
+             Central Publishing plugin can inspect it before skipping it. -->
         <maven.install.skip>true</maven.install.skip>
         <maven.deploy.skip>true</maven.deploy.skip>
         <central.skipPublishing>true</central.skipPublishing>
@@ -64,13 +65,6 @@
                         <swingpilot.contract.readonlyUrl>${contract.readonlyUrl}</swingpilot.contract.readonlyUrl>
                         <swingpilot.tokenDir>${contract.tokenDir}</swingpilot.tokenDir>
                     </systemPropertyVariables>
-                </configuration>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-jar-plugin</artifactId>
-                <configuration>
-                    <skipIfEmpty>true</skipIfEmpty>
                 </configuration>
             </plugin>
         </plugins>
