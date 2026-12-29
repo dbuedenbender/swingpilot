@@ -1,5 +1,7 @@
 # SwingPilot
 
+<img src="docs/media/swingpilot-icon.png" width="72" align="right" alt="SwingPilot icon">
+
 [![build](https://github.com/dbuedenbender/swingpilot/actions/workflows/build.yml/badge.svg)](https://github.com/dbuedenbender/swingpilot/actions/workflows/build.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.dbuedenbender/swingpilot-agent.svg)](https://central.sonatype.com/artifact/io.github.dbuedenbender/swingpilot-agent)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.dbuedenbender/swingpilot.svg)](https://central.sonatype.com/artifact/io.github.dbuedenbender/swingpilot)
