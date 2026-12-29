@@ -37,6 +37,8 @@ This writes `dist/<version>/` and `dist/swingpilot-<version>.zip` with:
 - `docs/`, `plans/`, `scripts/`
 - `swingpilot-sbom.json`, `SHA256SUMS`
 
+The release workflow additionally builds and attaches `swingpilot-<version>.mcpb` for Claude Desktop.
+
 ## Publish
 
 ```bat
@@ -63,6 +65,8 @@ Check the Maven Central deployment:
 - [ ] The bundle contains only the parent POM, `swingpilot-agent` and `swingpilot` (no demo or contract tests).
 - [ ] All three coordinates have POM, jar, sources jar, javadoc jar, `.asc` signatures and checksums.
 - [ ] Publish the deployment in the Central Portal.
+- [ ] The release contains `swingpilot-<version>.mcpb`; the `mcp-registry` workflow publishes `server.json` after
+      the GitHub release is published (or run it with `workflow_dispatch`).
 
 Then publish the GitHub draft and run the installer pin:
 

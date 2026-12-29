@@ -1,0 +1,16 @@
+{
+  "name": "swingpilot",
+  "description": "Claude Code plugin for driving and testing Java Swing applications with SwingPilot.",
+  "owner": {
+    "name": "dbuedenbender",
+    "url": "https://github.com/dbuedenbender"
+  },
+  "plugins": [
+    {
+      "name": "swingpilot",
+      "source": "./plugins/swingpilot",
+      "description": "Drive, inspect and test a running Java Swing application with the SwingPilot MCP tools.",
+      "version": "0.3.0"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.dbuedenbender/swingpilot",
+  "title": "SwingPilot",
+  "description": "Drive a running Java Swing app from Claude: inspect, click, type and test (including legacy Java 7 apps).",
+  "version": "0.3.0",
+  "websiteUrl": "https://github.com/dbuedenbender/swingpilot",
+  "repository": {
+    "url": "https://github.com/dbuedenbender/swingpilot",
+    "source": "github",
+    "id": "1476048673"
+  },
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/dbuedenbender/swingpilot/releases/download/v0.3.0/swingpilot-0.3.0.mcpb",
+      "version": "0.3.0",
+      "fileSha256": "27b56fac3f4274e91482aaa42192ca37ea5f3b0668d778e8bf05e66a9624cdeb",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "SWINGPILOT_URL",
+          "description": "Endpoint inside the running Swing app",
+          "isRequired": false,
+          "format": "string",
+          "default": "http://127.0.0.1:8766"
+        },
+        {
+          "name": "SWINGPILOT_TOKEN",
+          "description": "Static token only when the app uses token=<secret>; leave unset for the generated token file",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": true
+        },
+        {
+          "name": "SWINGPILOT_TOOLS",
+          "description": "Tool profile: core, standard (default) or all",
+          "isRequired": false,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}
