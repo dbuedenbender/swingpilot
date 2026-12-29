@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (2026-12-01)
+## 0.3.0 (2026-12-29)
 
 ### New
 
@@ -47,6 +47,8 @@
 - The coverage gate of the MCP server rises from 68 % to 75 % (measured: 79 %).
 - Published to Maven Central as `io.github.dbuedenbender:swingpilot-agent` and
   `io.github.dbuedenbender:swingpilot`; the release workflow deploys through the Sonatype Central Portal.
+- Added the Claude Code plugin, Claude Desktop MCPB extension, MCP Registry metadata, JBang catalog and MCP client
+  installation guides.
 
 ### Known limitations
 

@@ -2,6 +2,7 @@
 
 [![build](https://github.com/dbuedenbender/swingpilot/actions/workflows/build.yml/badge.svg)](https://github.com/dbuedenbender/swingpilot/actions/workflows/build.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.dbuedenbender/swingpilot-agent.svg)](https://central.sonatype.com/artifact/io.github.dbuedenbender/swingpilot-agent)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.dbuedenbender/swingpilot.svg)](https://central.sonatype.com/artifact/io.github.dbuedenbender/swingpilot)
 
 <a href="https://cdn.jsdelivr.net/gh/dbuedenbender/swingpilot@main/docs/media/swingpilot-demo.mp4"><img src="docs/media/swingpilot-demo-preview.webp" alt="SwingPilot demo: an AI agent fills and saves a customer form and marks an order as shipped in a running Swing app on Java 7" width="880"></a>
 
@@ -21,6 +22,8 @@ start it as usual. There is no source change, no rebuild and no new framework, a
 **Start here:** [Latest release](https://github.com/dbuedenbender/swingpilot/releases/latest) ·
 [Get started in three steps](#get-started-in-three-steps) ·
 [Try the demo](#try-it-with-the-demo) ·
+[Maven Central](https://central.sonatype.com/artifact/io.github.dbuedenbender/swingpilot-agent) ·
+[Use with Claude](docs/use-with-claude.md) ·
 [Security model](SECURITY.md)
 
 ## What you can do with it
@@ -80,6 +83,34 @@ The agent and the MCP server find each other through a token file in your user p
 configuring. To see it first without your own application, the [demo](#try-it-with-the-demo) takes about five
 minutes.
 
+### Other ways to install the MCP server
+
+- **Claude Code plugin:** `claude plugin marketplace add dbuedenbender/swingpilot` then
+  `claude plugin install swingpilot@swingpilot`; the plugin downloads the pinned `swingpilot-0.3.0.jar` from Maven
+  Central and verifies its SHA-256.
+- **Claude Desktop extension:** install `swingpilot-0.3.0.mcpb` from the
+  [latest release](https://github.com/dbuedenbender/swingpilot/releases/latest) or from the official MCP Registry
+  as `io.github.dbuedenbender/swingpilot`.
+- **JBang:** `jbang io.github.dbuedenbender:swingpilot:0.3.0`.
+- **VS Code/Copilot, IntelliJ Junie/AI Assistant, Cursor, Codex, Gemini CLI:** see
+  [Use SwingPilot with other MCP clients](docs/use-with-other-clients.md).
+
+## Legacy Swing without a rewrite
+
+SwingPilot is designed for applications that have been in production for years and should stay that way. A safe
+adoption path:
+
+1. **Observe:** start with `-Dswingpilot.readonly=true`, add operator notes (`SwingPilotServer.setNotes(...)` or
+   `-Dswingpilot.notes=...`) and a deny list. Let the agent explore screens, fields and dialogs without changing
+   anything.
+2. **Verify:** record a workflow with `swing_record_start` / `swing_record_stop`, save the JSON plan and replay it
+   with `java -jar swingpilot.jar --replay plan.json` in CI, with variables, retries, screenshots and a JUnit
+   report.
+3. **Develop:** let the coding agent inspect, change and verify the application against the running legacy UI,
+   with an optional audit log (`-Dswingpilot.auditFile=...`) and dangerous operations off by default.
+
+The agent inside the app runs on Java 7+ and has no runtime dependencies; the MCP server runs separately on Java 11+.
+
 ## Why it works on real applications
 
 SwingPilot was developed against a large legacy application (Java 7, Oracle BC4J/JClient bindings), and many of
@@ -112,7 +143,7 @@ directory are off by default, and an optional audit log records every write requ
 
 ## Status
 
-0.3.0 (2026-12-01) addresses table rows by content, clicks into cells, opens lookup editors, diffs table rows,
+0.3.0 (2026-12-29) addresses table rows by content, clicks into cells, opens lookup editors, diffs table rows,
 reports late dialogs and their default button, and requires a token by default. 0.2.0 added SSH stdio remote
 access, an optional audit log and safer defaults. Contract tests run over HTTP against the demo on a real Java 7
 JVM. Known limitations are listed in [CHANGELOG.md](CHANGELOG.md).
@@ -448,6 +479,8 @@ SwingPilot uses its own names and port 8766, so FxPilot (8765) and SwingPilot ca
 - [Compatibility](docs/compatibility.md) – tested JDKs, operating systems and look-and-feels
 - [Release](docs/release.md) – release checklist and artifact layout
 - [Maven Central](docs/maven-central.md) – namespace, GPG signing, tokens and publishing
+- [Use with Claude](docs/use-with-claude.md) – Claude Code plugin, Claude Desktop bundle and manual MCP setup
+- [Use with other MCP clients](docs/use-with-other-clients.md) – VS Code, IntelliJ, Cursor, Codex and Gemini CLI
 - [Versioning](docs/versioning.md) – SemVer, public API, HTTP/MCP/plan compatibility
 - [Troubleshooting](docs/troubleshooting.md) – token, host, selectors, pending actions and Java 7
 - [Security](SECURITY.md) – threat model and residual risks

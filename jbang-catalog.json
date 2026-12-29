@@ -1,0 +1,8 @@
+{
+  "aliases": {
+    "swingpilot": {
+      "script-ref": "io.github.dbuedenbender:swingpilot:0.3.0",
+      "description": "SwingPilot MCP server (stdio); set SWINGPILOT_URL to the app endpoint"
+    }
+  }
+}

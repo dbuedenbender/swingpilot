@@ -97,6 +97,9 @@ jobs:
       - name: Build release package
         run: bash scripts/build-release.sh "${{ steps.version.outputs.version }}"
 
+      - name: Build MCPB bundle
+        run: bash scripts/build-mcpb.sh "${{ steps.version.outputs.version }}" swingpilot-mcp/target/swingpilot.jar "dist/${{ steps.version.outputs.version }}/swingpilot-${{ steps.version.outputs.version }}.mcpb"
+
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
@@ -119,6 +122,7 @@ jobs:
             || gh release create "${GITHUB_REF_NAME}" --draft --title "SwingPilot ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
           gh release upload "${GITHUB_REF_NAME}" "dist/swingpilot-${{ steps.version.outputs.version }}.zip" --clobber
           gh release upload "${GITHUB_REF_NAME}" dist/${{ steps.version.outputs.version }}/*.jar \
+            dist/${{ steps.version.outputs.version }}/*.mcpb \
             dist/${{ steps.version.outputs.version }}/*.sha256 \
             dist/${{ steps.version.outputs.version }}/*.bundle \
             dist/${{ steps.version.outputs.version }}/SHA256SUMS \

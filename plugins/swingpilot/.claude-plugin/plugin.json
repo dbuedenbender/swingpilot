@@ -1,0 +1,47 @@
+{
+  "name": "swingpilot",
+  "displayName": "SwingPilot",
+  "version": "0.3.0",
+  "description": "Drive, inspect and test a running Java Swing application with the SwingPilot MCP tools.",
+  "author": {
+    "name": "dbuedenbender",
+    "url": "https://github.com/dbuedenbender"
+  },
+  "homepage": "https://github.com/dbuedenbender/swingpilot/blob/main/docs/use-with-claude.md",
+  "repository": "https://github.com/dbuedenbender/swingpilot",
+  "license": "Apache-2.0",
+  "keywords": ["swing", "java", "mcp", "claude", "automation", "ui-testing", "legacy"],
+  "icon": "./icon.png",
+  "network": {
+    "hosts": ["repo1.maven.org"]
+  },
+  "userConfig": {
+    "swingpilot_url": {
+      "type": "string",
+      "title": "SwingPilot endpoint",
+      "description": "HTTP endpoint inside the running Swing app",
+      "default": "http://127.0.0.1:8766",
+      "required": false
+    },
+    "swingpilot_token": {
+      "type": "string",
+      "title": "Static token (optional)",
+      "description": "Only for an app started with token=<secret>; leave empty for the generated token file",
+      "sensitive": true,
+      "required": false
+    },
+    "swingpilot_tools": {
+      "type": "string",
+      "title": "Tool profile",
+      "description": "Leave empty for the default standard profile; core, standard or all",
+      "required": false
+    },
+    "java": {
+      "type": "string",
+      "title": "Java executable",
+      "description": "java on PATH, or the full path to a Java 11+ executable",
+      "default": "java",
+      "required": false
+    }
+  }
+}

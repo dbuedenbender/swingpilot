@@ -109,8 +109,9 @@ mvn dependency:get -Dartifact=io.github.dbuedenbender:swingpilot-agent:0.3.0
 mvn dependency:get -Dartifact=io.github.dbuedenbender:swingpilot:0.3.0
 ```
 
-The GitHub release and the launcher pin (`scripts/pin-release.ps1` / `.sh`) are separate from Maven Central;
-see [release.md](release.md).
+The GitHub release, the Claude Desktop `.mcpb` bundle and the launcher pin (`scripts/pin-release.ps1` / `.sh`) are
+separate from Maven Central; see [release.md](release.md). The Claude Code plugin downloads `swingpilot-<version>.jar`
+from Maven Central and verifies its pinned SHA-256.
 
 ## Local signing test
 
