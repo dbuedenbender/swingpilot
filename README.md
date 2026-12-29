@@ -3,8 +3,8 @@
 <img src="docs/media/swingpilot-icon.png" width="72" align="right" alt="SwingPilot icon">
 
 [![build](https://github.com/dbuedenbender/swingpilot/actions/workflows/build.yml/badge.svg)](https://github.com/dbuedenbender/swingpilot/actions/workflows/build.yml)
-[![Maven Central](https://img.shields.io/maven-central/v/io.github.dbuedenbender/swingpilot-agent.svg)](https://central.sonatype.com/artifact/io.github.dbuedenbender/swingpilot-agent)
-[![Maven Central](https://img.shields.io/maven-central/v/io.github.dbuedenbender/swingpilot.svg)](https://central.sonatype.com/artifact/io.github.dbuedenbender/swingpilot)
+[![Maven Central: agent](https://img.shields.io/maven-central/v/io.github.dbuedenbender/swingpilot-agent?label=maven-central%20(agent))](https://central.sonatype.com/artifact/io.github.dbuedenbender/swingpilot-agent)
+[![Maven Central: MCP server](https://img.shields.io/maven-central/v/io.github.dbuedenbender/swingpilot?label=maven-central%20(MCP%20server))](https://central.sonatype.com/artifact/io.github.dbuedenbender/swingpilot)
 
 <a href="https://cdn.jsdelivr.net/gh/dbuedenbender/swingpilot@main/docs/media/swingpilot-demo.mp4"><img src="docs/media/swingpilot-demo-preview.webp" alt="SwingPilot demo: an AI agent fills and saves a customer form and marks an order as shipped in a running Swing app on Java 7" width="880"></a>
 
