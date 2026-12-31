@@ -233,6 +233,20 @@ class InstallScriptsTest {
         assertTrue(server(other).containsKey("command"));
     }
 
+    @Test
+    void pinReleaseUpdatesEveryPinAndKeepsTheLauncherExecutable() throws Exception {
+        String sha = "ab".repeat(32);
+        boolean executable = Files.isExecutable(scripts.resolve("swingpilot-mcp.sh"));
+        Result r = run("pin-release.sh", "9.8.7", sha);
+        assertEquals(0, r.exit, r.output);
+        for (String name : new String[] {"swingpilot-mcp.sh", "swingpilot-mcp.cmd", "swingpilot-jar.ps1"}) {
+            String text = Files.readString(scripts.resolve(name));
+            assertTrue(text.contains("9.8.7") && text.contains(sha), name);
+        }
+        assertEquals(executable, Files.isExecutable(scripts.resolve("swingpilot-mcp.sh")));
+        assertFalse(names(scripts).stream().anyMatch(name -> name.endsWith(".tmp")));
+    }
+
     private Path config() {
         return home.resolve(".config/Claude/claude_desktop_config.json");
     }
