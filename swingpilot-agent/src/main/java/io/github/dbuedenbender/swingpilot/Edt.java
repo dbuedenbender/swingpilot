@@ -162,12 +162,22 @@ final class Edt {
         try {
             found = query(details, timeoutMs);
         } catch (SwingPilotException e) {
-            if (!Codes.EDT_TIMEOUT.equals(e.code) && !Codes.INTERRUPTED.equals(e.code)) {
+            if (!noAnswer(e)) {
                 throw e;
             }
             found = Collections.<String, Object>singletonMap("warning", "The action was executed, but the UI could not be "
                     + "read afterwards (" + e.code + "). Do not repeat the action; check the state of the UI.");
         }
+        return addDetails(result, found);
+    }
+
+    /** The query got no answer from the event dispatch thread, as opposed to an answer that is an error. */
+    static boolean noAnswer(SwingPilotException e) {
+        return Codes.EDT_TIMEOUT.equals(e.code) || Codes.INTERRUPTED.equals(e.code);
+    }
+
+    /** A copy of the answer with the details; a second warning is appended to the first. */
+    static Map<String, Object> addDetails(Map<String, Object> result, Map<String, Object> found) {
         Map<String, Object> answer = new LinkedHashMap<>(result);
         for (Map.Entry<String, Object> e : found.entrySet()) {
             Object earlier = "warning".equals(e.getKey()) ? answer.get("warning") : null;

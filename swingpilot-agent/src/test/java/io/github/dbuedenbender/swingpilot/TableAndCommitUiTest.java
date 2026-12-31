@@ -389,7 +389,9 @@ public class TableAndCommitUiTest {
 
     @Test
     public void settleMsReportsADialogThatOpensLate() throws Exception {
-        Map<?, ?> r = post("op=click&selector=later&settleMs=500");
+        long start = System.nanoTime();
+        Map<?, ?> r = post("op=click&selector=later&settleMs=8000");
+        assertTrue("answers as soon as the dialog is open", System.nanoTime() - start < 5000000000L);
         assertEquals("done", r.get("status"));
         List<?> dialogs = (List<?>) r.get("dialogs");
         assertNotNull("the late dialog is reported: " + r, dialogs);

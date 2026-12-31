@@ -298,7 +298,7 @@ final class ToolCatalog {
                 (a, base) -> ToolHandlers.exec("hotkey", a, base),
                 "Send a key combination such as CTRL+S, CTRL+SHIFT+T or ALT+F4 to the focus owner.",
                 with(props("keys", "string", "Key combination", "window", "string", "Window index or title:<text>"),
-                        "settleMs", "integer", "Wait this long (ms) afterwards and report modal dialogs that opened late"),
+                        "settleMs", "integer", "Wait up to this long (ms) for a modal dialog that opens late; returns as soon as one is open"),
                 "keys"));
 
         Map<String, Object> select = actionProps("JComboBox, JList, JTable, JTree or JTabbedPane");
@@ -370,8 +370,8 @@ final class ToolCatalog {
         table.put("value", prop("string", "New value for edit (check boxes: true/false)"));
         table.put("order", prop("string", "ASCENDING, DESCENDING or UNSORTED for sort"));
         table.put("settleMs", prop("integer", "For rows/diff: wait after each scroll step so the app can load the "
-                + "chunk (default 300). For write actions: wait this long afterwards and report modal dialogs that "
-                + "opened late (default 0)"));
+                + "chunk (default 300). For write actions: wait up to this long for a modal dialog that opens late "
+                + "(default 0)"));
         t.add(tool("swing_table", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.table(a, base),
                 "JTable operations: read a cell as rendered; read all rows (action=rows), which scrolls through "
@@ -405,7 +405,7 @@ final class ToolCatalog {
                 props("window", "string", "Window index or title:<text>", "action", "string", "Window action",
                         "x", "integer", "X for move", "y", "integer", "Y for move", "width", "integer", "Width for resize",
                         "height", "integer", "Height for resize", "settleMs", "integer",
-                        "Wait this long (ms) afterwards and report modal dialogs that opened late"), "action"));
+                        "Wait up to this long (ms) for a modal dialog that opens late; returns as soon as one is open"), "action"));
         t.add(tool("swing_focus", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("focus", a, base),
                 "Move keyboard focus to a component.", selectorProps("Target component"), "selector"));

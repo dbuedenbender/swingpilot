@@ -26,12 +26,13 @@ import java.util.concurrent.Callable;
 /**
  * {@code settleMs} on write operations: many applications open their dialogs later through
  * {@code invokeLater}, after the listener of the action has returned. The action then answers {@code done}
- * although a modal dialog is about to block the UI. With {@code settleMs > 0} the endpoint waits that long
- * after a {@code done}, lets the event queue run and reports modal dialogs that were not open before.
+ * although a modal dialog is about to block the UI. With {@code settleMs > 0} the endpoint looks for modal
+ * dialogs that were not open before and answers as soon as there is one; without one it waits that long.
  */
 final class Settle {
 
     static final int MAX_SETTLE_MS = 10000;
+    private static final long POLL_MS = 50;
 
     private Settle() {
     }
@@ -51,16 +52,20 @@ final class Settle {
         if (!"done".equals(result.get("status"))) {
             return result;
         }
-        try {
-            Thread.sleep(settleMs);
-        } catch (InterruptedException e) {
-            // the action has run, so this must not become an error; withDetails turns it into a warning
-            Thread.currentThread().interrupt();
-        }
-        return Edt.withDetails(result, new Callable<Map<String, Object>>() {
+        return waitForDialogs(result, settleMs, new Callable<List<Map<String, Object>>>() {
             @Override
-            public Map<String, Object> call() {
-                List<Map<String, Object>> late = WindowInfo.modalDialogs(before);
+            public List<Map<String, Object>> call() {
+                return WindowInfo.modalDialogs(before);
+            }
+        });
+    }
+
+    static Map<String, Object> waitForDialogs(Map<String, Object> result, int settleMs,
+            final Callable<List<Map<String, Object>>> lateDialogs) {
+        Callable<Map<String, Object>> look = new Callable<Map<String, Object>>() {
+            @Override
+            public Map<String, Object> call() throws Exception {
+                List<Map<String, Object>> late = lateDialogs.call();
                 if (late.isEmpty()) {
                     return Collections.emptyMap();
                 }
@@ -70,6 +75,30 @@ final class Settle {
                         + "its buttons) before any other action.");
                 return m;
             }
-        });
+        };
+        long end = System.nanoTime() + settleMs * 1000000L;
+        try {
+            for (long left = settleMs; left > 0; left = millisUntil(end)) {
+                Map<String, Object> found = Edt.query(look, left);
+                if (!found.isEmpty()) {
+                    return Edt.addDetails(result, found);
+                }
+                Thread.sleep(Math.max(0, Math.min(POLL_MS, millisUntil(end))));
+            }
+        } catch (InterruptedException e) {
+            // the action has run, so this must not become an error; withDetails turns it into a warning
+            Thread.currentThread().interrupt();
+        } catch (SwingPilotException e) {
+            if (!Edt.noAnswer(e)) {
+                throw e;
+            }
+            // a listener keeps the EDT busy; the last look waits longer for it
+        }
+        return Edt.withDetails(result, look);
+    }
+
+    /** Rounded up, so the whole time is waited. */
+    private static long millisUntil(long end) {
+        return (end - System.nanoTime() + 999999) / 1000000;
     }
 }

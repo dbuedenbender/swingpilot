@@ -50,8 +50,8 @@ final class ToolSchemas {
 
     /** settleMs of write actions: wait for dialogs that the application opens later through invokeLater. */
     static Map<String, Object> settleProp() {
-        return prop("integer", "Wait this long (ms, max 10000) after the action and report modal dialogs that opened "
-                + "late (invokeLater) as 'dialogs'; default 0");
+        return prop("integer", "Wait up to this long (ms, max 10000) after the action for a modal dialog that opens "
+                + "late (invokeLater); returns as soon as one is open and reports it as 'dialogs'; default 0");
     }
 
     /** A property that accepts either of two JSON types. */

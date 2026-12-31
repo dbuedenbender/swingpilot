@@ -27,6 +27,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -358,6 +359,58 @@ public class EdtActionTest {
         Map<String, Object> pending = new LinkedHashMap<>();
         pending.put("status", "pending");
         assertEquals("a pending action has no details yet", pending, Edt.withDetails(pending, counting(), 100));
+    }
+
+    /** Answers with a dialog from the given look on; headless there is no real one. */
+    private Callable<List<Map<String, Object>>> dialogAtLook(final int number) {
+        return new Callable<List<Map<String, Object>>>() {
+            @Override
+            public List<Map<String, Object>> call() {
+                assertTrue(EventQueue.isDispatchThread());
+                return runs.incrementAndGet() < number ? Collections.<Map<String, Object>>emptyList()
+                        : Collections.singletonList(Collections.<String, Object>singletonMap("title", "Late"));
+            }
+        };
+    }
+
+    @Test
+    public void settlingEndsAsSoonAsADialogIsOpen() {
+        long start = System.nanoTime();
+        Map<String, Object> answer = Settle.waitForDialogs(done(), 10000, dialogAtLook(3));
+        long tookMs = (System.nanoTime() - start) / 1000000;
+        assertEquals("done", answer.get("status"));
+        assertEquals(1, ((List<?>) answer.get("dialogs")).size());
+        assertNotNull(answer.get("hint"));
+        assertTrue("took " + tookMs + " ms", tookMs < 5000);
+    }
+
+    @Test
+    public void settlingWithoutADialogWaitsTheWholeTime() {
+        long start = System.nanoTime();
+        Map<String, Object> answer = Settle.waitForDialogs(done(), 300, dialogAtLook(Integer.MAX_VALUE));
+        long tookMs = (System.nanoTime() - start) / 1000000;
+        assertEquals(done(), answer);
+        assertTrue("took " + tookMs + " ms", tookMs >= 300);
+    }
+
+    @Test
+    public void settlingStillFindsADialogThatOpensBehindASlowListener() throws Exception {
+        blockTheEventThread();
+        Thread releaser = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Thread.sleep(600);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                release.countDown();
+            }
+        });
+        releaser.start();
+        Map<String, Object> answer = Settle.waitForDialogs(done(), 200, dialogAtLook(1));
+        assertEquals(1, ((List<?>) answer.get("dialogs")).size());
+        releaser.join();
     }
 
     private Operations.Operation write() {
