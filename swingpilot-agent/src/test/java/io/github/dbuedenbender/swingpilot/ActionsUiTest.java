@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -407,6 +408,57 @@ public class ActionsUiTest {
         post("/setText", "selector=field&text=x&commit=tab");
         assertEquals("x", fieldText());
         assertEquals("Ready", status());
+    }
+
+    @Test
+    public void editableCombosCommitThroughTheirEditor() throws Exception {
+        final JFrame[] window = new JFrame[1];
+        final JComboBox<String> combo = new JComboBox<>(new String[]{"a"});
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                combo.setName("combo");
+                combo.setEditable(true);
+                JButton post = button("comboPost", "Post", "Posted");
+                window[0] = new JFrame("Combo UI Test");
+                window[0].getContentPane().add(combo, BorderLayout.CENTER);
+                window[0].getContentPane().add(post, BorderLayout.SOUTH);
+                window[0].getRootPane().setDefaultButton(post);
+                window[0].pack();
+                window[0].setVisible(true);
+            }
+        });
+        try {
+            SwingPilotServer.stop();
+            System.setProperty("swingpilot.deny", "comboPost");
+            SwingPilotServer.start(0, "none");
+            for (String typed : new String[]{"false", "true"}) {
+                assertTrue(postRaw("/setText", "selector=combo&text=x&commit=enter&typed=" + typed).hasCode("NODE_DENIED"));
+            }
+            assertEquals("a", selected(combo));
+            SwingPilotServer.stop();
+            System.clearProperty("swingpilot.deny");
+            SwingPilotServer.start(0, "none");
+            post("/setText", "selector=combo&text=typed&commit=enter&typed=true");
+            waitForStatus("Posted");
+            assertEquals("typed", selected(combo));
+        } finally {
+            EventQueue.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    window[0].dispose();
+                }
+            });
+        }
+    }
+
+    private static Object selected(final JComboBox<String> combo) {
+        return Edt.query(new Callable<Object>() {
+            @Override
+            public Object call() {
+                return combo.getSelectedItem();
+            }
+        });
     }
 
     @Test

@@ -44,6 +44,7 @@ import javax.swing.SpinnerDateModel;
 import javax.swing.SpinnerListModel;
 import javax.swing.SpinnerModel;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 import javax.swing.tree.TreeModel;
 import javax.swing.tree.TreePath;
@@ -99,8 +100,7 @@ final class Actions {
      */
     static void setText(Component c, String text, Commit commit, boolean typed) {
         if (c instanceof JComboBox && ((JComboBox<?>) c).isEditable()) {
-            requireEnabled(c);
-            ((JComboBox<?>) c).setSelectedItem(text);
+            setComboText((JComboBox<?>) c, text, commit, typed);
             return;
         }
         JTextComponent t = textComponent(c);
@@ -159,6 +159,43 @@ final class Actions {
         }
     }
 
+    /**
+     * Plain text is selected as the combo box's value. A commit then goes to the editor, whose listeners react to
+     * ENTER and focus loss. {@code typed} works in the editor only: without a commit the value stays unselected,
+     * as it does for a user who has typed and not left the field yet.
+     */
+    private static void setComboText(JComboBox<?> combo, String text, Commit commit, boolean typed) {
+        requireEnabled(combo);
+        if (commit == Commit.NONE && !typed) {
+            combo.setSelectedItem(text);
+            return;
+        }
+        Component editor = combo.getEditor().getEditorComponent();
+        if (!(editor instanceof JTextComponent)) {
+            throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, "commit and typed need a text field as combo box "
+                    + "editor, not " + (editor == null ? "null" : Selectors.typeName(editor)) + "; use setText without them");
+        }
+        JTextComponent t = textComponent(editor);
+        DenyList.checkText(t, typed ? text : "", commitKey(commit));
+        java.awt.Window window = SwingUtilities.getWindowAncestor(t);
+        boolean focusable = commit != Commit.FOCUS && window != null && window.isFocused();
+        if (focusable) {
+            t.requestFocusInWindow();
+        }
+        if (!typed) {
+            combo.setSelectedItem(text);
+        } else {
+            t.setText("");
+            sendText(t, text);
+            // Swing takes the text over on ENTER and on focus loss only for an editor that really has the focus
+            Object item = combo.getEditor().getItem();
+            if (!focusable && commit != Commit.NONE && item != null && !item.equals(combo.getSelectedItem())) {
+                combo.setSelectedItem(item);
+            }
+        }
+        commit(t, commit);
+    }
+
     /** The key a commit sends, or null. */
     private static KeyStroke commitKey(Commit commit) {
         switch (commit) {
@@ -185,11 +222,15 @@ final class Actions {
 
     private static void typeKeys(JTextComponent t, String text, Commit commit) {
         t.requestFocusInWindow();
+        sendText(t, text);
+        commit(t, commit);
+    }
+
+    private static void sendText(JTextComponent t, String text) {
         t.setCaretPosition(t.getDocument().getLength());
         for (int i = 0; i < text.length(); i++) {
             InputOps.sendChar(t, text.charAt(i));
         }
-        commit(t, commit);
     }
 
     private static JTextComponent textComponent(Component c) {

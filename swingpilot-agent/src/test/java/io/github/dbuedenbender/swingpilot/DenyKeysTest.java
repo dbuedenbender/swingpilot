@@ -34,6 +34,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.AbstractAction;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDesktopPane;
 import javax.swing.JInternalFrame;
@@ -197,6 +198,26 @@ public class DenyKeysTest {
         typeDenied("x\n", Actions.Commit.NONE);
         typeDenied("x\r", Actions.Commit.NONE);
         pressDenied(field, "ENTER", 0);
+    }
+
+    @Test
+    public void editableCombosFollowTheSameRules() {
+        root.setDefaultButton(post);
+        final JComboBox<String> combo = new JComboBox<>(new String[]{"a"});
+        combo.setEditable(true);
+        root.getContentPane().add(combo);
+        for (final boolean typed : new boolean[]{false, true}) {
+            denied(new Runnable() {
+                @Override
+                public void run() {
+                    set(combo, "x", Actions.Commit.ENTER, typed);
+                }
+            });
+        }
+        assertEquals("a", combo.getSelectedItem());
+        assertEquals("a", combo.getEditor().getItem());
+        set(combo, "x", Actions.Commit.FOCUS, true);
+        assertEquals("x", combo.getSelectedItem());
     }
 
     @Test

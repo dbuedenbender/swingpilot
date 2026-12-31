@@ -30,7 +30,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.JComboBox;
 import javax.swing.JRadioButton;
+import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SpinnerDateModel;
 import javax.swing.SpinnerListModel;
@@ -269,6 +271,73 @@ public class ActionsTest {
                 assertEquals("INVALID_VALUE", e.code);
             }
         }
+    }
+
+    @Test
+    public void editableCombosCommitAndTypeThroughTheirEditor() {
+        final JComboBox<String> combo = new JComboBox<>(new String[]{"a", "b"});
+        combo.setEditable(true);
+        final JTextField editor = (JTextField) combo.getEditor().getEditorComponent();
+        // otherwise AWT consumes the TAB before the listener sees it
+        editor.setFocusTraversalKeysEnabled(false);
+        final StringBuilder log = new StringBuilder();
+        editor.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                log.append(e.getKeyCode() == KeyEvent.VK_ENTER ? "<enter>" : e.getKeyCode() == KeyEvent.VK_TAB
+                        ? "<tab>" : String.valueOf(e.getKeyChar()));
+            }
+        });
+        editor.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override
+            public void focusLost(java.awt.event.FocusEvent e) {
+                log.append("<lost>");
+            }
+        });
+        assertEquals("plain|", combo(combo, log, "plain", Actions.Commit.NONE, false));
+        assertEquals("one|<enter>", combo(combo, log, "one", Actions.Commit.ENTER, false));
+        assertEquals("two|<tab>", combo(combo, log, "two", Actions.Commit.TAB, false));
+        assertEquals("three|<lost>", combo(combo, log, "three", Actions.Commit.FOCUS, false));
+        assertEquals("x1|x1<enter>", combo(combo, log, "x1", Actions.Commit.ENTER, true));
+        assertEquals("x2|x2<lost>", combo(combo, log, "x2", Actions.Commit.FOCUS, true));
+        // like a user who typed and did nothing else yet
+        assertEquals("x2|x3", combo(combo, log, "x3", Actions.Commit.NONE, true));
+        assertEquals("x3", editor.getText());
+    }
+
+    private static String combo(final JComboBox<String> combo, StringBuilder log, final String text,
+            final Actions.Commit commit, final boolean typed) {
+        log.setLength(0);
+        edt(new Body() {
+            @Override
+            public void run() {
+                Actions.setText(combo, text, commit, typed);
+            }
+        });
+        return combo.getSelectedItem() + "|" + log;
+    }
+
+    @Test
+    public void comboEditorsWithoutTextRejectCommitAndTyped() {
+        final JComboBox<String> combo = new JComboBox<>(new String[]{"a"});
+        combo.setEditable(true);
+        combo.setEditor(new javax.swing.plaf.basic.BasicComboBoxEditor() {
+            @Override
+            public java.awt.Component getEditorComponent() {
+                return new javax.swing.JPanel();
+            }
+        });
+        final Actions.Commit[] commits = {Actions.Commit.ENTER, Actions.Commit.FOCUS, Actions.Commit.NONE};
+        for (final Actions.Commit commit : commits) {
+            fails("UNSUPPORTED_NODE", new Body() {
+                @Override
+                public void run() {
+                    Actions.setText(combo, "x", commit, commit == Actions.Commit.NONE);
+                }
+            });
+        }
+        assertEquals("a", combo.getSelectedItem());
+        assertEquals("x|", combo(combo, new StringBuilder(), "x", Actions.Commit.NONE, false));
     }
 
     @Test
