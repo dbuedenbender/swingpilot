@@ -17,7 +17,6 @@
 package io.github.dbuedenbender.swingpilot;
 
 import java.awt.Component;
-import java.util.Locale;
 import javax.swing.AbstractButton;
 import javax.swing.Icon;
 import javax.swing.JComboBox;
@@ -160,8 +159,8 @@ final class CellText {
             text = String.valueOf(value);
         }
         // header renderers may wrap the title in HTML for line breaks; the agent needs the words
-        if (text != null && text.trim().toLowerCase(Locale.ROOT).startsWith("<html>")) {
-            text = text.replaceAll("<br\\s*/?>", " ").replaceAll("<[^>]*>", "");
+        if (text != null) {
+            text = VisibleText.of(text.trim());
         }
         // multi-line headers ("Packing\nID") read as one line
         if (text != null) {

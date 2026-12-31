@@ -298,7 +298,8 @@ final class Actions {
             for (int i = 0; i < tabs.getTabCount(); i++) {
                 titles.add(tabs.getTitleAt(i));
             }
-            int i = pick(titles, value, index, "tab");
+            int visible = VisibleText.indexOf(titles, value);
+            int i = pick(titles, visible < 0 ? value : titles.get(visible), index, "tab");
             if (!tabs.isEnabledAt(i)) {
                 throw new SwingPilotException(409, Codes.NODE_DISABLED, "tab '" + titles.get(i) + "' is disabled");
             }

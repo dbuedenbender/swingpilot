@@ -117,8 +117,8 @@ final class DenyList {
         String title = pane.getTitleAt(index);
         for (String pattern : patterns) {
             String p = pattern.trim();
-            if (p.startsWith("text=") && p.substring(5).equals(title)
-                    || p.startsWith("text*=") && title != null && title.contains(p.substring(6))) {
+            if (p.startsWith("text=") && VisibleText.matches(title, p.substring(5), false)
+                    || p.startsWith("text*=") && VisibleText.matches(title, p.substring(6), true)) {
                 throw denied("Tab '" + title + "'", pattern);
             }
         }

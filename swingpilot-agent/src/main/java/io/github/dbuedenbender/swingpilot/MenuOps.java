@@ -66,6 +66,9 @@ final class MenuOps {
                     }
                 }
                 if (top == null) {
+                    top = (JMenu) entryReading(bar.getComponents(), JMenu.class, parts[0]);
+                }
+                if (top == null) {
                     throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "no menu '" + parts[0] + "'. Menus: " + available);
                 }
                 JMenuItem item = top;
@@ -134,7 +137,20 @@ final class MenuOps {
         return null;
     }
 
-    private static JMenuItem child(JMenu menu, String text) {
+    /** The first HTML entry that reads like {@code text}; used when no entry has that text literally. */
+    static JMenuItem entryReading(Component[] entries, Class<? extends JMenuItem> type, String text) {
+        for (Component c : entries) {
+            if (type.isInstance(c)) {
+                String caption = ((JMenuItem) c).getText();
+                if (VisibleText.isHtml(caption) && VisibleText.matches(c, caption, text, false)) {
+                    return (JMenuItem) c;
+                }
+            }
+        }
+        return null;
+    }
+
+    static JMenuItem child(JMenu menu, String text) {
         List<String> available = new ArrayList<>();
         for (Component c : menu.getMenuComponents()) {
             if (c instanceof JMenuItem) {
@@ -143,6 +159,10 @@ final class MenuOps {
                     return (JMenuItem) c;
                 }
             }
+        }
+        JMenuItem visible = entryReading(menu.getMenuComponents(), JMenuItem.class, text);
+        if (visible != null) {
+            return visible;
         }
         throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "no item '" + text + "' in menu '" + menu.getText()
                 + "'. Items: " + available);
@@ -224,6 +244,9 @@ final class MenuOps {
                     if (c instanceof JMenuItem && parts[0].equals(((JMenuItem) c).getText())) {
                         item = (JMenuItem) c;
                     }
+                }
+                if (item == null) {
+                    item = entryReading(popup.getComponents(), JMenuItem.class, parts[0]);
                 }
                 if (item == null) {
                     throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "no item '" + parts[0] + "'. Items: " + items(popup));
