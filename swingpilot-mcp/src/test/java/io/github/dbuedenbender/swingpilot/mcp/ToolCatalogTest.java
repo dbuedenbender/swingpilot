@@ -65,7 +65,7 @@ class ToolCatalogTest {
             assertEquals(e.kind == Kind.READ, annotations.get("readOnlyHint"), e.name);
             assertEquals(false, annotations.get("openWorldHint"));
         }
-        assertEquals(38, ToolCatalog.entries().size(), "tool count changed; update README and the profiles");
+        assertEquals(39, ToolCatalog.entries().size(), "tool count changed; update README and the profiles");
     }
 
     @Test
@@ -73,6 +73,7 @@ class ToolCatalogTest {
         Map<?, ?> health = annotations("swing_health");
         assertEquals(true, health.get("readOnlyHint"));
         assertEquals(false, health.get("destructiveHint"));
+        assertEquals(true, annotations("swing_action_status").get("readOnlyHint"));
         Map<?, ?> replay = annotations("swing_replay");
         assertEquals(false, replay.get("readOnlyHint"));
         assertEquals(true, replay.get("destructiveHint"));
@@ -102,6 +103,7 @@ class ToolCatalogTest {
         assertTrue(core.contains("swing_health") && core.contains("swing_list_windows") && core.contains("swing_batch"));
         assertTrue(core.contains("swing_click") && core.contains("swing_set_text") && core.contains("swing_get_view"));
         assertTrue(core.contains("swing_exec"), "swing_exec keeps every operation reachable");
+        assertTrue(core.contains("swing_action_status"), "needed wherever actions are possible");
         assertFalse(core.contains("swing_replay"));
         assertFalse(standard.contains("swing_robot_click"), "robot tools stay opt-in with SWINGPILOT_TOOLS=all");
         assertEquals(ToolCatalog.entries().size(), all.size());
@@ -213,6 +215,7 @@ class ToolCatalogTest {
             assertTrue(ToolCatalog.isRecorded(tool), tool);
         }
         assertFalse(ToolCatalog.isRecorded("swing_idle"));
+        assertFalse(ToolCatalog.isRecorded("swing_action_status"));
     }
 
     // ---- the MCP server is a client of the endpoint; both sides must agree on these sets

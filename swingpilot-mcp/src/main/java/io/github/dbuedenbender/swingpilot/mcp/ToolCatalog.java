@@ -414,6 +414,11 @@ final class ToolCatalog {
                 "Selection in lists and tables: rows (several indices) or clear (also trees).",
                 with(selectorProps("JList, JTable or JTree"), "action", "string", "rows or clear",
                         "indices", "string", "Comma separated indices for rows"), "selector", "action"));
+        t.add(tool("swing_action_status", Profile.CORE, Kind.READ, NOT_RECORDED,
+                (a, base) -> ToolHandlers.exec("actionStatus", a, base),
+                "What became of an action that answered status=pending: state RUNNING, DONE (with a short result) or "
+                + "FAILED (with the error code). Use it instead of repeating the action. Works while the UI is blocked.",
+                props("id", "string", "actionId from the pending answer"), "id"));
         t.add(tool("swing_idle", Profile.STANDARD, Kind.READ, NOT_RECORDED,
                 (a, base) -> ToolHandlers.exec("idle", a, base),
                 "Wait until the event dispatch thread has processed the work queued so far.", props()));
@@ -434,7 +439,7 @@ final class ToolCatalog {
                 + "hover, setText, type, pressKey, hotkey, select, value, check, expand, focus, selectRows, clearSelection, "
                 + "robotClick, robotDrag, tableCell, tableRows, tableClick, tableLookup, tableSelect, tableEdit, "
                 + "tableSort, tableScroll, tree, tab, "
-                + "menu, contextMenu, contextMenuItem, window, idle. 'args' holds the parameters.",
+                + "menu, contextMenu, contextMenuItem, window, actionStatus, idle. 'args' holds the parameters.",
                 props("op", "string", "Operation name", "args", "object", "Operation arguments"), "op"));
 
         t.add(tool("swing_batch", Profile.CORE, Kind.WRITE, NOT_RECORDED,

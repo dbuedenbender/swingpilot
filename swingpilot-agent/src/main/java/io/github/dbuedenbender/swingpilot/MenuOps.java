@@ -206,20 +206,19 @@ final class MenuOps {
                 }
             }
         });
-        if ("done".equals(result.get("status"))) {
-            List<String> items = Edt.query(new Callable<List<String>>() {
-                @Override
-                public List<String> call() {
-                    return openPopupItems();
+        return Edt.withDetails(result, new Callable<Map<String, Object>>() {
+            @Override
+            public Map<String, Object> call() {
+                List<String> items = openPopupItems();
+                Map<String, Object> m = new LinkedHashMap<>();
+                if (items == null) {
+                    m.put("warning", "no context menu opened; the component may have none");
+                } else {
+                    m.put("items", items);
                 }
-            });
-            if (items == null) {
-                result.put("warning", "no context menu opened; the component may have none");
-            } else {
-                result.put("items", items);
+                return m;
             }
-        }
-        return result;
+        });
     }
 
     /** Items of the context menu that is open now, for the agent to pick from. */

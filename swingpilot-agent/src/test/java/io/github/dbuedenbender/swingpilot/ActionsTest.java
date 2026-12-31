@@ -569,7 +569,7 @@ public class ActionsTest {
             assertEquals("NODE_NOT_FOUND", e.code);
         }
         assertEquals("done", Edt.idle().get("status"));
-        assertEquals("pending", Edt.pending().get("status"));
+        assertEquals("pending", Edt.pending("id").get("status"));
     }
 
     private static Map<String, String> params(String... kv) {

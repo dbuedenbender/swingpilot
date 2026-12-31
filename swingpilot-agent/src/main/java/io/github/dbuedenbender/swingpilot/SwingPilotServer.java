@@ -277,6 +277,7 @@ public final class SwingPilotServer {
             instance.executor.shutdownNow();
             instance = null;
             Policy.setStrictSelectors(null);
+            PendingActions.clear();
         }
     }
 

@@ -240,6 +240,12 @@ final class Operations {
                 return WindowOps.windowAction(p);
             }
         });
+        read("actionStatus", new Handler() {
+            @Override
+            public Map<String, Object> apply(Map<String, String> p) {
+                return PendingActions.status(Params.req(p, "id"));
+            }
+        });
         read("idle", new Handler() {
             @Override
             public Map<String, Object> apply(Map<String, String> p) {

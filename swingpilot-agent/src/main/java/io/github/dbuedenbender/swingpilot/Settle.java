@@ -16,6 +16,7 @@
 package io.github.dbuedenbender.swingpilot;
 
 import java.awt.Window;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,23 +54,22 @@ final class Settle {
         try {
             Thread.sleep(settleMs);
         } catch (InterruptedException e) {
+            // the action has run, so this must not become an error; withDetails turns it into a warning
             Thread.currentThread().interrupt();
-            throw new SwingPilotException(500, Codes.INTERRUPTED, "interrupted");
         }
-        Edt.idle();
-        List<Map<String, Object>> late = Edt.query(new Callable<List<Map<String, Object>>>() {
+        return Edt.withDetails(result, new Callable<Map<String, Object>>() {
             @Override
-            public List<Map<String, Object>> call() {
-                return WindowInfo.modalDialogs(before);
+            public Map<String, Object> call() {
+                List<Map<String, Object>> late = WindowInfo.modalDialogs(before);
+                if (late.isEmpty()) {
+                    return Collections.emptyMap();
+                }
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("dialogs", late);
+                m.put("hint", "A modal dialog opened after the action had returned. Read it and answer it (click one of "
+                        + "its buttons) before any other action.");
+                return m;
             }
         });
-        if (late.isEmpty()) {
-            return result;
-        }
-        Map<String, Object> answer = new LinkedHashMap<>(result);
-        answer.put("dialogs", late);
-        answer.put("hint", "A modal dialog opened after the action had returned. Read it and answer it (click one of "
-                + "its buttons) before any other action.");
-        return answer;
     }
 }

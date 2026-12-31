@@ -282,6 +282,8 @@ public class ActionsUiTest {
         assertEquals("pending", r.get("status"));
         List<?> dialogs = (List<?>) r.get("dialogs");
         assertEquals("the pending answer reports the dialog", 1, dialogs.size());
+        String statusPath = "/exec?op=actionStatus&id=" + r.get("actionId");
+        assertEquals("RUNNING", ((Map<?, ?>) Json.parse(RawHttp.get(statusPath).body)).get("state"));
         Map<?, ?> dialog = (Map<?, ?>) dialogs.get(0);
         assertEquals("Confirm", dialog.get("title"));
         assertEquals("Continue?", dialog.get("message"));
@@ -294,6 +296,29 @@ public class ActionsUiTest {
         post("/exec", "op=window&action=accept&window=" + q("title:Confirm"));
         waitForStatus("Dialog answer 0");
         assertEquals(1, ((List<?>) Json.parse(RawHttp.get("/windows").body)).size());
+        assertEquals("DONE", ((Map<?, ?>) Json.parse(RawHttp.get(statusPath).body)).get("state"));
+    }
+
+    @Test
+    public void clicksThatWaitedBehindASlowListenerAreNotExecutedLater() throws Exception {
+        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        EventQueue.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    release.await(20, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        });
+        try {
+            RawHttp r = postRaw("/click", "selector=okButton");
+            assertTrue(r.toString(), r.hasCode("EDT_TIMEOUT") && r.body.contains("\"executed\":false"));
+        } finally {
+            release.countDown();
+        }
+        assertEquals("Ready", status());
     }
 
     @Test

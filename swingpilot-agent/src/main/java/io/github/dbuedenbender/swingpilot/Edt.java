@@ -23,9 +23,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Runs component work on the event dispatch thread and waits for it with a timeout. Swing components are
@@ -44,41 +41,54 @@ final class Edt {
         return query(task, QUERY_TIMEOUT_MS);
     }
 
-    private static <T> T query(final Callable<T> task, long timeoutMs) {
+    /** A query that has not started in time is cancelled, so it cannot move a viewport later. */
+    static <T> T query(Callable<T> work, long timeoutMs) {
         if (EventQueue.isDispatchThread()) {
-            return call(task);
+            return call(work);
         }
-        final Object[] result = new Object[1];
-        final Throwable[] failure = new Throwable[1];
-        final CountDownLatch done = new CountDownLatch(1);
-        EventQueue.invokeLater(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    result[0] = task.call();
-                } catch (Throwable t) {
-                    failure[0] = t;
-                } finally {
-                    done.countDown();
-                }
-            }
-        });
+        EdtTask<T> task = new EdtTask<>(work);
+        EventQueue.invokeLater(task);
+        if (!await(task, timeoutMs, "the query") && !task.isFinished()) {
+            throw new SwingPilotException(504, Codes.EDT_TIMEOUT,
+                    "event dispatch thread did not finish the query within " + timeoutMs + " ms");
+        }
+        if (task.failure() != null) {
+            rethrow(task.failure());
+        }
+        return task.result();
+    }
+
+    /**
+     * True when the task has finished, false when it is running. A task that has not started, because the EDT is
+     * busy with something else, is cancelled and reported as not executed.
+     */
+    private static boolean await(EdtTask<?> task, long timeoutMs, String what) {
         try {
-            if (!done.await(timeoutMs, TimeUnit.MILLISECONDS)) {
-                throw new SwingPilotException(504, Codes.EDT_TIMEOUT,
-                        "event dispatch thread did not respond within " + timeoutMs + " ms");
+            if (task.await(timeoutMs)) {
+                return true;
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new SwingPilotException(500, Codes.INTERRUPTED, "interrupted");
+            if (task.cancel()) {
+                throw new SwingPilotException(500, Codes.INTERRUPTED, "interrupted before " + what + " started",
+                        notExecuted());
+            }
+            throw new SwingPilotException(500, Codes.INTERRUPTED, "interrupted while " + what
+                    + " was running; its outcome is unknown");
         }
-        // the latch publishes the writes made on the EDT
-        if (failure[0] != null) {
-            rethrow(failure[0]);
+        if (task.cancel()) {
+            throw new SwingPilotException(504, Codes.EDT_TIMEOUT, "event dispatch thread did not respond within "
+                    + timeoutMs + " ms; " + what + " was cancelled before it started and will not run", notExecuted());
         }
-        @SuppressWarnings("unchecked")
-        T value = (T) result[0];
-        return value;
+        return false;
+    }
+
+    private static Map<String, Object> notExecuted() {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("executed", false);
+        details.put("hint", "Nothing was executed, so repeating the call is safe. Another listener keeps the event "
+                + "dispatch thread busy; wait for it first.");
+        return details;
     }
 
     static final long ACTION_WAIT_MS = 2000;
@@ -105,42 +115,23 @@ final class Edt {
     /**
      * Like {@link #query}, for work that fires listeners (buttons, menu items, keys). A listener that opens a
      * modal dialog does not return until the dialog closes; Swing keeps dispatching events in a nested loop
-     * meanwhile, so reads still work, and this returns {@code status: pending} after {@link #ACTION_WAIT_MS}.
+     * meanwhile, so reads and further actions still work, and this returns {@code status: pending} with an
+     * {@code actionId} after {@link #actionTimeoutMs()}. An action that has not started by then is cancelled and
+     * fails with {@code EDT_TIMEOUT} and {@code executed: false}.
      */
-    static Map<String, Object> interact(final Callable<Map<String, Object>> task) {
+    static Map<String, Object> interact(Callable<Map<String, Object>> work) {
         if (EventQueue.isDispatchThread()) {
-            return call(task);
+            return call(work);
         }
-        final Object[] result = new Object[1];
-        final Throwable[] failure = new Throwable[1];
-        final CountDownLatch done = new CountDownLatch(1);
-        final AtomicBoolean abandoned = new AtomicBoolean();
-        EventQueue.invokeLater(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    result[0] = task.call();
-                } catch (Throwable t) {
-                    failure[0] = t;
-                    if (abandoned.get()) {
-                        // the caller got "pending" and no longer waits; the failure would otherwise vanish
-                        System.err.println("[swingpilot] pending action failed later: " + t);
-                    }
-                } finally {
-                    done.countDown();
-                }
+        EdtTask<Map<String, Object>> task = new EdtTask<>(work);
+        EventQueue.invokeLater(task);
+        if (!await(task, actionTimeoutMs(), "the action")) {
+            String id = task.follow();
+            if (id != null) {
+                return pending(id);
             }
-        });
-        try {
-            if (!done.await(actionTimeoutMs(), TimeUnit.MILLISECONDS)) {
-                abandoned.set(true);
-                return pending();
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new SwingPilotException(500, Codes.INTERRUPTED, "interrupted");
         }
-        Throwable t = failure[0];
+        Throwable t = task.failure();
         if (t instanceof SwingPilotException) {
             throw (SwingPilotException) t;
         }
@@ -150,9 +141,39 @@ final class Edt {
         if (t != null) {
             throw new SwingPilotException(500, Codes.ACTION_FAILED, "Action failed: " + t);
         }
-        @SuppressWarnings("unchecked")
-        Map<String, Object> value = (Map<String, Object>) result[0];
-        return value;
+        return task.result();
+    }
+
+    /**
+     * Adds what a follow-up query finds (e.g. the items of an opened menu) to the answer of an action that is
+     * done. When the query cannot run, the answer stays "done" with a warning: an error would say
+     * {@code executed: false} about an action that was executed.
+     */
+    static Map<String, Object> withDetails(Map<String, Object> result, Callable<Map<String, Object>> details) {
+        return withDetails(result, details, QUERY_TIMEOUT_MS);
+    }
+
+    static Map<String, Object> withDetails(Map<String, Object> result, Callable<Map<String, Object>> details,
+            long timeoutMs) {
+        if (!"done".equals(result.get("status"))) {
+            return result;
+        }
+        Map<String, Object> found;
+        try {
+            found = query(details, timeoutMs);
+        } catch (SwingPilotException e) {
+            if (!Codes.EDT_TIMEOUT.equals(e.code) && !Codes.INTERRUPTED.equals(e.code)) {
+                throw e;
+            }
+            found = Collections.<String, Object>singletonMap("warning", "The action was executed, but the UI could not be "
+                    + "read afterwards (" + e.code + "). Do not repeat the action; check the state of the UI.");
+        }
+        Map<String, Object> answer = new LinkedHashMap<>(result);
+        for (Map.Entry<String, Object> e : found.entrySet()) {
+            Object earlier = "warning".equals(e.getKey()) ? answer.get("warning") : null;
+            answer.put(e.getKey(), earlier == null ? e.getValue() : earlier + " " + e.getValue());
+        }
+        return answer;
     }
 
     static final long DIALOG_QUERY_MS = 1000;
@@ -162,9 +183,10 @@ final class Edt {
      * title, text and buttons can still be read; they go into the answer, so an agent sees the dialog (often an
      * error) before it sends the next action.
      */
-    static Map<String, Object> pending() {
+    static Map<String, Object> pending(String actionId) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("status", "pending");
+        result.put("actionId", actionId);
         List<Map<String, Object>> dialogs = null;
         try {
             dialogs = query(new Callable<List<Map<String, Object>>>() {
@@ -180,11 +202,12 @@ final class Edt {
             result.put("pendingReason", "modal-dialog");
             result.put("dialogs", dialogs);
             result.put("hint", "The action opened a modal dialog and is waiting for it. Read the dialog and answer it "
-                    + "(click one of its buttons) before any other action.");
+                    + "(click one of its buttons) before any other action. Do not repeat the action.");
         } else {
             result.put("pendingReason", "listener");
             result.put("hint", "The event dispatch thread is still inside the action, probably a modal dialog or a "
-                    + "long-running listener. Call list_windows or screenshot to see what is open.");
+                    + "long-running listener. Do not repeat it: ask actionStatus (swing_action_status) with this actionId "
+                    + "for its outcome, and list the windows or take a screenshot to see what is open.");
         }
         return result;
     }
