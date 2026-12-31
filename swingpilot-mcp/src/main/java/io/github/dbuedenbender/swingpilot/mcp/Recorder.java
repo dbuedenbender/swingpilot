@@ -99,7 +99,8 @@ final class Recorder {
             return "";
         }
         return ". Text typed into password fields is not stored; the plan uses ${" + String.join("}, ${", names)
-                + "} instead. Pass the values on replay (swing_replay variables or --var " + names.get(0) + "=...).";
+                + "} instead. Pass the values on replay (swing_replay variables, or on the command line --var-env "
+                + names.get(0) + "=ENVIRONMENT_VARIABLE or --var-file " + names.get(0) + "=PATH).";
     }
 
     static void recordStep(String tool, Map<String, Object> args, Map<String, Object> result) {

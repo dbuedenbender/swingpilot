@@ -22,6 +22,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -34,6 +35,9 @@ import java.util.regex.Pattern;
 final class Replayer {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}]+)\\}");
+
+    /** Internal argument of {@link ReplayCli}: names of variables whose values came from a secret source. */
+    static final String SECRET_NAMES = "secretNames";
 
     /** Replays in progress; a plan that replays a plan would recurse without end. */
     private static int replayDepth;
@@ -86,8 +90,10 @@ final class Replayer {
                 ? new LinkedHashMap<>(Results.asMap(a.get("variables"))) : new LinkedHashMap<>();
         // without this a replay would type the literal placeholder into the password field
         List<String> missing = new ArrayList<>();
+        Set<String> secrets = new LinkedHashSet<>();
         if (plan.get("secrets") instanceof List) {
             for (Object secret : (List<?>) plan.get("secrets")) {
+                secrets.add(String.valueOf(secret));
                 if (!variables.containsKey(String.valueOf(secret))) {
                     missing.add(String.valueOf(secret));
                 }
@@ -96,18 +102,27 @@ final class Replayer {
         if (!missing.isEmpty()) {
             return planError("Plan " + path.getFileName() + " needs the password variable(s) "
                     + String.join(", ", missing) + ". Pass them with swing_replay variables={\"" + missing.get(0)
-                    + "\": \"...\"} or --var " + missing.get(0) + "=...");
+                    + "\": \"...\"} or --var-env " + missing.get(0) + "=ENVIRONMENT_VARIABLE");
         }
         Set<String> unknown = new LinkedHashSet<>();
         for (Object rawStep : steps) {
             Object rawArgs = rawStep instanceof Map ? ((Map<?, ?>) rawStep).get("args") : null;
             collectUnknownPlaceholders(rawArgs, variables.keySet(), unknown);
+            if (rawArgs instanceof Map && Boolean.TRUE.equals(((Map<?, ?>) rawArgs).get("sensitive"))) {
+                collectUnknownPlaceholders(rawArgs, Set.of(), secrets);
+            }
         }
         if (!unknown.isEmpty()) {
             return planError("Plan " + path.getFileName() + " uses variable(s) without a value: "
                     + String.join(", ", unknown) + ". Pass them with swing_replay variables={\"" + unknown.iterator().next()
                     + "\": \"...\"} or --var " + unknown.iterator().next() + "=...");
         }
+        if (a.get(SECRET_NAMES) instanceof Collection) {
+            for (Object secret : (Collection<?>) a.get(SECRET_NAMES)) {
+                secrets.add(String.valueOf(secret));
+            }
+        }
+        ValueMask mask = new ValueMask(variables, secrets);
         boolean listSteps = Boolean.TRUE.equals(a.get("listSteps"));
         boolean dryRun = Boolean.TRUE.equals(a.get("dryRun"));
         if (listSteps || dryRun) {
@@ -178,7 +193,7 @@ final class Replayer {
             boolean failedStep = result == null || Boolean.TRUE.equals(result.get("isError"));
             if (failedStep) {
                 failed++;
-                String detail = result == null ? "no result" : Results.textOf(result);
+                String detail = result == null ? "no result" : mask.apply(Results.textOf(result));
                 if (mayHaveRun && retries > 0) {
                     detail += " (not retried: the action may have been executed; check the state of the app first)";
                 }
