@@ -29,7 +29,7 @@ Without `-Jar` the installers download the published version from its GitHub rel
 
 Then try a few requests: "Open the Orders tab and read the table", "Sort the orders by number, save with
 File > Save and check the status bar", "Record this as a plan and replay it". The same `-javaagent` option works with your own
-application; see [Connecting your own application](#connecting-your-own-application).
+application; see [Connecting your own application](#connect-your-own-application).
 
 ## Connect your own application
 
@@ -101,13 +101,17 @@ actions, put buttons with real-world effects (printing, posting, deleting) on th
 SwingPilot is designed for applications that have been in production for years and should stay that way. A safe
 adoption path:
 
-1. **Observe:** start with `-Dswingpilot.readonly=true`, add operator notes (`SwingPilotServer.setNotes(...)` or
+1. **Observe:** use a test system and start with `-Dswingpilot.readonly=true`. Call `swing_health` and go on only
+   if it reports `readonly: true`. Add operator notes (`SwingPilotServer.setNotes(...)` or
    `-Dswingpilot.notes=...`) and a deny list. Let the agent explore screens, fields and dialogs without changing
    anything.
-2. **Verify:** record a workflow with `swing_record_start` / `swing_record_stop`, save the JSON plan and replay it
+2. **Lock, then allow actions:** set `swingpilot.strictSelectors=true`, put buttons with real-world effects on
+   `swingpilot.deny` and set `swingpilot.auditFile`. Remove `readonly` only after that, and check the switches in
+   `swing_health` again.
+3. **Verify:** record a workflow with `swing_record_start` / `swing_record_stop`, save the JSON plan and replay it
    with `java -jar swingpilot.jar --replay plan.json` in CI, with variables, retries, screenshots and a JUnit
    report.
-3. **Develop:** let the coding agent inspect, change and verify the application against the running legacy UI,
+4. **Develop:** let the coding agent inspect, change and verify the application against the running legacy UI,
    with an optional audit log (`-Dswingpilot.auditFile=...`) and dangerous operations off by default.
 
 The agent inside the app runs on Java 7+ and has no runtime dependencies; the MCP server runs separately on Java 11+.

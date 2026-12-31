@@ -14,7 +14,16 @@ Some applications open their dialogs later through `invokeLater`, after the list
 then answers `done`. Pass `settleMs` (up to 10000) to any write action: the endpoint waits that long afterwards
 and adds dialogs that opened in the meantime as `dialogs` to the answer.
 
-### Tables
+## When an action does not simply answer done
+
+| Answer | Was it executed? | What to do |
+|---|---|---|
+| `EDT_TIMEOUT` with `details.executed=false` | No. The action was still waiting for the event dispatch thread and has been cancelled. | Repeat it when the application responds again. |
+| `status: pending` with `dialogs` | It is running and waits for a modal dialog. | Read the dialog and answer it. Do not repeat the action. |
+| `status: pending` without `dialogs` | It is running in a slow listener. | Ask `swing_action_status` with the `actionId` until it is finished. Do not repeat the action. |
+| Result unknown (the client gave up or the connection broke) | Possibly. | Read the affected fields, tables and windows first. Repeat only what did not happen. |
+
+## Tables
 
 - `row` takes an index or the row's content: `row=Materialcode=SP01`, several conditions joined by `;`. Exactly
   one row must match the rendered text; otherwise the answer is `ROW_NOT_FOUND` or `NODE_AMBIGUOUS`. Rows
