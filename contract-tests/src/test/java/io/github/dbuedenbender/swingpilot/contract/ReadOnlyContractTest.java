@@ -25,7 +25,7 @@ import static io.github.dbuedenbender.swingpilot.contract.Target.assertError;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The second target runs with swingpilot.readonly=true and no token: reads work, every POST is rejected. */
+/** The second target runs with the agent argument readonly=true and no token: reads work, every POST is rejected. */
 class ReadOnlyContractTest {
 
     private static Target t;
@@ -37,7 +37,10 @@ class ReadOnlyContractTest {
 
     @Test
     void readsWork() throws Exception {
-        assertEquals("ok", ((Map<?, ?>) t.read("/health")).get("status"));
+        Map<?, ?> health = (Map<?, ?>) t.read("/health");
+        assertEquals("ok", health.get("status"));
+        assertEquals(true, health.get("readonly"), "readonly=true as an agent argument");
+        assertEquals(false, health.get("strictSelectors"));
         assertTrue(((List<?>) t.read("/windows")).size() >= 1);
         assertEquals("saveButton", ((Map<?, ?>) t.read("/node?selector=saveButton")).get("name"));
         assertEquals(200, t.get("/exec?op=idle").statusCode());

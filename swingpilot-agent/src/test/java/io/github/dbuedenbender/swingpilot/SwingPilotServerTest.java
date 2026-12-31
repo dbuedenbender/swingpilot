@@ -109,6 +109,7 @@ public class SwingPilotServerTest {
         assertEquals(false, health.get("readonly"));
         assertEquals(false, health.get("token"));
         assertEquals(false, health.get("audit"));
+        assertEquals(false, health.get("strictSelectors"));
         assertEquals(200, RawHttp.get("/").status);
     }
 
@@ -292,6 +293,41 @@ public class SwingPilotServerTest {
         } finally {
             System.clearProperty("swingpilot.readonly");
         }
+    }
+
+    @Test
+    public void readonlyIgnoresCaseAndWhitespace() throws Exception {
+        System.setProperty("swingpilot.readonly", " True ");
+        try {
+            SwingPilotServer.start(0, "none");
+            assertTrue(RawHttp.get("/health").body.contains("\"readonly\":true"));
+        } finally {
+            System.clearProperty("swingpilot.readonly");
+        }
+    }
+
+    @Test
+    public void invalidSwitchesPreventTheStartAndLeaveNothingBehind() throws Exception {
+        java.net.ServerSocket probe = new java.net.ServerSocket(0);
+        int port = probe.getLocalPort();
+        probe.close();
+        for (String name : new String[]{"readonly", "dangerous", "strictSelectors"}) {
+            System.setProperty("swingpilot." + name, "yes");
+            try {
+                SwingPilotServer.start(port, "none");
+                assertFalse(name, SwingPilotServer.isRunning());
+                System.setProperty("swingpilot.port", String.valueOf(port));
+                SwingPilotServer.startIfEnabled();
+                assertFalse(name, SwingPilotServer.isRunning());
+            } finally {
+                System.clearProperty("swingpilot." + name);
+                System.clearProperty("swingpilot.port");
+            }
+            // the port was never taken
+            new java.net.ServerSocket(port, 1, java.net.InetAddress.getLoopbackAddress()).close();
+        }
+        SwingPilotServer.start(0, "none");
+        assertTrue("a later start with a valid configuration works", SwingPilotServer.isRunning());
     }
 
     @Test

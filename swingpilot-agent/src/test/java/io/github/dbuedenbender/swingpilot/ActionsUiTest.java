@@ -426,8 +426,10 @@ public class ActionsUiTest {
         Map<?, ?> r = post("/click", "selector=JButton");
         assertEquals(3L, r.get("matches"));
         assertTrue(String.valueOf(r.get("warning")).contains("used the first one"));
+        SwingPilotServer.stop();
         System.setProperty("swingpilot.strictSelectors", "true");
         try {
+            SwingPilotServer.start(0, "none"); // read once at the start, like the other switches
             assertTrue(postRaw("/click", "selector=JButton").hasCode("NODE_AMBIGUOUS"));
             post("/click", "selector=JButton&nth=0");
         } finally {

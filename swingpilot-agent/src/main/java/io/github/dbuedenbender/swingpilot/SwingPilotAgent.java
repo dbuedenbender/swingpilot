@@ -17,12 +17,19 @@
 package io.github.dbuedenbender.swingpilot;
 
 import java.lang.instrument.Instrumentation;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
- * Java agent entry point: {@code -javaagent:swingpilot-agent.jar=port=8766[,token=secret]}.
- * Starts the SwingPilot endpoint without any change to the application code.
+ * Java agent entry point: {@code -javaagent:swingpilot-agent.jar=port=8766[,token=secret][,readonly=true]
+ * [,dangerous=true][,strictSelectors=true]}. Starts the SwingPilot endpoint without any change to the
+ * application code. With an invalid argument the endpoint stays off and the application runs on.
  */
 public final class SwingPilotAgent {
+
+    private static final List<String> KEYS = Arrays.asList("port", "token", "readonly", "dangerous", "strictSelectors");
 
     private SwingPilotAgent() {
     }
@@ -36,37 +43,52 @@ public final class SwingPilotAgent {
     }
 
     private static void start(String args) {
-        String port = null;
-        String token = null;
-        if (args != null) {
-            for (String part : args.split(",")) {
-                int eq = part.indexOf('=');
-                if (eq < 0) {
-                    continue;
-                }
-                String key = part.substring(0, eq).trim();
-                String value = part.substring(eq + 1).trim();
-                if (key.equals("port")) {
-                    port = value;
-                } else if (key.equals("token")) {
-                    token = value;
-                }
-            }
+        Map<String, String> given;
+        try {
+            given = parse(args);
+        } catch (IllegalArgumentException e) {
+            System.err.println("[swingpilot] endpoint not started: " + e.getMessage());
+            return;
         }
-        if (port == null) {
-            port = Config.get("swingpilot.port", "SWINGPILOT_PORT");
-        }
-        if (token == null) {
-            token = Config.get("swingpilot.token", "SWINGPILOT_TOKEN");
-        }
+        String port = given.containsKey("port") ? given.get("port") : Config.get("swingpilot.port", "SWINGPILOT_PORT");
+        String token = given.containsKey("token") ? given.get("token") : Config.get("swingpilot.token", "SWINGPILOT_TOKEN");
         if (Config.isBlank(port)) {
             System.err.println("[swingpilot] agent loaded without port, use -javaagent:swingpilot-agent.jar=port=8766");
             return;
         }
         try {
-            SwingPilotServer.start(Integer.parseInt(port.trim()), token);
+            SwingPilotServer.start(Integer.parseInt(port.trim()), token, given);
         } catch (NumberFormatException e) {
             System.err.println("[swingpilot] invalid port '" + port + "'");
         }
+    }
+
+    /**
+     * Rejects everything it does not know, because a mistyped {@code readonly} must not start an endpoint that
+     * accepts actions. The messages name a part by its position only: it may be the rest of a token with a comma.
+     */
+    private static Map<String, String> parse(String args) {
+        Map<String, String> given = new HashMap<>();
+        if (Config.isBlank(args)) {
+            return given;
+        }
+        String[] parts = args.split(",", -1);
+        for (int i = 0; i < parts.length; i++) {
+            int eq = parts[i].indexOf('=');
+            String key = eq < 0 ? "" : parts[i].substring(0, eq).trim();
+            if (key.equals("deny") || key.equals("notes")) {
+                throw new IllegalArgumentException(key + " is no agent argument, because its value may contain commas; use "
+                        + "-Dswingpilot." + key + "=...");
+            }
+            if (!KEYS.contains(key)) {
+                throw new IllegalArgumentException("agent argument " + (i + 1) + " is not <key>=<value> with one of the keys "
+                        + "port, token, readonly, dangerous, strictSelectors. A token with a comma has to be set with "
+                        + "-Dswingpilot.token or SWINGPILOT_TOKEN.");
+            }
+            if (given.put(key, parts[i].substring(eq + 1).trim()) != null) {
+                throw new IllegalArgumentException("agent argument " + key + " is given more than once");
+            }
+        }
+        return given;
     }
 }

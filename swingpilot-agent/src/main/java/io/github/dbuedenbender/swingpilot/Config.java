@@ -15,6 +15,8 @@
  */
 package io.github.dbuedenbender.swingpilot;
 
+import java.util.Map;
+
 /**
  * Configuration lookup: a system property first, then the environment variable. Kept apart from
  * {@link SwingPilotServer} so the rest of the endpoint does not depend on the HTTP layer.
@@ -31,5 +33,44 @@ final class Config {
 
     static boolean isBlank(String s) {
         return s == null || s.trim().isEmpty();
+    }
+
+    /**
+     * One on/off switch: the agent argument wins over the system property, which wins over the environment
+     * variable. With {@code trueWins}, true from any of them wins, so a lock cannot be lifted by accident.
+     *
+     * @throws IllegalArgumentException if any of the three has a value other than true, false or blank
+     */
+    static boolean flag(Map<String, String> agentArgs, String name, String env, boolean trueWins) {
+        String property = "swingpilot." + name;
+        return flag(trueWins, "agent argument " + name, agentArgs.get(name),
+                "system property " + property, System.getProperty(property),
+                "environment variable " + env, System.getenv(env));
+    }
+
+    /** Pairs of source name and raw value, strongest first. A blank value means the default (false). */
+    static boolean flag(boolean trueWins, String... sources) {
+        Boolean first = null;
+        boolean any = false;
+        for (int i = 0; i < sources.length; i += 2) {
+            String raw = sources[i + 1];
+            if (raw == null) {
+                continue;
+            }
+            String v = raw.trim();
+            boolean value = "true".equalsIgnoreCase(v);
+            if (!value && !v.isEmpty() && !"false".equalsIgnoreCase(v)) {
+                throw new IllegalArgumentException(sources[i] + " must be true or false, not '" + raw + "'");
+            }
+            any |= value;
+            if (first == null) {
+                first = value;
+            }
+        }
+        return trueWins && any || first != null && first;
+    }
+
+    static boolean strictSelectors(Map<String, String> agentArgs) {
+        return flag(agentArgs, "strictSelectors", "SWINGPILOT_STRICT", false);
     }
 }

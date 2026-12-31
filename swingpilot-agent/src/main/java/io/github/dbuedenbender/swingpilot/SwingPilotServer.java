@@ -35,6 +35,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -107,11 +108,11 @@ public final class SwingPilotServer {
     private final java.util.concurrent.atomic.AtomicLong requests = new java.util.concurrent.atomic.AtomicLong();
     private volatile String lastErrorCode;
 
-    private SwingPilotServer(int port, String token) throws IOException {
+    private SwingPilotServer(int port, String token, boolean readOnly) throws IOException {
         String mode = Config.isBlank(token) ? TokenFile.AUTO : token.trim();
         this.tokenFile = TokenFile.AUTO.equalsIgnoreCase(mode);
         this.token = tokenFile ? TokenFile.generate() : NO_TOKEN.equalsIgnoreCase(mode) ? null : token;
-        this.readOnly = Boolean.parseBoolean(Config.get("swingpilot.readonly", "SWINGPILOT_READONLY"));
+        this.readOnly = readOnly;
         this.audit = new AuditLog(Config.get("swingpilot.auditFile", "SWINGPILOT_AUDIT_FILE"));
         this.server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
         // bounded: UI work is serialized on the EDT anyway, and a client must not create threads without limit
@@ -172,9 +173,15 @@ public final class SwingPilotServer {
     /**
      * Starts the endpoint on 127.0.0.1:{@code port}. Does nothing if it is already running. A {@code token}
      * of {@code auto}, {@code null} or blank generates a random token and writes it to the per-user token file
-     * for this port; {@code none} turns authentication off.
+     * for this port; {@code none} turns authentication off. An invalid configuration is reported on stderr and
+     * leaves the endpoint off.
      */
     public static synchronized void start(int port, String token) {
+        start(port, token, Collections.<String, String>emptyMap());
+    }
+
+    /** {@code agentArgs} may hold readonly, dangerous and strictSelectors; they apply to this start only. */
+    static synchronized void start(int port, String token, Map<String, String> agentArgs) {
         if (instance != null) {
             return;
         }
@@ -183,10 +190,15 @@ public final class SwingPilotServer {
             return;
         }
         try {
-            instance = new SwingPilotServer(port, token);
-            DenyList.setDenyPatterns(parsePatterns(Config.get("swingpilot.deny", "SWINGPILOT_DENY")));
-            String dangerous = Config.get("swingpilot.dangerous", "SWINGPILOT_DANGEROUS");
-            Policy.setDangerousAllowed(!Config.isBlank(dangerous) && Boolean.parseBoolean(dangerous.trim()));
+            // everything that can be wrong is read before the port is bound
+            boolean readOnly = Config.flag(agentArgs, "readonly", "SWINGPILOT_READONLY", true);
+            boolean dangerous = Config.flag(agentArgs, "dangerous", "SWINGPILOT_DANGEROUS", false);
+            boolean strict = Config.strictSelectors(agentArgs);
+            List<String> deny = parsePatterns(Config.get("swingpilot.deny", "SWINGPILOT_DENY"));
+            DenyList.setDenyPatterns(deny);
+            instance = new SwingPilotServer(port, token, readOnly);
+            Policy.setDangerousAllowed(dangerous);
+            Policy.setStrictSelectors(strict);
             instance.startAsDaemon();
             final int bound = instance.server.getAddress().getPort();
             final String boundToken = instance.token;
@@ -203,6 +215,8 @@ public final class SwingPilotServer {
                 instance.tokenCleanup = cleanup;
             }
             instance.warnIfPermissive();
+            System.err.println("[swingpilot] readonly=" + readOnly + " dangerous=" + dangerous + " strictSelectors="
+                    + strict + " token=" + instance.tokenRequired() + " denyPatterns=" + deny.size());
             System.err.println("[swingpilot] listening on http://127.0.0.1:" + bound);
         } catch (IOException | IllegalArgumentException e) {
             if (instance != null) {
@@ -210,7 +224,9 @@ public final class SwingPilotServer {
                 instance.executor.shutdownNow();
             }
             instance = null;
-            System.err.println("[swingpilot] could not start on port " + port + ": " + e);
+            Policy.setStrictSelectors(null);
+            System.err.println("[swingpilot] could not start on port " + port + ": "
+                    + (e instanceof IllegalArgumentException ? e.getMessage() : e.toString()));
         }
     }
 
@@ -224,8 +240,12 @@ public final class SwingPilotServer {
         return s == null ? -1 : s.server.getAddress().getPort();
     }
 
+    private boolean tokenRequired() {
+        return token != null && !token.isEmpty();
+    }
+
     private void warnIfPermissive() {
-        if (token == null || token.isEmpty()) {
+        if (!tokenRequired()) {
             System.err.println("[swingpilot] WARNING: token=none; any local process can drive the UI. "
                     + "Leave the token unset (auto) or set token=<secret>, or use swingpilot.readonly=true.");
         }
@@ -256,6 +276,7 @@ public final class SwingPilotServer {
             instance.server.stop(0);
             instance.executor.shutdownNow();
             instance = null;
+            Policy.setStrictSelectors(null);
         }
     }
 
@@ -436,7 +457,8 @@ public final class SwingPilotServer {
         m.put("requests", requests.get());
         m.put("readonly", readOnly);
         m.put("dangerous", Policy.dangerousAllowed());
-        m.put("token", token != null && !token.isEmpty());
+        m.put("strictSelectors", Edt.strictSelectors());
+        m.put("token", tokenRequired());
         m.put("audit", audit.enabled());
         String lastError = lastErrorCode;
         if (lastError != null) {
@@ -501,7 +523,7 @@ public final class SwingPilotServer {
     }
 
     private boolean authorized(HttpExchange ex) throws IOException {
-        if (token != null && !token.isEmpty()) {
+        if (tokenRequired()) {
             String given = ex.getRequestHeaders().getFirst("X-SwingPilot-Token");
             if (given == null || !MessageDigest.isEqual(given.getBytes(StandardCharsets.UTF_8),
                     token.getBytes(StandardCharsets.UTF_8))) {

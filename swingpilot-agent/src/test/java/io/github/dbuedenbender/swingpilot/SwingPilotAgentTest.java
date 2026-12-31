@@ -16,9 +16,16 @@
  */
 package io.github.dbuedenbender.swingpilot;
 
+import io.github.dbuedenbender.swingpilot.internal.Json;
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.util.Map;
+
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -28,11 +35,41 @@ import static org.junit.Assert.assertTrue;
  */
 public class SwingPilotAgentTest {
 
+    private static final String[] PROPERTIES = {"swingpilot.port", "swingpilot.token", "swingpilot.readonly",
+            "swingpilot.dangerous", "swingpilot.strictSelectors", "swingpilot.deny"};
+
+    private final PrintStream originalErr = System.err;
+    private final ByteArrayOutputStream err = new ByteArrayOutputStream();
+
+    @Before
+    public void captureErr() throws Exception {
+        System.setErr(new PrintStream(err, true, "UTF-8"));
+    }
+
     @After
     public void stop() {
+        System.setErr(originalErr);
         SwingPilotServer.stop();
-        System.clearProperty("swingpilot.port");
-        System.clearProperty("swingpilot.token");
+        for (String property : PROPERTIES) {
+            System.clearProperty(property);
+        }
+    }
+
+    private String err() throws Exception {
+        return err.toString("UTF-8");
+    }
+
+    private static Map<?, ?> health() throws Exception {
+        return (Map<?, ?>) Json.parse(RawHttp.get("/health").body);
+    }
+
+    private void refuses(String args, String... expected) throws Exception {
+        err.reset();
+        SwingPilotAgent.premain(args, null);
+        assertFalse(args + " must not start the endpoint", SwingPilotServer.isRunning());
+        for (String part : expected) {
+            assertTrue(args + ": " + err(), err().contains(part));
+        }
     }
 
     @Test
@@ -51,9 +88,83 @@ public class SwingPilotAgentTest {
     }
 
     @Test
-    public void ignoresUnknownArgumentsAndABlankPort() {
-        SwingPilotAgent.premain("unknown,also=ignored,port= ", null);
+    public void doesNotStartWithABlankPort() {
+        SwingPilotAgent.premain("port= ", null);
         assertFalse(SwingPilotServer.isRunning());
+    }
+
+    @Test
+    public void readonlyAsAnAgentArgumentIsEnforced() throws Exception {
+        SwingPilotAgent.premain("port=0,token=none,readonly=true", null);
+        assertEquals(true, health().get("readonly"));
+        assertTrue(RawHttp.post("/click", "selector=x", "X-SwingPilot-Client: test").hasCode("READ_ONLY"));
+    }
+
+    @Test
+    public void unknownArgumentsAndPartsWithoutAValuePreventTheStart() throws Exception {
+        String allowed = "port, token, readonly, dangerous, strictSelectors";
+        refuses("port=0,token=none,readOnly=true", "argument 3", allowed);
+        refuses("port=0,token=none,readonly", "argument 3", allowed);
+        refuses("port=0,token=none,", "argument 3", allowed);
+        refuses("port=0,token=none,readonly=true,readonly=false", "readonly", "more than once");
+        refuses("port=0,token=none,deny=a", "-Dswingpilot.deny");
+        refuses("port=0,token=none,notes=a", "-Dswingpilot.notes");
+    }
+
+    @Test
+    public void aTokenWithACommaIsRefusedWithoutPrintingIt() throws Exception {
+        refuses("port=0,token=first,second", "argument 3", "comma");
+        assertFalse(err(), err().contains("first") || err().contains("second"));
+        refuses("port=0,token=first,sec=ond", "argument 3");
+        assertFalse(err(), err().contains("first") || err().contains("sec=") || err().contains("ond"));
+        SwingPilotAgent.premain("port=0,token=a=b=", null);
+        assertEquals(200, RawHttp.get("/health", "X-SwingPilot-Token: a=b=").status);
+    }
+
+    @Test
+    public void invalidSwitchValuesPreventTheStart() throws Exception {
+        refuses("port=0,token=none,readonly=yes", "agent argument readonly", "'yes'", "true or false");
+        refuses("port=0,token=none,dangerous=1", "agent argument dangerous", "'1'");
+        refuses("port=0,token=none,strictSelectors=on", "agent argument strictSelectors", "'on'");
+        System.setProperty("swingpilot.readonly", "1");
+        refuses("port=0,token=none,readonly=true", "system property swingpilot.readonly", "'1'");
+    }
+
+    @Test
+    public void anAgentArgumentWinsOverThePropertyExceptForReadonly() throws Exception {
+        System.setProperty("swingpilot.dangerous", "true");
+        System.setProperty("swingpilot.strictSelectors", "true");
+        System.setProperty("swingpilot.readonly", "true");
+        SwingPilotAgent.premain("port=0,token=none,dangerous=false,strictSelectors=false,readonly=false", null);
+        Map<?, ?> health = health();
+        assertEquals(false, health.get("dangerous"));
+        assertEquals(false, health.get("strictSelectors"));
+        assertEquals("a lock from any source holds", true, health.get("readonly"));
+    }
+
+    @Test
+    public void agentArgumentsDoNotAffectALaterStart() throws Exception {
+        SwingPilotAgent.premain("port=0,token=none,readonly=true,dangerous=true,strictSelectors=true", null);
+        Map<?, ?> health = health();
+        assertEquals(true, health.get("readonly"));
+        assertEquals(true, health.get("dangerous"));
+        assertEquals(true, health.get("strictSelectors"));
+        assertTrue(Edt.strictSelectors());
+        SwingPilotServer.stop();
+        SwingPilotServer.start(0, "none");
+        health = health();
+        assertEquals(false, health.get("readonly"));
+        assertEquals(false, health.get("dangerous"));
+        assertEquals(false, health.get("strictSelectors"));
+        assertFalse(Edt.strictSelectors());
+    }
+
+    @Test
+    public void printsTheEffectiveSwitchesButNeverTheToken() throws Exception {
+        System.setProperty("swingpilot.deny", "postButton,text=Exit");
+        SwingPilotAgent.premain("port=0,token=s3cr3t,readonly= TRUE ", null);
+        assertTrue(err(), err().contains("readonly=true dangerous=false strictSelectors=false token=true denyPatterns=2"));
+        assertFalse(err(), err().contains("s3cr3t"));
     }
 
     @Test

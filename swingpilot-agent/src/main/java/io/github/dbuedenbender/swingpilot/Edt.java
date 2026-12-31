@@ -18,6 +18,7 @@ package io.github.dbuedenbender.swingpilot;
 
 import java.awt.Component;
 import java.awt.EventQueue;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -233,9 +234,10 @@ final class Edt {
         });
     }
 
+    /** Fixed when the endpoint starts, like the other switches; without an endpoint read from the configuration. */
     static boolean strictSelectors() {
-        String v = Config.get("swingpilot.strictSelectors", "SWINGPILOT_STRICT");
-        return Boolean.parseBoolean(v == null ? null : v.trim());
+        Boolean strict = Policy.strictSelectors();
+        return strict != null ? strict : Config.strictSelectors(Collections.<String, String>emptyMap());
     }
 
     /** Waits until the EDT has processed what was queued when the call arrived. */
