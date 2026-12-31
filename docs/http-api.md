@@ -48,7 +48,7 @@ with GET and in read-only mode.
 
 ## Selectors
 
-See the [README](../README.md#selectors). `ref=` is positional; `uid=` is stable for the lifetime of the
+See [Selectors](selectors.md). `ref=` is positional; `uid=` is stable for the lifetime of the
 component and survives popups/dialogs. A stale `uid` returns `STALE_UID` with details.
 
 ## Errors

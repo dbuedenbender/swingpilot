@@ -1,0 +1,34 @@
+# Tools
+
+| Tool | Profile | What it does |
+|---|---|---|
+| `swing_health` | core | Java version, look and feel, window titles, app notes |
+| `swing_list_windows` | core | Showing windows with index, type, title, owner, bounds |
+| `swing_get_view` | core | Flat list of the showing, interesting components with ref, label and state |
+| `swing_get_tree` | standard | Component tree of a window or below a component |
+| `swing_get_node` | core | Full state of one component, including table, list and tree rows |
+| `swing_find` | core | All matches of a selector |
+| `swing_screenshot` | core | PNG of a window or component |
+| `swing_screenshot_diff` | standard | Pixel comparison with a baseline PNG |
+| `swing_assert` | core | Checks text, value, count, visibility, selection and more |
+| `swing_wait_for` | core | Waits until a component matches the same checks |
+| `swing_wait_for_window` | standard | Waits for a window whose title contains a text |
+| `swing_click` | core | Click; buttons and menu items via `doClick`, otherwise synthetic mouse events |
+| `swing_set_text`, `swing_type` | core | Replace text, or type it as key events (`typed=true` on `swing_set_text` clears and types); `commit=enter` (or `true`), `tab` or `focus` hands the value to bindings that write on Enter, on a real focus change or on focus loss; `sensitive=true` keeps custom password values out of recordings |
+| `swing_press_key` | core | Key with modifiers to a component or the focus owner |
+| `swing_hotkey` | standard | Key combination such as `CTRL+S` |
+| `swing_select` | core | Item of a combo box, list, table, tree or tab, by visible text or index |
+| `swing_set_value` | core | Slider, spinner, scroll bar, combo box |
+| `swing_set_checked` | core | Check box, radio and toggle button |
+| `swing_set_expanded`, `swing_tree` | standard | Expand, collapse and select tree items |
+| `swing_click_menu` | standard | Menu entry by path, e.g. `File > Export > PDF` |
+| `swing_context_menu` | standard | Open a context menu and fire an entry |
+| `swing_table` | standard | Read cells or all rows (also of tables that load rows on scrolling), edit, click into a cell, open the lookup dialog of a cell editor, sort, select, scroll; rows by content (`row=Code=SP01`); snapshot and diff of the rows |
+| `swing_tab` | standard | Select a tab |
+| `swing_window` | standard | Focus, close, iconify, maximize, move, resize; accept or dismiss a dialog; reports `stillOpen` after close/dismiss |
+| `swing_focus`, `swing_selection`, `swing_hover`, `swing_idle` | standard | Focus, multi-selection, hover, wait for the event thread |
+| `swing_robot_click`, `swing_robot_drag` | all | Real mouse at window coordinates |
+| `swing_exec` | core, opt-in | Any endpoint operation, also those whose tool the profile hides; requires `SWINGPILOT_EXEC=true` |
+| `swing_batch` | core | Several tool calls in one request |
+| `swing_retry` | standard | Repeats a tool call until it succeeds |
+| `swing_record_start`, `swing_record_stop`, `swing_replay` | standard | Record and replay plans |
