@@ -145,6 +145,8 @@ final class Replayer {
                 args.put("port", a.get("port"));
             }
             Map<String, Object> result = null;
+            long writesBefore = EndpointClient.possibleWrites();
+            boolean mayHaveRun = false;
             for (int attempt = 0; attempt <= retries; attempt++) {
                 try {
                     String blocked = ToolPolicy.dangerousBlocked(tool, args);
@@ -162,6 +164,11 @@ final class Replayer {
                 if (!Boolean.TRUE.equals(result.get("isError"))) {
                     break;
                 }
+                // repeating a step that may already have booked something is worse than failing
+                mayHaveRun = EndpointClient.possibleWrites() != writesBefore;
+                if (mayHaveRun) {
+                    break;
+                }
                 if (attempt < retries) {
                     Thread.sleep(200);
                 }
@@ -170,6 +177,9 @@ final class Replayer {
             if (failedStep) {
                 failed++;
                 String detail = result == null ? "no result" : Results.textOf(result);
+                if (mayHaveRun && retries > 0) {
+                    detail += " (not retried: the action may have been executed; check the state of the app first)";
+                }
                 failures.append("  step ").append(i + 1).append(' ').append(tool).append(": ").append(detail).append('\n');
                 Map<String, Object> failure = new LinkedHashMap<>();
                 failure.put("step", i + 1);

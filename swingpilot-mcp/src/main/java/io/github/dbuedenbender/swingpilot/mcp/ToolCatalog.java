@@ -465,7 +465,7 @@ final class ToolCatalog {
                 props("file", "string", "Plan JSON file", "stopOnError", "boolean", "Default true",
                         "delayMs", "integer", "Delay between steps in ms (default 300)",
                         "variables", "object", "Values for ${name} placeholders",
-                        "retries", "integer", "Retries per step (default 0)",
+                        "retries", "integer", "Retries per step (default 0); an action that may have run is never repeated",
                         "screenshotOnFailure", "boolean", "Save swingpilot/failure-step-N.png",
                         "junitReport", "string", "Optional JUnit XML report path")));
         t.add(tool("swing_retry", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
@@ -519,7 +519,9 @@ final class ToolCatalog {
             return Results.toolError("Cannot reach the app at " + base + ". Start it with the SwingPilot endpoint enabled "
                     + "(-Dswingpilot.port=<port> or -javaagent:swingpilot-agent.jar=port=<port>).");
         } catch (HttpFailure ex) {
-            return Results.toolError(ex.getMessage());
+            return Results.toolError(ex.getMessage(), ex.structured());
+        } catch (ResultUnknownException ex) {
+            return Results.toolError(ex.getMessage(), Map.of("code", ResultUnknownException.CODE));
         } catch (IOException ex) {
             return Results.toolError("I/O error talking to " + base + ": " + ex);
         }
