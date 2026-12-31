@@ -51,7 +51,8 @@ final class MenuOps {
         return Edt.interact(new Callable<Map<String, Object>>() {
             @Override
             public Map<String, Object> call() {
-                JMenuBar bar = menuBar(p);
+                Edt.Resolved resolved = menuBar(p);
+                JMenuBar bar = (JMenuBar) resolved.component;
                 String[] parts = split(path);
                 List<String> available = new ArrayList<>();
                 JMenu top = null;
@@ -65,6 +66,9 @@ final class MenuOps {
                     }
                 }
                 if (top == null) {
+                    top = (JMenu) entryReading(bar.getComponents(), JMenu.class, parts[0]);
+                }
+                if (top == null) {
                     throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "no menu '" + parts[0] + "'. Menus: " + available);
                 }
                 JMenuItem item = top;
@@ -74,7 +78,9 @@ final class MenuOps {
                     }
                     item = child((JMenu) item, parts[i]);
                 }
-                return fire(item, path);
+                Map<String, Object> result = fire(item, path);
+                resolved.warn(result);
+                return result;
             }
         });
     }
@@ -95,13 +101,14 @@ final class MenuOps {
         return parts;
     }
 
-    private static JMenuBar menuBar(Map<String, String> p) {
+    private static Edt.Resolved menuBar(Map<String, String> p) {
         if (Params.has(p, "selector")) {
-            Component c = Selectors.find(p.get("selector"), p.get("within"), p.get("nth"));
-            if (!(c instanceof JMenuBar)) {
-                throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, Selectors.typeName(c) + " is no JMenuBar");
+            Edt.Resolved resolved = Edt.resolve(p.get("selector"), p.get("within"), p.get("nth"));
+            if (!(resolved.component instanceof JMenuBar)) {
+                throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, Selectors.typeName(resolved.component)
+                        + " is no JMenuBar");
             }
-            return (JMenuBar) c;
+            return resolved;
         }
         Window w = Selectors.window(p.get("window"));
         JMenuBar bar = w instanceof RootPaneContainer ? ((RootPaneContainer) w).getRootPane().getJMenuBar() : null;
@@ -112,7 +119,7 @@ final class MenuOps {
         if (bar == null) {
             throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "the window has no menu bar");
         }
-        return bar;
+        return new Edt.Resolved(bar, 0);
     }
 
     private static JMenuBar findMenuBar(Component c) {
@@ -130,7 +137,20 @@ final class MenuOps {
         return null;
     }
 
-    private static JMenuItem child(JMenu menu, String text) {
+    /** The first HTML entry that reads like {@code text}; used when no entry has that text literally. */
+    static JMenuItem entryReading(Component[] entries, Class<? extends JMenuItem> type, String text) {
+        for (Component c : entries) {
+            if (type.isInstance(c)) {
+                String caption = ((JMenuItem) c).getText();
+                if (VisibleText.isHtml(caption) && VisibleText.matches(c, caption, text, false)) {
+                    return (JMenuItem) c;
+                }
+            }
+        }
+        return null;
+    }
+
+    static JMenuItem child(JMenu menu, String text) {
         List<String> available = new ArrayList<>();
         for (Component c : menu.getMenuComponents()) {
             if (c instanceof JMenuItem) {
@@ -139,6 +159,10 @@ final class MenuOps {
                     return (JMenuItem) c;
                 }
             }
+        }
+        JMenuItem visible = entryReading(menu.getMenuComponents(), JMenuItem.class, text);
+        if (visible != null) {
+            return visible;
         }
         throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "no item '" + text + "' in menu '" + menu.getText()
                 + "'. Items: " + available);
@@ -182,20 +206,19 @@ final class MenuOps {
                 }
             }
         });
-        if ("done".equals(result.get("status"))) {
-            List<String> items = Edt.query(new Callable<List<String>>() {
-                @Override
-                public List<String> call() {
-                    return openPopupItems();
+        return Edt.withDetails(result, new Callable<Map<String, Object>>() {
+            @Override
+            public Map<String, Object> call() {
+                List<String> items = openPopupItems();
+                Map<String, Object> m = new LinkedHashMap<>();
+                if (items == null) {
+                    m.put("warning", "no context menu opened; the component may have none");
+                } else {
+                    m.put("items", items);
                 }
-            });
-            if (items == null) {
-                result.put("warning", "no context menu opened; the component may have none");
-            } else {
-                result.put("items", items);
+                return m;
             }
-        }
-        return result;
+        });
     }
 
     /** Items of the context menu that is open now, for the agent to pick from. */
@@ -220,6 +243,9 @@ final class MenuOps {
                     if (c instanceof JMenuItem && parts[0].equals(((JMenuItem) c).getText())) {
                         item = (JMenuItem) c;
                     }
+                }
+                if (item == null) {
+                    item = entryReading(popup.getComponents(), JMenuItem.class, parts[0]);
                 }
                 if (item == null) {
                     throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "no item '" + parts[0] + "'. Items: " + items(popup));

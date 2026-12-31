@@ -19,9 +19,12 @@ package io.github.dbuedenbender.swingpilot.mcp;
 import io.github.dbuedenbender.swingpilot.internal.TokenFiles;
 import io.github.dbuedenbender.swingpilot.internal.Json;
 
+import java.io.IOException;
+import java.net.ConnectException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -29,6 +32,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * HTTP client for the SwingPilot endpoint of the target app (default {@code SWINGPILOT_URL}, other apps
@@ -40,6 +45,17 @@ final class EndpointClient {
     private static final String CLIENT_HEADER = "swingpilot-mcp";
     static final String BASE_URL = env("SWINGPILOT_URL", "http://127.0.0.1:8766").replaceAll("/+$", "");
     private static final String TOKEN = env("SWINGPILOT_TOKEN", "");
+    /** Reads run into the endpoint's own 10 s EDT timeout first, so there is nothing to wait for after this. */
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(30);
+    /** The longest swingpilot.actionTimeoutMs an endpoint accepts; assumed until /health names the real one. */
+    private static final long MAX_ACTION_TIMEOUT_MS = 60_000;
+    private static final long MAX_SETTLE_MS = 10_000;
+    /** What the endpoint may spend besides the action and settleMs: up to four EDT queries of 10 s each. */
+    private static final long WRITE_MARGIN_MS = 45_000;
+    /** {@code actionTimeoutMs} per endpoint, as last reported by its /health. */
+    private static final Map<String, Long> ACTION_TIMEOUTS = new ConcurrentHashMap<>();
+    /** See {@link #possibleWrites}. */
+    private static final AtomicLong POSSIBLE_WRITES = new AtomicLong();
     private static HttpClient http;
 
     private EndpointClient() {
@@ -137,11 +153,79 @@ final class EndpointClient {
     }
 
     static String get(String path, Map<String, Object> a, String base) throws Exception {
-        return send(request(path, a, false, base));
+        String body = send(request(path, a, false, base));
+        if ("/health".equals(path)) {
+            learnActionTimeout(base, body);
+        }
+        return body;
     }
 
+    /**
+     * Sends an action. When the answer is lost after the request went out, nobody knows whether the action ran;
+     * that is a {@link ResultUnknownException}, not an ordinary connection error.
+     */
     static String post(String path, Map<String, Object> a, String base) throws Exception {
-        return send(request(path, a, true, base));
+        HttpRequest request = request(path, a, true, base);
+        http(); // a client that cannot be created has sent nothing
+        boolean nothingRan = false;
+        try {
+            return send(request);
+        } catch (HttpFailure e) {
+            nothingRan = e.notExecuted(Results.str(a.get("op")));
+            throw e;
+        } catch (IOException e) {
+            if (maybeSent(e)) {
+                throw new ResultUnknownException(base, e);
+            }
+            nothingRan = true;
+            throw e;
+        } finally {
+            if (!nothingRan) {
+                POSSIBLE_WRITES.incrementAndGet();
+            }
+        }
+    }
+
+    /**
+     * Number of actions sent so far that ran or may have run. A caller that sees the same number before and
+     * after a tool call knows that the call changed nothing in the app, also for tools that send several actions.
+     */
+    static long possibleWrites() {
+        return POSSIBLE_WRITES.get();
+    }
+
+    /** False only when the connection was never established, so the endpoint cannot have seen the request. */
+    static boolean maybeSent(IOException e) {
+        return !(e instanceof ConnectException || e instanceof HttpConnectTimeoutException);
+    }
+
+    private static void learnActionTimeout(String base, String health) {
+        Object limit = null;
+        try {
+            limit = Results.asMap(Json.parse(health)).get("actionTimeoutMs");
+        } catch (RuntimeException ignored) {
+            // no JSON object: treated like an endpoint that does not announce its limit
+        }
+        if (limit instanceof Number) {
+            ACTION_TIMEOUTS.put(base, Math.max(0, Math.min(MAX_ACTION_TIMEOUT_MS, ((Number) limit).longValue())));
+        } else {
+            ACTION_TIMEOUTS.remove(base);
+        }
+    }
+
+    /** Longer than the endpoint can take to answer, so the endpoint and not the client reports a slow action. */
+    private static Duration writeTimeout(Map<String, Object> a, String base) {
+        long settleMs = 0;
+        Object raw = a.get("settleMs");
+        if (raw != null) {
+            try {
+                settleMs = (long) Double.parseDouble(String.valueOf(raw).trim());
+            } catch (NumberFormatException ignored) {
+                // the endpoint rejects it
+            }
+        }
+        return Duration.ofMillis(ACTION_TIMEOUTS.getOrDefault(base, MAX_ACTION_TIMEOUT_MS)
+                + Math.max(0, Math.min(MAX_SETTLE_MS, settleMs)) + WRITE_MARGIN_MS);
     }
 
     static HttpRequest request(String path, Map<String, Object> a, boolean post, String base) {
@@ -161,7 +245,7 @@ final class EndpointClient {
         if (!token.isEmpty()) {
             b.header("X-SwingPilot-Token", token);
         }
-        return b.timeout(Duration.ofSeconds(30)).build();
+        return b.timeout(post ? writeTimeout(a, base) : READ_TIMEOUT).build();
     }
 
     private static String send(HttpRequest req) throws Exception {
@@ -172,18 +256,22 @@ final class EndpointClient {
         return r.body();
     }
 
-    /** Turns an error body into an HttpFailure that carries the stable SwingPilot error code. */
+    /** Turns an error body into an HttpFailure that carries the stable SwingPilot error code and the details. */
     static HttpFailure failure(int status, String body) {
         String code = null;
         String message = null;
+        Map<String, Object> details = Map.of();
         try {
             Map<String, Object> e = Results.asMap(Json.parse(body));
             code = Results.str(e.get("code"));
             message = Results.str(e.get("error"));
+            if (e.get("details") instanceof Map) {
+                details = Results.asMap(e.get("details"));
+            }
         } catch (RuntimeException ignored) {
             // not a JSON error body, fall back to the raw text
         }
-        return new HttpFailure(status, code, message == null ? body : message);
+        return new HttpFailure(status, code, message == null ? body : message, details);
     }
 
     private static String form(Map<String, Object> a) {

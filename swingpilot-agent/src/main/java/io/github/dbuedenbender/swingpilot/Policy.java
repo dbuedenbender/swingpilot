@@ -18,11 +18,15 @@ package io.github.dbuedenbender.swingpilot;
 
 /**
  * Switch for the dangerous operations ({@code swingpilot.dangerous}), such as closing windows. Disabled by
- * default; {@code -Dswingpilot.dangerous=true} (or {@code SWINGPILOT_DANGEROUS=true}) opts in.
+ * default; {@code -Dswingpilot.dangerous=true} (or {@code SWINGPILOT_DANGEROUS=true}) opts in. Also holds the
+ * {@code swingpilot.strictSelectors} switch of the running endpoint.
  */
 final class Policy {
 
     private static volatile boolean dangerousAllowed = false;
+
+    /** null while no endpoint runs. */
+    private static volatile Boolean strictSelectors;
 
     private Policy() {
     }
@@ -33,6 +37,14 @@ final class Policy {
 
     static boolean dangerousAllowed() {
         return dangerousAllowed;
+    }
+
+    static void setStrictSelectors(Boolean strict) {
+        strictSelectors = strict;
+    }
+
+    static Boolean strictSelectors() {
+        return strictSelectors;
     }
 
     static void requireDangerous(String what) {

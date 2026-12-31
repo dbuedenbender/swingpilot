@@ -1,4 +1,6 @@
 #!/usr/bin/env sh
+# Starts the SwingPilot MCP server from the per-user cache and downloads the pinned release on first use. With
+# --print-jar it only prints the path of the verified jar; the installers use that.
 set -eu
 
 # SHA-256 of the published default version, so the jar is checked against a value from this repository and not
@@ -33,6 +35,16 @@ sha256() {
     fi
 }
 
+matches() { # file expected-sha256
+    ACTUAL="$(sha256 "$1")" || return 1
+    [ "$(echo "$ACTUAL" | tr 'A-F' 'a-f')" = "$(echo "$2" | tr 'A-F' 'a-f')" ]
+}
+
+EXPECTED="${SWINGPILOT_SHA256:-}"
+if [ -z "$EXPECTED" ] && [ "$VERSION" = "$DEFAULT_VERSION" ]; then
+    EXPECTED="$DEFAULT_SHA256"
+fi
+
 mkdir -p "$CACHE_DIR"
 if [ ! -f "$JAR" ]; then
     echo "[swingpilot] downloading $URL" >&2
@@ -41,10 +53,6 @@ if [ ! -f "$JAR" ]; then
     PART="$JAR.part.$$"
     trap 'rm -f "$PART" "$PART.sha256"' EXIT
     fetch "$URL" "$PART"
-    EXPECTED="${SWINGPILOT_SHA256:-}"
-    if [ -z "$EXPECTED" ] && [ "$VERSION" = "$DEFAULT_VERSION" ]; then
-        EXPECTED="$DEFAULT_SHA256"
-    fi
     if [ -z "$EXPECTED" ]; then
         if ! fetch "$URL.sha256" "$PART.sha256"; then
             echo "[swingpilot] no checksum for $URL; set SWINGPILOT_SHA256" >&2
@@ -52,8 +60,7 @@ if [ ! -f "$JAR" ]; then
         fi
         EXPECTED="$(cut -c1-64 "$PART.sha256")"
     fi
-    ACTUAL="$(sha256 "$PART")"
-    if [ "$(echo "$ACTUAL" | tr 'A-F' 'a-f')" != "$(echo "$EXPECTED" | tr 'A-F' 'a-f')" ]; then
+    if ! matches "$PART" "$EXPECTED"; then
         echo "[swingpilot] checksum mismatch for $URL" >&2
         exit 1
     fi
@@ -61,6 +68,14 @@ if [ ! -f "$JAR" ]; then
     # exec below replaces the shell, so the EXIT trap would not run
     rm -f "$PART.sha256"
     trap - EXIT
+elif [ "${1:-}" = "--print-jar" ] && [ -n "$EXPECTED" ] && ! matches "$JAR" "$EXPECTED"; then
+    echo "[swingpilot] checksum mismatch for the cached $JAR; delete it to download it again" >&2
+    exit 1
+fi
+
+if [ "${1:-}" = "--print-jar" ]; then
+    printf '%s\n' "$JAR"
+    exit 0
 fi
 
 exec "${SWINGPILOT_JAVA:-java}" -jar "$JAR"

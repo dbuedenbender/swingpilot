@@ -18,9 +18,12 @@ package io.github.dbuedenbender.swingpilot;
 import java.awt.Component;
 import java.awt.event.KeyEvent;
 import java.text.ParseException;
+import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import javax.swing.AbstractButton;
 import javax.swing.JCheckBoxMenuItem;
@@ -41,6 +44,7 @@ import javax.swing.SpinnerDateModel;
 import javax.swing.SpinnerListModel;
 import javax.swing.SpinnerModel;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 import javax.swing.tree.TreeModel;
 import javax.swing.tree.TreePath;
@@ -91,18 +95,19 @@ final class Actions {
 
     /**
      * Replaces the text and optionally commits it. {@code typed} clears the field and types the text key by key,
-     * for fields that react only to typed input (e.g. filters that listen for key events).
+     * for fields that react only to typed input (e.g. filters that listen for key events). The deny list is
+     * checked for every key before the text changes.
      */
     static void setText(Component c, String text, Commit commit, boolean typed) {
         if (c instanceof JComboBox && ((JComboBox<?>) c).isEditable()) {
-            requireEnabled(c);
-            ((JComboBox<?>) c).setSelectedItem(text);
+            setComboText((JComboBox<?>) c, text, commit, typed);
             return;
         }
         JTextComponent t = textComponent(c);
+        DenyList.checkText(t, typed ? text : "", commitKey(commit));
         if (typed) {
             t.setText("");
-            type(c, text, commit);
+            typeKeys(t, text, commit);
             return;
         }
         if (commit == Commit.TAB) {
@@ -117,6 +122,7 @@ final class Actions {
                         + "' is not valid for this field: " + e.getMessage());
             }
         }
+        // no key code and no character, so no key binding (and nothing on the deny list) can react to it
         InputOps.dispatchKey(t, new KeyEvent(t, KeyEvent.KEY_RELEASED, System.currentTimeMillis(), 0,
                 KeyEvent.VK_UNDEFINED, KeyEvent.CHAR_UNDEFINED));
         commit(t, commit);
@@ -127,13 +133,11 @@ final class Actions {
      * a focused window. FOCUS tells the field's focus listeners that it lost the focus, which also works when
      * the window is in the background.
      */
-    static void commit(JTextComponent t, Commit commit) {
+    private static void commit(JTextComponent t, Commit commit) {
         switch (commit) {
             case ENTER:
-                InputOps.sendKey(t, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
-                break;
             case TAB:
-                InputOps.sendKey(t, KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0));
+                InputOps.sendKey(t, commitKey(commit));
                 break;
             case FOCUS:
                 if (t instanceof JFormattedTextField) {
@@ -155,6 +159,52 @@ final class Actions {
         }
     }
 
+    /**
+     * Plain text is selected as the combo box's value. A commit then goes to the editor, whose listeners react to
+     * ENTER and focus loss. {@code typed} works in the editor only: without a commit the value stays unselected,
+     * as it does for a user who has typed and not left the field yet.
+     */
+    private static void setComboText(JComboBox<?> combo, String text, Commit commit, boolean typed) {
+        requireEnabled(combo);
+        if (commit == Commit.NONE && !typed) {
+            combo.setSelectedItem(text);
+            return;
+        }
+        Component editor = combo.getEditor().getEditorComponent();
+        if (!(editor instanceof JTextComponent)) {
+            throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, "commit and typed need a text field as combo box "
+                    + "editor, not " + (editor == null ? "null" : Selectors.typeName(editor)) + "; use setText without them");
+        }
+        JTextComponent t = textComponent(editor);
+        DenyList.checkText(t, typed ? text : "", commitKey(commit));
+        java.awt.Window window = SwingUtilities.getWindowAncestor(t);
+        boolean focusable = commit != Commit.FOCUS && window != null && window.isFocused();
+        if (focusable) {
+            t.requestFocusInWindow();
+        }
+        if (!typed) {
+            combo.setSelectedItem(text);
+        } else {
+            t.setText("");
+            sendText(t, text);
+            // Swing takes the text over on ENTER and on focus loss only for an editor that really has the focus
+            Object item = combo.getEditor().getItem();
+            if (!focusable && commit != Commit.NONE && item != null && !item.equals(combo.getSelectedItem())) {
+                combo.setSelectedItem(item);
+            }
+        }
+        commit(t, commit);
+    }
+
+    /** The key a commit sends, or null. */
+    private static KeyStroke commitKey(Commit commit) {
+        switch (commit) {
+            case ENTER: return KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0);
+            case TAB: return KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0);
+            default: return null;
+        }
+    }
+
     /** Types character by character at the end of the text, as key events. */
     static void type(Component c, String text) {
         type(c, text, Commit.NONE);
@@ -166,12 +216,21 @@ final class Actions {
 
     static void type(Component c, String text, Commit commit) {
         JTextComponent t = textComponent(c);
+        DenyList.checkText(t, text, commitKey(commit));
+        typeKeys(t, text, commit);
+    }
+
+    private static void typeKeys(JTextComponent t, String text, Commit commit) {
         t.requestFocusInWindow();
+        sendText(t, text);
+        commit(t, commit);
+    }
+
+    private static void sendText(JTextComponent t, String text) {
         t.setCaretPosition(t.getDocument().getLength());
         for (int i = 0; i < text.length(); i++) {
             InputOps.sendChar(t, text.charAt(i));
         }
-        commit(t, commit);
     }
 
     private static JTextComponent textComponent(Component c) {
@@ -239,7 +298,8 @@ final class Actions {
             for (int i = 0; i < tabs.getTabCount(); i++) {
                 titles.add(tabs.getTitleAt(i));
             }
-            int i = pick(titles, value, index, "tab");
+            int visible = VisibleText.indexOf(titles, value);
+            int i = pick(titles, visible < 0 ? value : titles.get(visible), index, "tab");
             if (!tabs.isEnabledAt(i)) {
                 throw new SwingPilotException(409, Codes.NODE_DISABLED, "tab '" + titles.get(i) + "' is disabled");
             }
@@ -392,11 +452,17 @@ final class Actions {
                     + ((SpinnerListModel) model).getList());
         }
         if (model instanceof SpinnerDateModel) {
-            try {
-                return new SimpleDateFormat(v.length() > 10 ? "yyyy-MM-dd'T'HH:mm:ss" : "yyyy-MM-dd").parse(v);
-            } catch (ParseException e) {
-                throw new SwingPilotException(400, Codes.INVALID_VALUE, "use an ISO date like 2026-11-27 or 2026-11-27T14:30:00");
+            // ROOT: some locales use another calendar, where the same digits are another year
+            SimpleDateFormat format = new SimpleDateFormat(v.indexOf('T') < 0 ? "yyyy-MM-dd" : "yyyy-MM-dd'T'HH:mm:ss",
+                    Locale.ROOT);
+            format.setLenient(false);
+            ParsePosition end = new ParsePosition(0);
+            Date date = format.parse(v, end);
+            if (date == null || end.getIndex() != v.length() || !v.matches("\\d{4}-.*")) {
+                throw new SwingPilotException(400, Codes.INVALID_VALUE, "'" + value + "' is no valid date; use an ISO date "
+                        + "like 2026-11-27 or 2026-11-27T14:30:00");
             }
+            return date;
         }
         throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, "spinner model " + model.getClass().getName() + " is not supported");
     }

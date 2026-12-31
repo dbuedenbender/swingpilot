@@ -31,8 +31,8 @@ filter copies only `internal/**` and leaves the endpoint out. If this contract g
 | Lifecycle / HTTP | `SwingPilotAgent`, `SwingPilotServer` |
 | Configuration | `Config`, `Params` |
 | Dispatch | `Operations` (single registry for `/exec` and direct endpoints) |
-| EDT | `Edt` (timeouts, pending answers) |
-| Selectors | `Selectors`, `ComponentRegistry` (`uid`) |
+| EDT | `Edt` (timeouts, pending answers), `EdtTask` (runs or is cancelled, never both), `PendingActions`, `Settle` |
+| Selectors | `Selectors`, `VisibleText` (HTML captions), `InferredLabel`, `ComponentRegistry` (`uid`) |
 | Read model | `NodeInfo`, `TreeInfo`, `CellText`, `WindowInfo`, `Screenshots` |
 | Actions | `Actions`, `InputOps`, `MenuOps`, `TableOps`, `WindowOps` |
 | Security | `DenyList`, `Policy`, `TokenFile`, `AuditLog` |
@@ -44,11 +44,12 @@ Subpackages would force public classes and widen the API.
 ## MCP layers
 
 - `SwingPilotMcpServer` – stdio JSON-RPC, lifecycle, read/write scheduling, cancellation.
-- `ToolCatalog` – 38 tool definitions, profiles and annotations.
+- `ToolCatalog` – 39 tool definitions, profiles and annotations.
 - `ToolHandlers` – composite tools (wait, screenshot, batch, retry, menus); read operations go through `/exec`.
 - `ToolSchemas` / `ToolPolicy` – schema helpers and dangerous/path policy.
 - `Recorder` / `NodeAssert` / `Replayer` / `ReplayCli` / `Plan` – recording, assertions, replay and CLI.
-- `EndpointClient` – HTTP client and token lookup.
+- `JUnitReport` / `ValueMask` – replay report, and masking of variable values in replay output.
+- `EndpointClient` – HTTP client, timeouts and token lookup.
 
 ## Design decisions
 

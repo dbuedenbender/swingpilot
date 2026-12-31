@@ -1,5 +1,65 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- The deny list is now checked for every key that text input sends. `swing_set_text` with `commit` or `typed=true` and
+  `swing_type` sent their keys without the check, so ENTER in an allowed field could press a denied default button. The
+  check runs before the first change, so a rejected call leaves the field as it was. It also covers shortcuts, keys
+  after a TAB, selected entries of an open menu and text fields that would receive the ENTER instead of the target.
+
+### Changed behaviour
+
+- The configuration check is stricter. `readonly`, `dangerous` and `strictSelectors` accept only `true` or `false`. Any other
+  value, an unknown or repeated agent argument, and a deny pattern with `uid=` or without a value now keep the endpoint
+  off, with the reason on stderr. Before, `readonly=yes` started an endpoint that accepted actions. Check your start
+  scripts before you update.
+- Actions behave differently while the event dispatch thread is blocked. An action that has not started within `actionTimeoutMs`, because the application is
+  busy, is cancelled and answers `EDT_TIMEOUT` with `details.executed=false`. Before, it answered `pending` and ran
+  later. `pending` now always means that the action is running.
+- `strictSelectors` also applies to `swing_press_key`, `swing_hotkey` and menu actions with a selector. Without it, these
+  actions report `matches` and `warning` like all others.
+- `swing_replay` no longer retries a step that may already have been executed, even with `retries`.
+- Selectors can match more components, because they also compare the visible text of HTML captions and `label=` finds
+  fields without `setLabelFor`. Deny patterns with these selectors lock more, and a selector that used to be unique can
+  become ambiguous. HTML table headers read as their visible text, which can affect saved plans.
+- Date spinners reject dates that do not exist and trailing characters instead of rolling the date over.
+- `typed=true` on an editable combo box types into its editor; without `commit` the value is not selected yet.
+- `settleMs` is now an upper limit: the answer comes as soon as a modal dialog is open.
+
+### New
+
+- `swing_action_status` (operation `actionStatus`) reports whether an action that answered `pending` is still running,
+  done or failed. `pending` answers carry the `actionId` for it.
+- `label=` finds a field by a label that only stands before or above it. The result then has `labelInferred: true`; when
+  two readings are possible there is no match.
+- The Java agent accepts `readonly`, `dangerous` and `strictSelectors` as arguments. The effective switches are printed
+  at the start; `/health` also reports `strictSelectors` and `actionTimeoutMs`.
+- `--var-env name=VARIABLE` and `--var-file name=path` pass plan variables to the replay CLI without showing them in the
+  process list. Values that the endpoint repeats appear as `${name}` in the replay output and the JUnit report.
+- `commit` and `typed` work on editable combo boxes.
+- Installers for Linux and macOS: `scripts/install-claude-code.sh` and `scripts/install-claude-desktop.sh`.
+
+### Fixes
+
+- Lost answers to actions are reported as `RESULT_UNKNOWN` instead of a plain connection error, and the client waits
+  longer than the endpoint can take. Error details of the endpoint reach the MCP client.
+- Captions written as HTML can be found by the text the user sees, in selectors, menus, tabs and deny patterns.
+- With two labels for one field, a `label=` deny pattern for the first one did not lock the field.
+- The JUnit report of a replay lists steps that did not run as skipped, contains times, and stays valid XML when a
+  message contains control characters.
+- `pin-release.sh` keeps the launcher executable, and `build-release.sh` no longer relies on GNU tools.
+
+### Tool list
+
+- The descriptions in `tools/list` are about a quarter shorter; names, parameters and safety hints are unchanged. A test
+  limits the size per profile.
+
+### Documentation
+
+- The README covers the first safe start. The references moved to `docs/`.
+
 ## 0.3.0 (2026-12-29)
 
 ### New

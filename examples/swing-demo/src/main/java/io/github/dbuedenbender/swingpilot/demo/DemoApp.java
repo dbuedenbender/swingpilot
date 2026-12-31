@@ -34,6 +34,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
+import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
@@ -79,6 +80,7 @@ public final class DemoApp {
         tabs.addTab("Customer", customerPanel(status));
         tabs.addTab("Orders", ordersPanel());
         tabs.addTab("Nested", nestedPanel(status));
+        tabs.addTab("Posting", postingPanel(status));
 
         frame.setJMenuBar(menuBar(frame, status));
         frame.getContentPane().add(tabs, BorderLayout.CENTER);
@@ -217,5 +219,28 @@ public final class DemoApp {
         panel.add(split, BorderLayout.CENTER);
         panel.add(dialog, BorderLayout.SOUTH);
         return panel;
+    }
+
+    /** A form where ENTER fires a default button; the contract tests lock that button with the deny list. */
+    private static JRootPane postingPanel(final JLabel status) {
+        JTextField amount = new JTextField(10);
+        amount.setName("amountField");
+        JButton post = new JButton("Post");
+        post.setName("postButton");
+        post.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                status.setText("Posted");
+            }
+        });
+        JPanel form = new JPanel();
+        form.add(new JLabel("Amount:"));
+        form.add(amount);
+        form.add(post);
+        // its own root pane, so the default button applies to this tab only
+        JRootPane pane = new JRootPane();
+        pane.setContentPane(form);
+        pane.setDefaultButton(post);
+        return pane;
     }
 }

@@ -63,6 +63,7 @@ final class Codes {
     static final String NODE_DISABLED = "NODE_DISABLED";
     static final String NO_CHILDREN = "NO_CHILDREN";
     static final String ACTION_FAILED = "ACTION_FAILED";
+    static final String ACTION_NOT_FOUND = "ACTION_NOT_FOUND";
     static final String INTERRUPTED = "INTERRUPTED";
     static final String NODE_HIDDEN = "NODE_HIDDEN";
     static final String NODE_OFFSCREEN = "NODE_OFFSCREEN";

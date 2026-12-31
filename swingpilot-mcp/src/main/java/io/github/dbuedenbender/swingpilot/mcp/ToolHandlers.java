@@ -29,7 +29,7 @@ final class ToolHandlers {
     static final long MAX_TIMEOUT_MS = WaitTools.MAX_TIMEOUT_MS;
 
     /** Fallback for endpoints that predate /operations; the endpoint's READ set is authoritative. */
-    private static final Set<String> FALLBACK_READ_OPS = Set.of("idle", "tableCell", "tableRows");
+    private static final Set<String> FALLBACK_READ_OPS = Set.of("actionStatus", "idle", "tableCell", "tableRows");
 
     private static final Map<String, Set<String>> READ_OPS = new java.util.concurrent.ConcurrentHashMap<>();
 

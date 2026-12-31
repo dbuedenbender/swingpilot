@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -281,6 +282,8 @@ public class ActionsUiTest {
         assertEquals("pending", r.get("status"));
         List<?> dialogs = (List<?>) r.get("dialogs");
         assertEquals("the pending answer reports the dialog", 1, dialogs.size());
+        String statusPath = "/exec?op=actionStatus&id=" + r.get("actionId");
+        assertEquals("RUNNING", ((Map<?, ?>) Json.parse(RawHttp.get(statusPath).body)).get("state"));
         Map<?, ?> dialog = (Map<?, ?>) dialogs.get(0);
         assertEquals("Confirm", dialog.get("title"));
         assertEquals("Continue?", dialog.get("message"));
@@ -293,6 +296,29 @@ public class ActionsUiTest {
         post("/exec", "op=window&action=accept&window=" + q("title:Confirm"));
         waitForStatus("Dialog answer 0");
         assertEquals(1, ((List<?>) Json.parse(RawHttp.get("/windows").body)).size());
+        assertEquals("DONE", ((Map<?, ?>) Json.parse(RawHttp.get(statusPath).body)).get("state"));
+    }
+
+    @Test
+    public void clicksThatWaitedBehindASlowListenerAreNotExecutedLater() throws Exception {
+        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        EventQueue.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    release.await(20, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        });
+        try {
+            RawHttp r = postRaw("/click", "selector=okButton");
+            assertTrue(r.toString(), r.hasCode("EDT_TIMEOUT") && r.body.contains("\"executed\":false"));
+        } finally {
+            release.countDown();
+        }
+        assertEquals("Ready", status());
     }
 
     @Test
@@ -359,15 +385,143 @@ public class ActionsUiTest {
         waitForStatus("Clicked OK");
     }
 
+    private static String fieldText() {
+        return Edt.query(new Callable<String>() {
+            @Override
+            public String call() {
+                return field.getText();
+            }
+        });
+    }
+
+    /** Typed keys wait for the focus, so the text may arrive after the answer. */
+    private static void waitForField(String expected) throws Exception {
+        long end = System.currentTimeMillis() + 5000;
+        while (!expected.equals(fieldText()) && System.currentTimeMillis() < end) {
+            Thread.sleep(50);
+        }
+        assertEquals(expected, fieldText());
+    }
+
+    @Test
+    public void typedAndCommittedTextCannotFireADeniedDefaultButton() throws Exception {
+        post("/setText", "selector=field&text=old");
+        SwingPilotServer.stop();
+        System.setProperty("swingpilot.deny", "okButton");
+        SwingPilotServer.start(0, "none");
+        String[][] requests = {
+            {"key", "pressKey", "key=ENTER"},
+            {"setText", "setText", "text=x&commit=enter"},
+            {"setText", "setText", "text=x&commit=true"},
+            {"setText", "setText", "text=x&commit=enter&typed=true"},
+            {"setText", "setText", "typed=true&text=" + q("y\n")},
+            {"type", "type", "text=x&commit=enter"},
+            {"type", "type", "text=" + q("y\n")},
+            // the button follows the field in the focus order, so SPACE after TAB would press it
+            {"type", "type", "text=" + q("y\t ")},
+        };
+        for (String[] r : requests) {
+            RawHttp direct = postRaw("/" + r[0], "selector=field&" + r[2]);
+            assertTrue(r[0] + " " + r[2] + " -> " + direct, direct.hasCode("NODE_DENIED"));
+            RawHttp exec = postRaw("/exec", "op=" + r[1] + "&selector=field&" + r[2]);
+            assertTrue("exec " + r[1] + " " + r[2] + " -> " + exec, exec.hasCode("NODE_DENIED"));
+        }
+        assertEquals("old", fieldText());
+        assertEquals("Ready", status());
+        post("/type", "selector=field&text=er");
+        waitForField("older");
+        post("/setText", "selector=field&text=x&commit=tab");
+        assertEquals("x", fieldText());
+        assertEquals("Ready", status());
+    }
+
+    @Test
+    public void editableCombosCommitThroughTheirEditor() throws Exception {
+        final JFrame[] window = new JFrame[1];
+        final JComboBox<String> combo = new JComboBox<>(new String[]{"a"});
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                combo.setName("combo");
+                combo.setEditable(true);
+                JButton post = button("comboPost", "Post", "Posted");
+                window[0] = new JFrame("Combo UI Test");
+                window[0].getContentPane().add(combo, BorderLayout.CENTER);
+                window[0].getContentPane().add(post, BorderLayout.SOUTH);
+                window[0].getRootPane().setDefaultButton(post);
+                window[0].pack();
+                window[0].setVisible(true);
+            }
+        });
+        try {
+            SwingPilotServer.stop();
+            System.setProperty("swingpilot.deny", "comboPost");
+            SwingPilotServer.start(0, "none");
+            for (String typed : new String[]{"false", "true"}) {
+                assertTrue(postRaw("/setText", "selector=combo&text=x&commit=enter&typed=" + typed).hasCode("NODE_DENIED"));
+            }
+            assertEquals("a", selected(combo));
+            SwingPilotServer.stop();
+            System.clearProperty("swingpilot.deny");
+            SwingPilotServer.start(0, "none");
+            post("/setText", "selector=combo&text=typed&commit=enter&typed=true");
+            waitForStatus("Posted");
+            assertEquals("typed", selected(combo));
+        } finally {
+            EventQueue.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    window[0].dispose();
+                }
+            });
+        }
+    }
+
+    private static Object selected(final JComboBox<String> combo) {
+        return Edt.query(new Callable<Object>() {
+            @Override
+            public Object call() {
+                return combo.getSelectedItem();
+            }
+        });
+    }
+
+    @Test
+    public void committedTextFiresAnAllowedDefaultButton() throws Exception {
+        SwingPilotServer.stop();
+        System.setProperty("swingpilot.deny", "dangerButton");
+        SwingPilotServer.start(0, "none");
+        post("/setText", "selector=field&text=x&commit=enter");
+        waitForStatus("Clicked OK");
+        // "g" is the mnemonic letter of the denied button, which counts only with ALT
+        post("/type", "selector=field&text=" + q("Gg"));
+        waitForField("xGg");
+    }
+
     @Test
     public void ambiguousSelectorsWarnAndStrictModeRejects() throws Exception {
         Map<?, ?> r = post("/click", "selector=JButton");
         assertEquals(3L, r.get("matches"));
         assertTrue(String.valueOf(r.get("warning")).contains("used the first one"));
+        String[] keys = {"op=pressKey&key=F24", "op=hotkey&keys=" + q("CTRL+F24")};
+        for (String key : keys) {
+            Map<?, ?> pressed = post("/exec", key + "&selector=JButton");
+            assertEquals(key, 3L, pressed.get("matches"));
+            assertTrue(key, String.valueOf(pressed.get("warning")).contains("used the first one"));
+        }
+        assertEquals(null, post("/menu", "selector=JMenuBar&path=" + q("File > Save")).get("matches"));
+        SwingPilotServer.stop();
         System.setProperty("swingpilot.strictSelectors", "true");
         try {
+            SwingPilotServer.start(0, "none"); // read once at the start, like the other switches
             assertTrue(postRaw("/click", "selector=JButton").hasCode("NODE_AMBIGUOUS"));
             post("/click", "selector=JButton&nth=0");
+            for (String key : keys) {
+                assertTrue(key, postRaw("/exec", key + "&selector=JButton").hasCode("NODE_AMBIGUOUS"));
+                post("/exec", key + "&selector=JButton&nth=0");
+            }
+            assertTrue(postRaw("/menu", "selector=JMenuItem&path=File").hasCode("NODE_AMBIGUOUS"));
+            post("/menu", "selector=JMenuBar&path=" + q("File > Save"));
         } finally {
             System.clearProperty("swingpilot.strictSelectors");
         }

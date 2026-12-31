@@ -30,7 +30,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.JComboBox;
 import javax.swing.JRadioButton;
+import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SpinnerDateModel;
 import javax.swing.SpinnerListModel;
@@ -254,6 +256,91 @@ public class ActionsTest {
     }
 
     @Test
+    public void spinnerDatesAreStrict() throws Exception {
+        final SpinnerDateModel model = new SpinnerDateModel();
+        java.text.SimpleDateFormat iso = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT);
+        assertEquals(iso.parse("2028-02-29 00:00:00"), Actions.spinnerValue(model, " 2028-02-29 "));
+        assertEquals(iso.parse("2026-11-27 14:30:05"), Actions.spinnerValue(model, "2026-11-27T14:30:05"));
+        assertEquals(iso.parse("2026-01-05 00:00:00"), Actions.spinnerValue(model, "2026-1-5"));
+        for (final String bad : new String[]{"2026-13-45", "2026-02-29", "2026-00-10", "2026-11-27T25:00:00",
+            "2026-11-27T14:30:00Z", "2026-11-27T14:30:00 and more", "2026-11-27x", "2026-1-5x", "26-11-27", "", "today"}) {
+            try {
+                Object value = Actions.spinnerValue(model, bad);
+                fail("'" + bad + "' became " + value);
+            } catch (SwingPilotException e) {
+                assertEquals("INVALID_VALUE", e.code);
+            }
+        }
+    }
+
+    @Test
+    public void editableCombosCommitAndTypeThroughTheirEditor() {
+        final JComboBox<String> combo = new JComboBox<>(new String[]{"a", "b"});
+        combo.setEditable(true);
+        final JTextField editor = (JTextField) combo.getEditor().getEditorComponent();
+        // otherwise AWT consumes the TAB before the listener sees it
+        editor.setFocusTraversalKeysEnabled(false);
+        final StringBuilder log = new StringBuilder();
+        editor.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                log.append(e.getKeyCode() == KeyEvent.VK_ENTER ? "<enter>" : e.getKeyCode() == KeyEvent.VK_TAB
+                        ? "<tab>" : String.valueOf(e.getKeyChar()));
+            }
+        });
+        editor.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override
+            public void focusLost(java.awt.event.FocusEvent e) {
+                log.append("<lost>");
+            }
+        });
+        assertEquals("plain|", combo(combo, log, "plain", Actions.Commit.NONE, false));
+        assertEquals("one|<enter>", combo(combo, log, "one", Actions.Commit.ENTER, false));
+        assertEquals("two|<tab>", combo(combo, log, "two", Actions.Commit.TAB, false));
+        assertEquals("three|<lost>", combo(combo, log, "three", Actions.Commit.FOCUS, false));
+        assertEquals("x1|x1<enter>", combo(combo, log, "x1", Actions.Commit.ENTER, true));
+        assertEquals("x2|x2<lost>", combo(combo, log, "x2", Actions.Commit.FOCUS, true));
+        // like a user who typed and did nothing else yet
+        assertEquals("x2|x3", combo(combo, log, "x3", Actions.Commit.NONE, true));
+        assertEquals("x3", editor.getText());
+    }
+
+    private static String combo(final JComboBox<String> combo, StringBuilder log, final String text,
+            final Actions.Commit commit, final boolean typed) {
+        log.setLength(0);
+        edt(new Body() {
+            @Override
+            public void run() {
+                Actions.setText(combo, text, commit, typed);
+            }
+        });
+        return combo.getSelectedItem() + "|" + log;
+    }
+
+    @Test
+    public void comboEditorsWithoutTextRejectCommitAndTyped() {
+        final JComboBox<String> combo = new JComboBox<>(new String[]{"a"});
+        combo.setEditable(true);
+        combo.setEditor(new javax.swing.plaf.basic.BasicComboBoxEditor() {
+            @Override
+            public java.awt.Component getEditorComponent() {
+                return new javax.swing.JPanel();
+            }
+        });
+        final Actions.Commit[] commits = {Actions.Commit.ENTER, Actions.Commit.FOCUS, Actions.Commit.NONE};
+        for (final Actions.Commit commit : commits) {
+            fails("UNSUPPORTED_NODE", new Body() {
+                @Override
+                public void run() {
+                    Actions.setText(combo, "x", commit, commit == Actions.Commit.NONE);
+                }
+            });
+        }
+        assertEquals("a", combo.getSelectedItem());
+        assertEquals("x|", combo(combo, new StringBuilder(), "x", Actions.Commit.NONE, false));
+    }
+
+    @Test
     public void checkClicksOnlyWhenTheStateDiffers() {
         final AtomicInteger actions = new AtomicInteger();
         f.newsletter.addActionListener(new ActionListener() {
@@ -456,7 +543,8 @@ public class ActionsTest {
             }
         });
         assertFalse(DenyList.isEmpty());
-        for (String bad : new String[]{"#css", "ref=JFrame[0]"}) {
+        for (String bad : new String[]{"#css", "ref=JFrame[0]", "uid=c1", " uid=c1 ", "text=", "text*=", "name= ",
+            "label*=  "}) {
             try {
                 DenyList.setDenyPatterns(Collections.singletonList(bad));
                 fail(bad);
@@ -481,7 +569,7 @@ public class ActionsTest {
             assertEquals("NODE_NOT_FOUND", e.code);
         }
         assertEquals("done", Edt.idle().get("status"));
-        assertEquals("pending", Edt.pending().get("status"));
+        assertEquals("pending", Edt.pending("id").get("status"));
     }
 
     private static Map<String, String> params(String... kv) {

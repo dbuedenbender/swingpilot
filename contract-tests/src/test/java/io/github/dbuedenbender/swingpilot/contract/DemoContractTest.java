@@ -30,8 +30,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Reads, selectors, error codes, actions and the deny list against examples/swing-demo. The runner starts the
- * demo with {@code -Dswingpilot.deny=text=Exit}, so the menu entry that closes it is locked. Each test sets the
- * state it checks, so the order does not matter.
+ * demo with {@code -Dswingpilot.deny=text=Exit,postButton}, so the menu entry that closes it is locked. Each test
+ * sets the state it checks, so the order does not matter.
  */
 class DemoContractTest {
 
@@ -159,6 +159,22 @@ class DemoContractTest {
         Map<?, ?> cell = (Map<?, ?>) t.read("/exec?op=tableCell&selector=ordersTable&row=0&column=Item");
         assertTrue(String.valueOf(cell.get("text")).length() > 0);
         t.ok("/select", "selector=tabs&index=0");
+    }
+
+    @Test
+    void aPendingActionCanBeFollowedToItsEnd() throws Exception {
+        Map<?, ?> pending = t.ok("/click", "selector=openDialogButton");
+        assertEquals("pending", pending.get("status"));
+        String path = "/exec?op=actionStatus&id=" + q(String.valueOf(pending.get("actionId")));
+        assertEquals("RUNNING", ((Map<?, ?>) t.read(path)).get("state"));
+        Object window = ((Map<?, ?>) ((List<?>) pending.get("dialogs")).get(0)).get("window");
+        t.ok("/exec", "op=window&action=accept&window=" + window);
+        for (int i = 0; i < 100 && !"Dialog closed".equals(t.status()); i++) {
+            Thread.sleep(50);
+        }
+        assertEquals("Dialog closed", t.status());
+        assertEquals("DONE", ((Map<?, ?>) t.read(path)).get("state"));
+        assertError(t.get("/exec?op=actionStatus&id=unknown"), 404, "ACTION_NOT_FOUND");
     }
 
     // ---------------------------------------------------------------- deny list

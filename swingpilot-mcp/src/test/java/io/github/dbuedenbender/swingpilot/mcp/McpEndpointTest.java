@@ -160,6 +160,8 @@ class McpEndpointTest {
         assertTrue(Results.textOf(click).startsWith("NODE_NOT_FOUND"), Results.textOf(click));
         Map<String, Object> idle = call("swing_idle", Map.of());
         assertFalse(Boolean.TRUE.equals(idle.get("isError")), Results.textOf(idle));
+        Map<String, Object> status = call("swing_action_status", Map.of("id", "nope"));
+        assertTrue(Results.textOf(status).startsWith("ACTION_NOT_FOUND"), Results.textOf(status));
         Map<String, Object> unknown = call("swing_exec", Map.of("op", "teleport"));
         assertTrue(Results.textOf(unknown).startsWith("INVALID_OPERATION"), Results.textOf(unknown));
         Map<String, Object> cell = call("swing_table", Map.of("selector", "orders", "action", "cell", "row", 0, "column", 0));

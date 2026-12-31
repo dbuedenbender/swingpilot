@@ -52,7 +52,9 @@ replace() { # file sed-pattern replacement
         exit 1
     fi
     sed "s|$2|$3|" "$1" > "$1.pin-release.tmp"
-    mv "$1.pin-release.tmp" "$1"
+    # Write into the existing file: moving the new one over it would drop the executable bit of swingpilot-mcp.sh.
+    cat "$1.pin-release.tmp" > "$1"
+    rm -f "$1.pin-release.tmp"
 }
 
 replace swingpilot-mcp.cmd '^set "DEFAULT_VERSION=[^"]*"' 'set "DEFAULT_VERSION='"$VERSION"'"'

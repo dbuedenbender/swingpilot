@@ -187,10 +187,7 @@ final class TreeInfo {
             if (c.getName() != null) {
                 m.put("name", c.getName());
             }
-            String label = NodeInfo.labeledBy(c);
-            if (label != null) {
-                m.put("label", label);
-            }
+            NodeInfo.putLabel(c, m);
             if (borderTitle(c) != null) {
                 m.put("title", borderTitle(c));
             }

@@ -22,6 +22,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -34,6 +35,9 @@ import java.util.regex.Pattern;
 final class Replayer {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}]+)\\}");
+
+    /** Internal argument of {@link ReplayCli}: names of variables whose values came from a secret source. */
+    static final String SECRET_NAMES = "secretNames";
 
     /** Replays in progress; a plan that replays a plan would recurse without end. */
     private static int replayDepth;
@@ -86,8 +90,10 @@ final class Replayer {
                 ? new LinkedHashMap<>(Results.asMap(a.get("variables"))) : new LinkedHashMap<>();
         // without this a replay would type the literal placeholder into the password field
         List<String> missing = new ArrayList<>();
+        Set<String> secrets = new LinkedHashSet<>();
         if (plan.get("secrets") instanceof List) {
             for (Object secret : (List<?>) plan.get("secrets")) {
+                secrets.add(String.valueOf(secret));
                 if (!variables.containsKey(String.valueOf(secret))) {
                     missing.add(String.valueOf(secret));
                 }
@@ -96,18 +102,27 @@ final class Replayer {
         if (!missing.isEmpty()) {
             return planError("Plan " + path.getFileName() + " needs the password variable(s) "
                     + String.join(", ", missing) + ". Pass them with swing_replay variables={\"" + missing.get(0)
-                    + "\": \"...\"} or --var " + missing.get(0) + "=...");
+                    + "\": \"...\"} or --var-env " + missing.get(0) + "=ENVIRONMENT_VARIABLE");
         }
         Set<String> unknown = new LinkedHashSet<>();
         for (Object rawStep : steps) {
             Object rawArgs = rawStep instanceof Map ? ((Map<?, ?>) rawStep).get("args") : null;
             collectUnknownPlaceholders(rawArgs, variables.keySet(), unknown);
+            if (rawArgs instanceof Map && Boolean.TRUE.equals(((Map<?, ?>) rawArgs).get("sensitive"))) {
+                collectUnknownPlaceholders(rawArgs, Set.of(), secrets);
+            }
         }
         if (!unknown.isEmpty()) {
             return planError("Plan " + path.getFileName() + " uses variable(s) without a value: "
                     + String.join(", ", unknown) + ". Pass them with swing_replay variables={\"" + unknown.iterator().next()
                     + "\": \"...\"} or --var " + unknown.iterator().next() + "=...");
         }
+        if (a.get(SECRET_NAMES) instanceof Collection) {
+            for (Object secret : (Collection<?>) a.get(SECRET_NAMES)) {
+                secrets.add(String.valueOf(secret));
+            }
+        }
+        ValueMask mask = new ValueMask(variables, secrets);
         boolean listSteps = Boolean.TRUE.equals(a.get("listSteps"));
         boolean dryRun = Boolean.TRUE.equals(a.get("dryRun"));
         if (listSteps || dryRun) {
@@ -130,7 +145,7 @@ final class Replayer {
         delayMs = Math.max(0, Math.min(10_000, delayMs));
         long started = System.currentTimeMillis();
         StringBuilder failures = new StringBuilder();
-        StringBuilder report = new StringBuilder();
+        JUnitReport report = new JUnitReport();
         List<Map<String, Object>> failureDetails = new ArrayList<>();
         int passed = 0;
         int failed = 0;
@@ -145,6 +160,9 @@ final class Replayer {
                 args.put("port", a.get("port"));
             }
             Map<String, Object> result = null;
+            long stepStarted = System.currentTimeMillis();
+            long writesBefore = EndpointClient.possibleWrites();
+            boolean mayHaveRun = false;
             for (int attempt = 0; attempt <= retries; attempt++) {
                 try {
                     String blocked = ToolPolicy.dangerousBlocked(tool, args);
@@ -162,33 +180,42 @@ final class Replayer {
                 if (!Boolean.TRUE.equals(result.get("isError"))) {
                     break;
                 }
+                // repeating a step that may already have booked something is worse than failing
+                mayHaveRun = EndpointClient.possibleWrites() != writesBefore;
+                if (mayHaveRun) {
+                    break;
+                }
                 if (attempt < retries) {
                     Thread.sleep(200);
                 }
             }
+            long stepMs = System.currentTimeMillis() - stepStarted;
             boolean failedStep = result == null || Boolean.TRUE.equals(result.get("isError"));
             if (failedStep) {
                 failed++;
-                String detail = result == null ? "no result" : Results.textOf(result);
+                String detail = result == null ? "no result" : mask.apply(Results.textOf(result));
+                if (mayHaveRun && retries > 0) {
+                    detail += " (not retried: the action may have been executed; check the state of the app first)";
+                }
                 failures.append("  step ").append(i + 1).append(' ').append(tool).append(": ").append(detail).append('\n');
                 Map<String, Object> failure = new LinkedHashMap<>();
                 failure.put("step", i + 1);
                 failure.put("tool", tool);
                 failure.put("message", detail);
                 failureDetails.add(failure);
-                report.append("      <testcase name=\"step ").append(i + 1).append(' ').append(xml(tool))
-                        .append("\" classname=\"swingpilot\"><failure message=\"").append(xml(detail))
-                        .append("\"/></testcase>\n");
+                report.failed(i + 1, tool, stepMs, detail);
                 if (screenshotOnFailure) {
                     saveFailureScreenshot(args, "swingpilot/failure-step-" + (i + 1) + ".png", EndpointClient.baseUrl(args.get("port")));
                 }
                 if (stopOnError) {
+                    for (int rest = i + 1; rest < steps.size(); rest++) {
+                        report.skipped(rest + 1, toolOf(steps.get(rest)), "not run, because step " + (i + 1) + " failed");
+                    }
                     break;
                 }
             } else {
                 passed++;
-                report.append("      <testcase name=\"step ").append(i + 1).append(' ').append(xml(tool))
-                        .append("\" classname=\"swingpilot\"/>\n");
+                report.passed(i + 1, tool, stepMs);
             }
             if (i < steps.size() - 1 && delayMs > 0) {
                 Thread.sleep(delayMs);
@@ -197,14 +224,7 @@ final class Replayer {
         long duration = System.currentTimeMillis() - started;
         String junitReport = Results.str(a.get("junitReport"));
         if (junitReport != null && !junitReport.isBlank()) {
-            Path reportPath = ToolPolicy.writablePath(junitReport);
-            if (reportPath.getParent() != null) {
-                Files.createDirectories(reportPath.getParent());
-            }
-            String reportXml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-                    + "<testsuite name=\"swingpilot\" tests=\"" + steps.size() + "\" failures=\"" + failed + "\">\n"
-                    + report + "</testsuite>\n";
-            Files.writeString(reportPath, reportXml, java.nio.charset.StandardCharsets.UTF_8);
+            report.write(ToolPolicy.writablePath(junitReport), duration);
         }
         String summary = "Replay " + path.getFileName() + ": " + (passed + failed) + "/" + steps.size()
                 + " step(s), passed=" + passed + ", failed=" + failed + ", durationMs=" + duration
@@ -295,8 +315,8 @@ final class Replayer {
         }
     }
 
-    private static String xml(String value) {
-        return value == null ? "" : value.replace("&", "&amp;").replace("<", "&lt;")
-                .replace(">", "&gt;").replace("\"", "&quot;");
+    /** For steps that are only listed; a malformed one must not break the report. */
+    private static String toolOf(Object step) {
+        return step instanceof Map ? Results.str(((Map<?, ?>) step).get("tool")) : null;
     }
 }

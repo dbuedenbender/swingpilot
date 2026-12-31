@@ -157,11 +157,11 @@ final class TableOps {
             }
         } finally {
             if (viewport != null && position != null) {
-                Edt.query(new Callable<Object>() {
+                // must also happen when the reads timed out; runs before the query below
+                java.awt.EventQueue.invokeLater(new Runnable() {
                     @Override
-                    public Object call() {
+                    public void run() {
                         viewport.setViewPosition(position);
-                        return null;
                     }
                 });
             }
@@ -316,26 +316,19 @@ final class TableOps {
                 InputOps.mouseClick(table, button, clicks, 0, cell.x + cell.width / 2, cell.y + cell.height / 2);
             }
         });
-        if ("done".equals(result.get("status")) && clicked[0] != null) {
-            final JTable table = clicked[0];
-            Map<String, Object> editor = Edt.query(new Callable<Map<String, Object>>() {
-                @Override
-                public Map<String, Object> call() {
-                    if (!table.isEditing() || table.getEditorComponent() == null) {
-                        return null;
-                    }
-                    Map<String, Object> m = new LinkedHashMap<>(NodeInfo.info(table.getEditorComponent()));
-                    m.put("row", table.getEditingRow());
-                    m.put("column", CellText.headerText(table, table.getEditingColumn()));
-                    return m;
+        return Edt.withDetails(result, new Callable<Map<String, Object>>() {
+            @Override
+            public Map<String, Object> call() {
+                JTable table = clicked[0];
+                if (!table.isEditing() || table.getEditorComponent() == null) {
+                    return Collections.emptyMap();
                 }
-            });
-            if (editor != null) {
-                result = new LinkedHashMap<>(result);
-                result.put("editor", editor);
+                Map<String, Object> m = new LinkedHashMap<>(NodeInfo.info(table.getEditorComponent()));
+                m.put("row", table.getEditingRow());
+                m.put("column", CellText.headerText(table, table.getEditingColumn()));
+                return Collections.<String, Object>singletonMap("editor", m);
             }
-        }
-        return result;
+        });
     }
 
     /**

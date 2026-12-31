@@ -41,10 +41,11 @@ import javax.swing.text.JTextComponent;
  *
  * <p>Selectors: {@code name=<getName()>}, {@code text=<label>} (exact) and {@code text*=<part>}, {@code
  * accessible=} / {@code accessible*=} (accessible name, description or role), {@code label=} / {@code label*=}
- * (the component a JLabel is {@code labelFor}), {@code ref=<path>} as returned by the endpoint, and a type
+ * (the component a JLabel is {@code labelFor}, else the one it stands next to, see {@link InferredLabel}),
+ * {@code ref=<path>} as returned by the endpoint, and a type
  * name: simple ({@code JButton}) or fully qualified, matching the class and its superclasses. A bare word that
  * starts with a lower-case letter and has no dot is a name, so {@code saveButton} means {@code name=saveButton}.
- * There are no CSS selectors.
+ * There are no CSS selectors. Captions written as HTML also match by the text the user sees ({@link VisibleText}).
  */
 final class Selectors {
 
@@ -184,76 +185,56 @@ final class Selectors {
                 }
             }
         }
+        if (result.isEmpty() && kind.startsWith("label")) {
+            // no real label has this text: fall back to labels that only stand next to a field
+            for (Component root : roots) {
+                collectInferred(root, value, kind.equals("label*"), seen, result);
+            }
+        }
         boolean textLike = kind.startsWith("text") || kind.startsWith("accessible") || kind.startsWith("label")
                 || kind.startsWith("tooltip") || kind.startsWith("title");
         return textLike ? preferShowing(result) : result;
     }
 
     private static void collect(Component c, String kind, String value, List<Component> out) {
-        switch (kind) {
-            case "name":
-                if (value.equals(c.getName())) {
-                    out.add(c);
-                }
-                break;
-            case "type":
-                if (isType(c, value)) {
-                    out.add(c);
-                }
-                break;
-            case "text":
-            case "text*":
-                if (matchesText(textOf(c), value, kind.equals("text*"))) {
-                    out.add(c);
-                }
-                break;
-            case "tooltip":
-            case "tooltip*":
-                if (matchesText(tooltipOf(c), value, kind.equals("tooltip*"))) {
-                    out.add(c);
-                }
-                break;
-            case "title":
-            case "title*":
-                if (matchesText(TreeInfo.borderTitle(c), value, kind.equals("title*"))) {
-                    out.add(c);
-                }
-                break;
-            case "accessible":
-            case "accessible*":
-                if (matchesAccessible(c, value, kind.equals("accessible*"))) {
-                    out.add(c);
-                }
-                break;
-            case "label":
-            case "label*":
-                if (c instanceof JLabel && ((JLabel) c).getLabelFor() != null) {
-                    String label = ((JLabel) c).getText();
-                    // labels usually end with a colon: label=Name finds the field of "Name:"
-                    String bare = label == null ? null : label.trim().replaceFirst(":$", "").trim();
-                    if (label != null && (kind.equals("label*") ? label.contains(value)
-                            : label.trim().equals(value) || bare.equals(value))) {
-                        out.add(((JLabel) c).getLabelFor());
-                    }
-                }
-                break;
-            default:
-                throw new SwingPilotException(400, Codes.INVALID_SELECTOR, "Unknown selector kind '" + kind + "'");
+        if (kind.startsWith("label")) {
+            Component target = c instanceof JLabel ? ((JLabel) c).getLabelFor() : null;
+            if (target != null && matchesLabel((JLabel) c, value, kind.equals("label*"))) {
+                out.add(target);
+            }
+        } else if (matchesSelf(c, kind, value)) {
+            out.add(c);
         }
         for (Component child : children(c)) {
             collect(child, kind, value, out);
         }
     }
 
+    private static void collectInferred(Component c, String value, boolean contains, Set<Component> seen, List<Component> out) {
+        JLabel label = InferredLabel.of(c);
+        if (label != null && matchesLabel(label, value, contains) && seen.add(c)) {
+            out.add(c);
+        }
+        for (Component child : children(c)) {
+            collectInferred(child, value, contains, seen, out);
+        }
+    }
+
     /**
-     * True when {@code c} itself matches the selector (no search below it). Used by the deny list; {@code ref=}
-     * is not allowed there, because a path names a position, not a component.
+     * True when {@code c} itself matches the selector (no search below it). Used by the deny list, where
+     * {@code ref=} and {@code uid=} are not allowed: they name a position or a component of the current run.
      */
     static boolean matchesSelf(Component c, String selector) {
         String sel = normalize(selector);
         int eq = sel.indexOf('=');
         String kind = sel.substring(0, eq);
-        String value = sel.substring(eq + 1);
+        if ("ref".equals(kind) || "uid".equals(kind)) {
+            throw new SwingPilotException(400, Codes.INVALID_SELECTOR, "'" + selector + "' cannot be used here");
+        }
+        return matchesSelf(c, kind, sel.substring(eq + 1));
+    }
+
+    private static boolean matchesSelf(Component c, String kind, String value) {
         switch (kind) {
             case "name":
                 return value.equals(c.getName());
@@ -261,25 +242,66 @@ final class Selectors {
                 return isType(c, value);
             case "text":
             case "text*":
-                return matchesText(textOf(c), value, kind.equals("text*"));
+                return VisibleText.matches(c, textOf(c), value, kind.equals("text*"));
             case "tooltip":
             case "tooltip*":
-                return matchesText(tooltipOf(c), value, kind.equals("tooltip*"));
+                return VisibleText.matches(tooltipOf(c), value, kind.equals("tooltip*"));
             case "title":
             case "title*":
-                return matchesText(TreeInfo.borderTitle(c), value, kind.equals("title*"));
+                return VisibleText.matches(TreeInfo.borderTitle(c), value, kind.equals("title*"));
             case "accessible":
             case "accessible*":
                 return matchesAccessible(c, value, kind.equals("accessible*"));
             case "label":
             case "label*":
-                String label = NodeInfo.labeledBy(c);
-                String bare = label == null ? null : label.trim().replaceFirst(":$", "").trim();
-                return label != null && (kind.equals("label*") ? label.contains(value)
-                        : label.trim().equals(value) || bare.equals(value));
+                boolean contains = kind.equals("label*");
+                for (JLabel label : InferredLabel.forLock(c)) {
+                    if (matchesLabel(label, value, contains)) {
+                        return true;
+                    }
+                }
+                return hasLabel(root(c), c, value, contains);
             default:
-                throw new SwingPilotException(400, Codes.INVALID_SELECTOR, "'" + selector + "' cannot be used here");
+                throw new SwingPilotException(400, Codes.INVALID_SELECTOR, "Unknown selector kind '" + kind + "'");
         }
+    }
+
+    /** Searches the labels, because a component only knows the last label that was set for it. */
+    private static boolean hasLabel(Component from, Component target, String value, boolean contains) {
+        if (from instanceof JLabel && ((JLabel) from).getLabelFor() == target
+                && matchesLabel((JLabel) from, value, contains)) {
+            return true;
+        }
+        for (Component child : children(from)) {
+            if (hasLabel(child, target, value, contains)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Component root(Component c) {
+        Component root = c;
+        while (root.getParent() != null) {
+            root = root.getParent();
+        }
+        return root;
+    }
+
+    /** Labels usually end with a colon: {@code label=Name} finds the field of "Name:". */
+    private static boolean matchesLabel(JLabel label, String value, boolean contains) {
+        String text = label.getText();
+        if (text == null || contains) {
+            return VisibleText.matches(label, text, value, contains);
+        }
+        for (String caption : new String[]{text, VisibleText.of(label, text)}) {
+            String trimmed = caption.trim();
+            if (VisibleText.matches(label, trimmed, value, false)
+                    || trimmed.endsWith(":") && trimmed.substring(0, trimmed.length() - 1).trim().equals(value)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -333,7 +355,13 @@ final class Selectors {
             return false;
         }
         for (String text : new String[]{ac.getAccessibleName(), ac.getAccessibleDescription(), role(ac)}) {
-            if (text != null && (contains ? text.contains(needle) : text.equalsIgnoreCase(needle))) {
+            if (text == null) {
+                continue;
+            }
+            // the name of a button is its caption, which may be HTML
+            String visible = c instanceof JTextComponent ? text : VisibleText.of(text);
+            if (contains ? text.contains(needle) || visible.contains(needle)
+                    : text.equalsIgnoreCase(needle) || visible.equalsIgnoreCase(needle)) {
                 return true;
             }
         }

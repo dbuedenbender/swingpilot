@@ -25,8 +25,10 @@ import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -204,26 +206,45 @@ final class InputOps {
         }
     }
 
-    /** KEY_PRESSED, KEY_TYPED (when the key produces a character) and KEY_RELEASED to the target. */
+    /**
+     * KEY_PRESSED, KEY_TYPED (when the key produces a character) and KEY_RELEASED to the target. Callers check
+     * {@link DenyList#checkKey} or {@link DenyList#checkText} first.
+     */
     static void sendKey(Component target, KeyStroke ks) {
+        for (KeyEvent e : keyEvents(target, ks)) {
+            dispatchKey(target, e);
+        }
+    }
+
+    static List<KeyEvent> keyEvents(Component target, KeyStroke ks) {
         long now = System.currentTimeMillis();
         int m = ks.getModifiers();
         char ch = typedChar(ks);
-        dispatchKey(target, new KeyEvent(target, KeyEvent.KEY_PRESSED, now, m, ks.getKeyCode(), ch));
+        List<KeyEvent> events = new ArrayList<>();
+        events.add(new KeyEvent(target, KeyEvent.KEY_PRESSED, now, m, ks.getKeyCode(), ch));
         if (ch != KeyEvent.CHAR_UNDEFINED) {
-            dispatchKey(target, new KeyEvent(target, KeyEvent.KEY_TYPED, now, m, KeyEvent.VK_UNDEFINED, ch));
+            events.add(new KeyEvent(target, KeyEvent.KEY_TYPED, now, m, KeyEvent.VK_UNDEFINED, ch));
         }
-        dispatchKey(target, new KeyEvent(target, KeyEvent.KEY_RELEASED, now, m, ks.getKeyCode(), ch));
+        events.add(new KeyEvent(target, KeyEvent.KEY_RELEASED, now, m, ks.getKeyCode(), ch));
+        return events;
     }
 
-    /** One character as the keyboard would deliver it. */
+    /** One character as the keyboard would deliver it. Callers check {@link DenyList#checkText} first. */
     static void sendChar(Component target, char ch) {
+        for (KeyEvent e : charEvents(target, ch)) {
+            dispatchKey(target, e);
+        }
+    }
+
+    static List<KeyEvent> charEvents(Component target, char ch) {
         long now = System.currentTimeMillis();
         int code = KeyEvent.getExtendedKeyCodeForChar(ch);
         int m = Character.isUpperCase(ch) ? InputEvent.SHIFT_DOWN_MASK : 0;
-        dispatchKey(target, new KeyEvent(target, KeyEvent.KEY_PRESSED, now, m, code, ch));
-        dispatchKey(target, new KeyEvent(target, KeyEvent.KEY_TYPED, now, m, KeyEvent.VK_UNDEFINED, ch));
-        dispatchKey(target, new KeyEvent(target, KeyEvent.KEY_RELEASED, now, m, code, ch));
+        List<KeyEvent> events = new ArrayList<>();
+        events.add(new KeyEvent(target, KeyEvent.KEY_PRESSED, now, m, code, ch));
+        events.add(new KeyEvent(target, KeyEvent.KEY_TYPED, now, m, KeyEvent.VK_UNDEFINED, ch));
+        events.add(new KeyEvent(target, KeyEvent.KEY_RELEASED, now, m, code, ch));
+        return events;
     }
 
     /**
@@ -259,12 +280,10 @@ final class InputOps {
         return Edt.interact(new Callable<Map<String, Object>>() {
             @Override
             public Map<String, Object> call() {
-                Component target;
-                if (Params.has(p, "selector")) {
-                    target = Selectors.find(p.get("selector"), p.get("within"), p.get("nth"));
-                } else {
-                    target = focusTarget(Selectors.window(p.get("window")));
-                }
+                Edt.Resolved resolved = Params.has(p, "selector")
+                        ? Edt.resolve(p.get("selector"), p.get("within"), p.get("nth"))
+                        : new Edt.Resolved(focusTarget(Selectors.window(p.get("window"))), 0);
+                Component target = resolved.component;
                 DenyList.checkKey(target, ks);
                 if (Params.has(p, "selector")) {
                     target.requestFocusInWindow();
@@ -274,6 +293,7 @@ final class InputOps {
                 result.put("status", "done");
                 result.put("key", ks.toString());
                 result.put("target", Selectors.path(target));
+                resolved.warn(result);
                 return result;
             }
         });

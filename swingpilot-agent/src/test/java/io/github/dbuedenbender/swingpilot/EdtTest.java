@@ -17,9 +17,15 @@ package io.github.dbuedenbender.swingpilot;
 
 import org.junit.Test;
 
+import java.awt.Component;
 import java.awt.EventQueue;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
+import javax.swing.JButton;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
@@ -40,6 +46,43 @@ public class EdtTest {
         } finally {
             System.clearProperty("swingpilot.actionTimeoutMs");
         }
+    }
+
+    @Test
+    public void ambiguousSelectorsWarnAndStrictModeRejects() {
+        final JButton first = new JButton("a");
+        final List<Component> two = Arrays.<Component>asList(first, new JButton("b"));
+        Edt.Resolved r = resolve(two, null);
+        assertSame(first, r.component);
+        Map<String, Object> result = new HashMap<>();
+        r.warn(result);
+        assertEquals(2, result.get("matches"));
+        assertTrue(String.valueOf(result.get("warning")).contains("used the first one"));
+        for (Edt.Resolved clear : Arrays.asList(resolve(two, "1"), resolve(two.subList(0, 1), null))) {
+            result.clear();
+            clear.warn(result);
+            assertTrue(result.toString(), result.isEmpty());
+        }
+        System.setProperty("swingpilot.strictSelectors", "true");
+        try {
+            assertSame(first, resolve(two, "0").component);
+            resolve(two, null);
+            fail();
+        } catch (SwingPilotException e) {
+            assertEquals("NODE_AMBIGUOUS", e.code);
+            assertEquals(409, e.status);
+        } finally {
+            System.clearProperty("swingpilot.strictSelectors");
+        }
+    }
+
+    private static Edt.Resolved resolve(final List<Component> matches, final String nth) {
+        return Edt.query(new Callable<Edt.Resolved>() {
+            @Override
+            public Edt.Resolved call() {
+                return Edt.resolved("JButton", null, nth, matches);
+            }
+        });
     }
 
     @Test

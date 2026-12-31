@@ -4,6 +4,9 @@
 
 - `swingpilot.port` / `SWINGPILOT_PORT` must be set; without it the endpoint stays off.
 - Check the stderr line `[swingpilot] listening on ...` or `could not start on port ...`.
+- `readonly`, `dangerous` and `strictSelectors` accept only `true` or `false`. Any other value, an unknown agent
+  argument or an invalid deny pattern keeps the endpoint off; the stderr line `[swingpilot] ...` names the reason.
+- A token that contains a comma cannot be an agent argument; use `-Dswingpilot.token` or `SWINGPILOT_TOKEN`.
 - A port can only be used once. Use `port=0` to let the JVM pick one in tests, or a free port.
 
 ## `swing_health` says `UNAUTHORIZED`
@@ -29,8 +32,14 @@ and use [SSH stdio](remote-access.md); a reverse proxy must rewrite `Host` to `1
 ## The action answers `pending`
 
 The listener did not return within the configured timeout (default 2 s). If `dialogs` is present, answer the modal
-dialog first; otherwise wait and read the UI (`swing_idle`, `swing_get_view`, screenshot). Increase
-`swingpilot.actionTimeoutMs` for slow legacy listeners.
+dialog first; otherwise ask `swing_action_status` with the `actionId` until the action is finished. Do not repeat it.
+Increase `swingpilot.actionTimeoutMs` for slow legacy listeners.
+
+## `EDT_TIMEOUT` or `RESULT_UNKNOWN`
+
+`EDT_TIMEOUT` with `details.executed=false` means that the application was busy and the action was cancelled before
+it started; repeat it later. After `RESULT_UNKNOWN` the action may have run. See
+[When an action does not simply answer done](actions.md#when-an-action-does-not-simply-answer-done).
 
 ## A text field does not commit
 

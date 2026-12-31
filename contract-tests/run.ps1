@@ -40,10 +40,10 @@ $demos = @()
 $failed = $false
 try {
     $demos += Start-Process -FilePath $java7 -PassThru -ArgumentList @(
-        "-Dswingpilot.tokenDir=`"$tokenDir`"", "-Dswingpilot.deny=text=Exit",
+        "-Dswingpilot.tokenDir=`"$tokenDir`"", "-Dswingpilot.deny=text=Exit,postButton",
         "-javaagent:`"$agent`"=port=$Port,token=auto", "-jar", "`"$demo`"")
     $demos += Start-Process -FilePath $java7 -PassThru -ArgumentList @(
-        "-Dswingpilot.readonly=true", "-javaagent:`"$agent`"=port=$ReadOnlyPort,token=none", "-jar", "`"$demo`"")
+        "-javaagent:`"$agent`"=port=$ReadOnlyPort,token=none,readonly=true", "-jar", "`"$demo`"")
 
     # up means: the endpoint answers at all (the main one with 401 until a token is sent)
     foreach ($p in @($Port, $ReadOnlyPort)) {

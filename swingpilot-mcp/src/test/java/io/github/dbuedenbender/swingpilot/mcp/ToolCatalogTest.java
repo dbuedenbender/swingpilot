@@ -65,7 +65,7 @@ class ToolCatalogTest {
             assertEquals(e.kind == Kind.READ, annotations.get("readOnlyHint"), e.name);
             assertEquals(false, annotations.get("openWorldHint"));
         }
-        assertEquals(38, ToolCatalog.entries().size(), "tool count changed; update README and the profiles");
+        assertEquals(39, ToolCatalog.entries().size(), "tool count changed; update README and the profiles");
     }
 
     @Test
@@ -73,6 +73,7 @@ class ToolCatalogTest {
         Map<?, ?> health = annotations("swing_health");
         assertEquals(true, health.get("readOnlyHint"));
         assertEquals(false, health.get("destructiveHint"));
+        assertEquals(true, annotations("swing_action_status").get("readOnlyHint"));
         Map<?, ?> replay = annotations("swing_replay");
         assertEquals(false, replay.get("readOnlyHint"));
         assertEquals(true, replay.get("destructiveHint"));
@@ -102,6 +103,7 @@ class ToolCatalogTest {
         assertTrue(core.contains("swing_health") && core.contains("swing_list_windows") && core.contains("swing_batch"));
         assertTrue(core.contains("swing_click") && core.contains("swing_set_text") && core.contains("swing_get_view"));
         assertTrue(core.contains("swing_exec"), "swing_exec keeps every operation reachable");
+        assertTrue(core.contains("swing_action_status"), "needed wherever actions are possible");
         assertFalse(core.contains("swing_replay"));
         assertFalse(standard.contains("swing_robot_click"), "robot tools stay opt-in with SWINGPILOT_TOOLS=all");
         assertEquals(ToolCatalog.entries().size(), all.size());
@@ -213,6 +215,7 @@ class ToolCatalogTest {
             assertTrue(ToolCatalog.isRecorded(tool), tool);
         }
         assertFalse(ToolCatalog.isRecorded("swing_idle"));
+        assertFalse(ToolCatalog.isRecorded("swing_action_status"));
     }
 
     // ---- the MCP server is a client of the endpoint; both sides must agree on these sets
@@ -262,6 +265,47 @@ class ToolCatalogTest {
                 String description = String.valueOf(((Map<?, ?>) props.get("selector")).get("description"));
                 assertTrue(description.contains("label=") && description.contains("No CSS"), e.name);
                 assertTrue(props.containsKey("within") && props.containsKey("nth"), e.name);
+            }
+        }
+    }
+
+    /**
+     * Every client pays for the tool list in each session. Version 0.3.0 needed 25096, 48803 and 50171
+     * characters (core, standard, all). Shorten a description before raising a limit.
+     */
+    @Test
+    void theToolListStaysSmall() throws Exception {
+        assertListAtMost(18_600, Profile.CORE);
+        assertListAtMost(36_200, Profile.STANDARD);
+        assertListAtMost(37_450, Profile.ALL);
+    }
+
+    private static void assertListAtMost(int limit, Profile profile) throws Exception {
+        ToolCatalog.configure(profile, true, true);
+        int size = Json.write(SwingPilotMcpServer.dispatch("tools/list", Map.of())).length();
+        assertTrue(size <= limit, profile + " tools/list has " + size + " characters, limit " + limit);
+    }
+
+    @Test
+    void theInstructionsExplainEverySelectorKind() {
+        String text = SwingPilotMcpServer.instructions();
+        for (String kind : new String[]{"name=", "JButton", "text=", "text*=", "label=", "tooltip=", "title=",
+                "accessible=", "ref=", "uid=", "within=", "nth="}) {
+            assertTrue(text.contains(kind), kind);
+        }
+    }
+
+    @Test
+    void shortDescriptionsKeepTheSafetyHints() {
+        String click = String.valueOf(definition("swing_click").get("description"));
+        assertTrue(click.contains("real-world side effects") && click.contains("status=pending"), click);
+        assertTrue(String.valueOf(definition("swing_window").get("description")).contains("SWINGPILOT_DANGEROUS=false"));
+        assertTrue(String.valueOf(definition("swing_retry").get("description")).contains("force=true"));
+        assertTrue(String.valueOf(definition("swing_robot_click").get("description")).contains("REAL mouse"));
+        assertTrue(String.valueOf(definition("swing_exec").get("description")).contains("SWINGPILOT_EXEC=true"));
+        for (Entry e : ToolCatalog.entries()) {
+            for (Object p : ((Map<?, ?>) ((Map<?, ?>) e.definition.get("inputSchema")).get("properties")).values()) {
+                assertNotNull(((Map<?, ?>) p).get("type"), e.name);
             }
         }
     }

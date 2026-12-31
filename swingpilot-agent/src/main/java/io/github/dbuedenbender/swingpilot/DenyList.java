@@ -17,32 +17,45 @@
 package io.github.dbuedenbender.swingpilot;
 
 import java.awt.Component;
+import java.awt.Container;
+import java.awt.FocusTraversalPolicy;
+import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Window;
+import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import javax.swing.AbstractButton;
 import javax.swing.InputMap;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JInternalFrame;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
+import javax.swing.JPasswordField;
 import javax.swing.JPopupMenu;
 import javax.swing.JRootPane;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextField;
 import javax.swing.KeyStroke;
+import javax.swing.MenuElement;
+import javax.swing.MenuSelectionManager;
 import javax.swing.RootPaneContainer;
 import javax.swing.SwingUtilities;
+import javax.swing.text.JTextComponent;
+import javax.swing.text.TextAction;
 
 /**
  * Selector patterns from {@code swingpilot.deny} (comma separated; name, type, {@code text=}, {@code label=},
  * {@code accessible=}). A component that matches a pattern, or whose ancestor does, cannot be driven, which
  * turns the advisory notes into a real lock. Besides direct actions this covers the indirect ways to trigger a
  * component: menu items through their menu, context-menu items through the component that opened them, tabs,
- * keys that reach a denied focus owner, ENTER on a denied default button, accelerators of denied menu items,
+ * keys and typed text that reach a denied focus owner, ENTER on a denied default button, accelerators of denied menu items,
  * mnemonics (ALT+letter) and other window-wide key bindings of denied components, and robot clicks at the
  * position of a denied component. Must be called on the EDT.
  */
@@ -64,8 +77,11 @@ final class DenyList {
                 } catch (SwingPilotException e) {
                     throw new IllegalArgumentException("deny pattern '" + p + "': " + e.getMessage());
                 }
-                if (sel.startsWith("ref=")) {
-                    throw new IllegalArgumentException("deny pattern '" + p + "': ref= is not allowed");
+                if (sel.startsWith("ref=") || sel.startsWith("uid=")) {
+                    throw new IllegalArgumentException("deny pattern '" + p + "': " + sel.substring(0, 4) + " is not allowed");
+                }
+                if (sel.substring(sel.indexOf('=') + 1).trim().isEmpty()) {
+                    throw new IllegalArgumentException("deny pattern '" + p + "' has no value");
                 }
                 copy.add(p.trim());
             }
@@ -101,8 +117,8 @@ final class DenyList {
         String title = pane.getTitleAt(index);
         for (String pattern : patterns) {
             String p = pattern.trim();
-            if (p.startsWith("text=") && p.substring(5).equals(title)
-                    || p.startsWith("text*=") && title != null && title.contains(p.substring(6))) {
+            if (p.startsWith("text=") && VisibleText.matches(title, p.substring(5), false)
+                    || p.startsWith("text*=") && VisibleText.matches(title, p.substring(6), true)) {
                 throw denied("Tab '" + title + "'", pattern);
             }
         }
@@ -115,43 +131,214 @@ final class DenyList {
     /**
      * A key event can fire more than its target: ENTER reaches the root pane's default button, accelerators fire
      * menu items, and mnemonics and other WHEN_IN_FOCUSED_WINDOW bindings fire components anywhere in the window.
+     * Bindings of the target and its ancestors need no search: a denied one makes the target itself denied.
      */
     static void checkKey(Component target, KeyStroke key) {
         if (denyPatterns.isEmpty() || target == null) {
             return;
         }
-        checkDenied(Selectors.typeName(target), target);
-        Window window = target instanceof Window ? (Window) target : SwingUtilities.getWindowAncestor(target);
-        if (window == null) {
+        checkKeys(target, strokes(InputOps.keyEvents(target, key)));
+    }
+
+    /**
+     * {@link #checkKey} for typed text and the key that commits it ({@code last}, may be null). Runs before the
+     * first key is sent, so a denied text is not typed in part, and searches the window once for the whole text.
+     */
+    static void checkText(Component target, String text, KeyStroke last) {
+        if (denyPatterns.isEmpty()) {
             return;
         }
-        JRootPane root = window instanceof RootPaneContainer ? ((RootPaneContainer) window).getRootPane() : null;
-        if (root != null && key.getKeyCode() == KeyEvent.VK_ENTER && root.getDefaultButton() != null) {
-            JButton button = root.getDefaultButton();
-            if (button.isShowing() && button.isEnabled()) {
-                checkDenied("default button", button);
+        Set<KeyStroke> strokes = new HashSet<>();
+        Set<Character> seen = new HashSet<>();
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (seen.add(ch)) {
+                strokes.addAll(strokes(InputOps.charEvents(target, ch)));
             }
         }
-        boolean alt = (key.getModifiers() & InputEvent.ALT_DOWN_MASK) != 0;
-        for (Component c : all(window)) {
-            if (c instanceof JMenuItem && key.equals(((JMenuItem) c).getAccelerator())) {
-                checkDenied("menu item with accelerator " + key, c);
+        if (seen.contains('\r')) {
+            // sent as a character without the key code of ENTER, but it stands for ENTER
+            strokes.addAll(strokes(InputOps.keyEvents(target, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0))));
+        }
+        if (last != null) {
+            strokes.addAll(strokes(InputOps.keyEvents(target, last)));
+        }
+        checkKeys(target, strokes);
+        checkFocusMoves(target, text, last);
+    }
+
+    /** The key strokes Swing looks up in the input maps for these events. */
+    private static Set<KeyStroke> strokes(List<KeyEvent> events) {
+        Set<KeyStroke> out = new HashSet<>();
+        for (KeyEvent e : events) {
+            out.add(KeyStroke.getKeyStrokeForEvent(e));
+            if (e.getID() == KeyEvent.KEY_TYPED) {
+                // JComponent ignores the modifiers of typed characters
+                out.add(KeyStroke.getKeyStroke(e.getKeyChar()));
             }
-            if (alt && c instanceof AbstractButton && ((AbstractButton) c).getMnemonic() == key.getKeyCode()
-                    && ((AbstractButton) c).getMnemonic() != 0) {
-                checkDenied("mnemonic of " + Selectors.typeName(c), c);
+        }
+        return out;
+    }
+
+    private static void checkKeys(Component target, Set<KeyStroke> keys) {
+        checkDenied(Selectors.typeName(target), target);
+        if (keys.isEmpty()) {
+            return;
+        }
+        boolean enter = false;
+        boolean space = false;
+        Set<Integer> mnemonics = new HashSet<>();
+        MenuElement[] menu = MenuSelectionManager.defaultManager().getSelectedPath();
+        // an open menu reads plain letters as mnemonics, unless they go to a text component
+        boolean menuKeys = menu.length > 0 && !(target instanceof JTextComponent);
+        for (KeyStroke key : keys) {
+            int code = key.getKeyCode();
+            enter |= code == KeyEvent.VK_ENTER;
+            space |= code == KeyEvent.VK_SPACE;
+            if (code != KeyEvent.VK_UNDEFINED && (menuKeys || (key.getModifiers() & InputEvent.ALT_DOWN_MASK) != 0)) {
+                mnemonics.add(code);
             }
-            if (alt && c instanceof JLabel && ((JLabel) c).getDisplayedMnemonic() == key.getKeyCode()
-                    && ((JLabel) c).getDisplayedMnemonic() != 0 && ((JLabel) c).getLabelFor() != null) {
-                checkDenied("mnemonic of label '" + ((JLabel) c).getText() + "'", ((JLabel) c).getLabelFor());
-            }
-            if (c instanceof JComponent) {
-                InputMap map = ((JComponent) c).getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
-                if (map != null && map.get(key) != null) {
-                    checkDenied("key binding " + key + " of " + Selectors.typeName(c), c);
+        }
+        if ((enter || space) && menu.length > 0 && menu[menu.length - 1] instanceof JMenuItem) {
+            checkDenied("selected menu item", (JMenuItem) menu[menu.length - 1]);
+        }
+        if (enter && target instanceof JTextField) {
+            // Swing's ENTER action of a text field fires the listeners of the text field with the focus instead
+            checkDenied("focused text field", new FocusedText().component());
+        }
+        // the message must not repeat a character of a password
+        boolean secret = target instanceof JPasswordField;
+        for (Component top = top(target); top != null; top = popupOwner(top)) {
+            for (Component c : all(top)) {
+                if (enter && c instanceof JRootPane) {
+                    checkDefaultButton((JRootPane) c, target);
+                }
+                if (c instanceof JMenuItem && keys.contains(((JMenuItem) c).getAccelerator())) {
+                    checkDenied("menu item with accelerator" + shown(((JMenuItem) c).getAccelerator(), secret), c);
+                }
+                if (c instanceof AbstractButton && mnemonics.contains(((AbstractButton) c).getMnemonic())) {
+                    checkDenied("mnemonic of " + Selectors.typeName(c), c);
+                }
+                if (c instanceof JLabel && mnemonics.contains(((JLabel) c).getDisplayedMnemonic())
+                        && ((JLabel) c).getLabelFor() != null) {
+                    checkDenied("mnemonic of label '" + ((JLabel) c).getText() + "'", ((JLabel) c).getLabelFor());
+                }
+                if (c instanceof JComponent) {
+                    KeyStroke bound = boundKey((JComponent) c, keys);
+                    if (bound != null) {
+                        checkDenied("key binding" + shown(bound, secret) + " of " + Selectors.typeName(c), c);
+                    }
                 }
             }
         }
+    }
+
+    /** Gives access to the text component Swing's text actions work on. */
+    private static final class FocusedText extends TextAction {
+        private static final long serialVersionUID = 1L;
+
+        FocusedText() {
+            super("swingpilot-focused-text");
+        }
+
+        JTextComponent component() {
+            return getFocusedComponent();
+        }
+
+        @Override
+        public void actionPerformed(ActionEvent e) {
+            // never installed as an action
+        }
+    }
+
+    private static String shown(KeyStroke key, boolean secret) {
+        return secret ? "" : " " + key;
+    }
+
+    /** One of {@code keys} that the component binds for the whole window, or null. */
+    private static KeyStroke boundKey(JComponent c, Set<KeyStroke> keys) {
+        InputMap map = c.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        KeyStroke[] bound = map == null ? null : map.allKeys();
+        if (bound == null) {
+            return null;
+        }
+        for (KeyStroke key : bound) {
+            // Buttons also bind the release of their mnemonic without ALT. It only ends a press, and counting it
+            // would block typing that letter anywhere in the window.
+            boolean endsPress = c instanceof AbstractButton && key.isOnKeyRelease() && "released".equals(map.get(key));
+            if (keys.contains(key) && !endsPress) {
+                return key;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * ENTER reaches the default button of every root pane around the target and of showing nested ones; an
+     * internal frame keeps the bindings of its content to itself. A default button fires even when it is hidden.
+     */
+    private static void checkDefaultButton(JRootPane root, Component target) {
+        JButton button = root.getDefaultButton();
+        if (button == null || !button.isEnabled()) {
+            return;
+        }
+        Component frame = SwingUtilities.getAncestorOfClass(JInternalFrame.class, root);
+        if (SwingUtilities.isDescendingFrom(target, root)
+                || root.isShowing() && (frame == null || SwingUtilities.isDescendingFrom(target, frame))) {
+            checkDenied("default button", button);
+        }
+    }
+
+    /**
+     * Focus on a denied component triggers nothing, so moving there with TAB is allowed. But AWT holds back the
+     * keys after a traversal key and delivers them to the new focus owner, so those must not reach a denied one.
+     */
+    private static void checkFocusMoves(Component target, String text, KeyStroke last) {
+        Component owner = target;
+        for (int i = 0; i <= text.length(); i++) {
+            KeyStroke key = i == text.length() ? last
+                    : KeyStroke.getKeyStrokeForEvent(InputOps.charEvents(target, text.charAt(i)).get(0));
+            if (key == null) {
+                continue;
+            }
+            Component next = traversal(owner, key);
+            if (next != null) {
+                owner = next;
+            } else if (owner != target) {
+                checkDenied("next focus owner", owner);
+            }
+        }
+    }
+
+    /** Where the key moves the focus from {@code c}, or null when it is no traversal key there. */
+    private static Component traversal(Component c, KeyStroke key) {
+        Container root = c.getFocusCycleRootAncestor();
+        FocusTraversalPolicy policy = root == null ? null : root.getFocusTraversalPolicy();
+        if (policy == null || !c.getFocusTraversalKeysEnabled()) {
+            return null;
+        }
+        Component next;
+        if (c.getFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS).contains(key)) {
+            next = policy.getComponentAfter(root, c);
+        } else if (c.getFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS).contains(key)) {
+            next = policy.getComponentBefore(root, c);
+        } else {
+            return null;
+        }
+        return next == null ? policy.getDefaultComponent(root) : next;
+    }
+
+    private static Component top(Component c) {
+        Component top = c;
+        while (!(top instanceof Window) && top.getParent() != null) {
+            top = top.getParent();
+        }
+        return top;
+    }
+
+    /** Swing passes keys a popup window does not handle on to the bindings of its owner. */
+    private static Window popupOwner(Component top) {
+        return top instanceof Window && ((Window) top).getType() == Window.Type.POPUP ? ((Window) top).getOwner() : null;
     }
 
     /**
