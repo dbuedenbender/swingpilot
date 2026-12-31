@@ -24,6 +24,9 @@ scripts\install-claude-code.cmd -Jar swingpilot-mcp\target\swingpilot.jar -Java 
 scripts\install-claude-desktop.cmd -Jar swingpilot-mcp\target\swingpilot.jar -Java C:\path\to\jdk-11\bin\java.exe
 ```
 
+On Linux and macOS use `scripts/install-claude-code.sh` and `scripts/install-claude-desktop.sh` with `--jar` and
+`--java`; see [Installer scripts](use-with-claude.md#installer-scripts).
+
 Without `-Jar` the installers download the published version from its GitHub release and check its SHA-256. Pass
 `-Jar` instead when you want to run a local build. Then ask the agent to call `swing_health`.
 

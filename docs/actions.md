@@ -11,8 +11,8 @@ windows, read the dialog and answer it with `swing_window action=accept` (defaul
 `accept` and ENTER press; some applications make Cancel the default, so check it before accepting.
 
 Some applications open their dialogs later through `invokeLater`, after the listener has returned; the action
-then answers `done`. Pass `settleMs` (up to 10000) to any write action: the endpoint waits that long afterwards
-and adds dialogs that opened in the meantime as `dialogs` to the answer.
+then answers `done`. Pass `settleMs` (up to 10000) to any write action: the endpoint then waits for a modal dialog
+and adds it as `dialogs` to the answer. It answers as soon as a dialog is open; without one it waits the full time.
 
 ## When an action does not simply answer done
 
@@ -21,7 +21,21 @@ and adds dialogs that opened in the meantime as `dialogs` to the answer.
 | `EDT_TIMEOUT` with `details.executed=false` | No. The action was still waiting for the event dispatch thread and has been cancelled. | Repeat it when the application responds again. |
 | `status: pending` with `dialogs` | It is running and waits for a modal dialog. | Read the dialog and answer it. Do not repeat the action. |
 | `status: pending` without `dialogs` | It is running in a slow listener. | Ask `swing_action_status` with the `actionId` until it is finished. Do not repeat the action. |
-| Result unknown (the client gave up or the connection broke) | Possibly. | Read the affected fields, tables and windows first. Repeat only what did not happen. |
+| `RESULT_UNKNOWN` (the connection broke before the answer arrived) | Possibly. | Read the affected fields, tables and windows first. Repeat only what did not happen. |
+
+An action that has finished can still carry a `warning` that the UI could not be read afterwards. It was executed;
+do not repeat it.
+
+`swing_action_status` reports `RUNNING`, `DONE` or `FAILED` for the last 100 actions that answered `pending`. It
+leaves out entered text and the original error message, because both can contain passwords.
+
+## Combo boxes and spinners
+
+- `swing_set_text` on an editable combo box selects the text as its value. With `commit` the key or the focus change
+  goes to its editor. `typed=true` types into the editor; without `commit` the value then stays unselected, as for a
+  user who has not left the field yet.
+- A date spinner takes `2026-11-27` or `2026-11-27T14:30:00`. Dates that do not exist, such as `2026-02-30`, and
+  trailing characters are rejected with `INVALID_VALUE`.
 
 ## Tables
 

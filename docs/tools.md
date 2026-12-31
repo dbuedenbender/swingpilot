@@ -27,6 +27,7 @@
 | `swing_tab` | standard | Select a tab |
 | `swing_window` | standard | Focus, close, iconify, maximize, move, resize; accept or dismiss a dialog; reports `stillOpen` after close/dismiss |
 | `swing_focus`, `swing_selection`, `swing_hover`, `swing_idle` | standard | Focus, multi-selection, hover, wait for the event thread |
+| `swing_action_status` | core | Outcome of an action that answered `pending`: running, done or failed |
 | `swing_robot_click`, `swing_robot_drag` | all | Real mouse at window coordinates |
 | `swing_exec` | core, opt-in | Any endpoint operation, also those whose tool the profile hides; requires `SWINGPILOT_EXEC=true` |
 | `swing_batch` | core | Several tool calls in one request |

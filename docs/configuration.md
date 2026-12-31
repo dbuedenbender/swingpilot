@@ -13,18 +13,42 @@ Endpoint (system property or environment variable):
 | `swingpilot.notes` | | Notes for the agent, returned by `/health` |
 | `swingpilot.deny` | `SWINGPILOT_DENY` | Comma-separated selectors of components that must not be driven |
 | `swingpilot.strictSelectors` | `SWINGPILOT_STRICT` | `true` rejects actions whose selector matches several components |
-| `swingpilot.actionTimeoutMs` | `SWINGPILOT_ACTION_TIMEOUT_MS` | Wait before an action answers `pending` (default 2000, 100–60000) |
+| `swingpilot.actionTimeoutMs` | `SWINGPILOT_ACTION_TIMEOUT_MS` | How long an action may take before it answers `pending`, or `EDT_TIMEOUT` when it has not started (default 2000, 100–60000) |
 
-The deny list takes names, types, `text=`, `label=` and `accessible=` selectors, for example
-`-Dswingpilot.deny=printButton,text=Delete all`. A denied component cannot be driven directly or through a
+`readonly`, `dangerous` and `strictSelectors` accept only `true` and `false` (in any case). Any other value, for
+example `yes`, keeps the endpoint off and is reported on stderr; the application itself runs on.
+
+The Java agent takes the same switches as arguments, separated by commas:
+`-javaagent:swingpilot-agent.jar=port=8766,readonly=true`. Valid arguments are `port`, `token`, `readonly`,
+`dangerous` and `strictSelectors`. An unknown or repeated argument also keeps the endpoint off. `deny` and `notes`
+may contain commas and are therefore set with `-Dswingpilot.deny=...` and `-Dswingpilot.notes=...` only.
+
+An agent argument wins over the system property, which wins over the environment variable. `readonly` is the
+exception: `true` from any of them wins. At the start the endpoint prints the effective switches to stderr, and
+`swing_health` reports them.
+
+## Deny list
+
+The deny list takes names, types and the selectors `text=`, `tooltip=`, `title=`, `label=` and `accessible=`, for
+example `-Dswingpilot.deny=printButton,text=Delete all`. A denied component cannot be driven directly or through a
 child, its menu, the component that opens its context menu, its tab, its accelerator or mnemonic, ENTER on a
-denied default button, or a robot click at its position. An invalid pattern keeps the endpoint from starting.
+denied default button, or a robot click at its position. This also covers keys that `swing_type` and the `commit`
+and `typed` options of `swing_set_text` send. `ref=` and `uid=` name a position or a component of the current run
+and are rejected, as are patterns without a value; an invalid pattern keeps the endpoint from starting.
+
+Use component names for locks that matter. `text=` and `label=` depend on captions, which can change with the
+language or the state of the application. `label=` also locks fields whose label only stands next to them, but not
+when a visible field has two possible labels.
+
+## Audit log
 
 `swingpilot.auditFile` is optional: it appends one JSONL line per write request with time, path, operation,
 selector, window and action, plus an error line with the stable code. Tokens, request bodies and text field
 contents are never written.
 
-MCP server: `SWINGPILOT_URL` (default `http://127.0.0.1:8766`), `SWINGPILOT_TOKEN`,
+## MCP server
+
+`SWINGPILOT_URL` (default `http://127.0.0.1:8766`), `SWINGPILOT_TOKEN`,
 `SWINGPILOT_TOOLS` (`core`, `standard` or `all`, default `standard`), `SWINGPILOT_DANGEROUS` (default
 `false`) and `SWINGPILOT_EXEC` (default `false`, enables `swing_exec`). The launchers read `SWINGPILOT_JAVA`
 (Java 11+ executable, default `java`); the SSH wrappers also read `SWINGPILOT_JAR` and `SWINGPILOT_WORKDIR`.

@@ -12,7 +12,17 @@ The contract test runner (`contract-tests/run.ps1`, `run.sh`) replays them after
 typed, so a replay needs the value:
 
 ```bat
-java -jar swingpilot-mcp\target\swingpilot.jar --replay examples\plans\demo-save.json --port 8766 --var password=anything
+set DEMO_PASSWORD=anything
+java -jar swingpilot-mcp\target\swingpilot.jar --replay examples\plans\demo-save.json --port 8766 --var-env password=DEMO_PASSWORD
 ```
 
-Without `--var password=...` the replay stops before the first step.
+Without a value for `password` the replay stops before the first step.
+
+| Option | Source of the value |
+|---|---|
+| `--var-env name=VARIABLE` | An environment variable; use this for secrets in CI |
+| `--var-file name=path` | A UTF-8 file; one line end at its end is ignored |
+| `--var name=value` | The command line; other processes can see it, so do not use it for secrets |
+
+Values that the endpoint repeats in an error message appear as `${name}` in the console output and the JUnit report.
+Ordinary values shorter than four characters are not masked.

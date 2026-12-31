@@ -59,6 +59,9 @@ instructions.
 
 - Answer a `status: "pending"` dialog before any other action (`swing_window action=accept|dismiss` or click one of
   its buttons). `settleMs` catches dialogs the app opens a moment later.
+- Never repeat an action blindly. `pending` without a dialog: ask `swing_action_status` with the `actionId`.
+  `EDT_TIMEOUT` with `executed: false`: it did not run, repeat it later. `RESULT_UNKNOWN`: check the state of the app
+  first.
 - Address table rows by content (`row=Code=SP01`), not by index, when the app sorts or inserts rows.
   `swing_table action=click` clicks into a cell; `action=lookup` opens a lookup dialog of a field-plus-button editor.
 - Prefer component names (`setName`) or a narrow selector. Use `uid` from `swing_get_view`/`swing_find` when popups
@@ -73,6 +76,8 @@ instructions.
 
 - `Cannot reach the app` — wrong port, missing `-javaagent:swingpilot-agent.jar=port=8766`, or the app ended.
 - `HTTP 503` / connection refused — the app is still starting; retry `swing_health`.
+- The endpoint does not start — `readonly`, `dangerous` and `strictSelectors` take only `true` or `false`; unknown
+  agent arguments and invalid deny patterns are rejected too. The reason is on the app's stderr.
 - `NODE_AMBIGUOUS` — narrow the selector with `within=`, `nth=`, `label=`, `text=` or a component name.
 - MCP server does not start — it needs Java 11+; old Swing machines often have Java 7 on `PATH`, so configure a
   Java 11+ executable.

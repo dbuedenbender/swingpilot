@@ -51,9 +51,28 @@ Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`):
 }
 ```
 
-Then restart Claude Desktop completely. The repository also ships the local installers
-`scripts\install-claude-code.cmd` and `scripts\install-claude-desktop.cmd`, which download the released jar and
-verify its checksum.
+Then restart Claude Desktop completely.
+
+## Installer scripts
+
+The repository also ships local installers that download the released jar, verify its SHA-256 and register the
+server. On Windows use `scripts\install-claude-code.cmd` and `scripts\install-claude-desktop.cmd`, on Linux and macOS:
+
+```sh
+scripts/install-claude-code.sh --java /path/to/jdk-11/bin/java
+scripts/install-claude-desktop.sh --java /path/to/jdk-11/bin/java
+```
+
+- `--jar <path>` registers a local build instead; `--version` with `--sha256` picks another release. `--help` lists
+  all options.
+- Keep the scripts together: they need `install-common.sh` and `swingpilot-mcp.sh` next to them. The jar is stored
+  in `${XDG_CACHE_HOME:-~/.cache}/swingpilot`.
+- The Desktop installer uses `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS and
+  `~/.config/Claude/claude_desktop_config.json` on Linux; set another file with `--config-path`. It keeps the other
+  entries, writes a `.bak` copy first and stops when the file is not valid JSON. It needs `python3` or `node`; without
+  them it prints the entry for you to add.
+- Running an installer again replaces the `swingpilot` entry. If `claude mcp add` fails, the earlier entry has
+  already been removed; run the installer again.
 
 ## Add the endpoint to your Swing app
 
@@ -105,7 +124,7 @@ Good follow-ups:
 ## Safety
 
 - Start read-only (`-Dswingpilot.readonly=true`) when exploring an unfamiliar or production-like application.
-- `-Dswingpilot.deny=text=Exit,.danger` blocks matching components; describe production effects in
+- `-Dswingpilot.deny=text=Exit,postButton` blocks matching components; describe production effects in
   `SwingPilotServer.setNotes(...)` or `-Dswingpilot.notes=...`.
 - `swingpilot.dangerous=false` and `SWINGPILOT_DANGEROUS=false` turn off closing windows and file tools outside
   the working directory (the default).

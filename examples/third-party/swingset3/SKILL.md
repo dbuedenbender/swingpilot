@@ -88,7 +88,7 @@ it. Setting `-Duser.dir=/C:/...` instead does not work: Java 7 then fails at sta
 
 ## Pitfalls
 
-- `label=` only finds fields linked with `setLabelFor`. The JTable search field and the internal frame title
+- Before 0.4.0, `label=` only finds fields linked with `setLabelFor`. The JTable search field and the internal frame title
   field are not linked; use the type within the demo.
 - Internal frame titles end with two spaces (`"Pilot  "`), so `accessible=Pilot` finds nothing; use
   `accessible*=Pilot`.
@@ -97,7 +97,7 @@ it. Setting `-Duser.dir=/C:/...` instead does not work: Java 7 then fails at sta
   checks with `within=JOptionPane`.
 - Tree items in `swing_get_node` carry indentation and ` [expanded]`; pass plain paths (`Music > Jazz`) to
   `swing_tree`.
-- Tab titles can be HTML (`<html><font color=blue>…Bouncing Babies!…`); select such a tab by `index`.
+- Tab titles can be HTML (`<html><font color=blue>…Bouncing Babies!…`); before 0.4.0, select such a tab by `index`.
 - The table loads its 8540 rows in the background. A look-and-feel switch makes it reload. Wait for
   `text=Showing 8540` before you filter, or the filter result is overwritten.
 - Password fields read as `***`; plans store `${password}` and need `--var password=...`.

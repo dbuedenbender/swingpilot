@@ -8,7 +8,7 @@ then need `X-SwingPilot-Client: swingpilot-mcp`.
 
 | Path | Query | Result |
 |---|---|---|
-| `/health` | – | Status, version, Java, look and feel, windows, notes, uptime, request count and the `readonly`, `dangerous`, `token` and `audit` switches |
+| `/health` | – | Status, version, Java, look and feel, windows, notes, uptime, request count and the `readonly`, `dangerous`, `strictSelectors`, `token` and `audit` switches |
 | `/windows` | – | Showing windows with index, uid, type, title, owner, bounds |
 | `/tree` | `window`, `selector`, `within`, `nth`, `full`, `maxDepth`, `limit` | Component tree; `truncated` when the node budget is reached |
 | `/view` | `window`, `maxDepth`, `limit` | Compact flat component list |
@@ -39,9 +39,14 @@ of the loaded rows. `tableRows` accepts `where` (answer: `matches`, the matching
 (answer: `cells`, each row as a list of cell texts). `setText` and `type` take `commit=true|false|enter|tab|focus`;
 `setText` also takes `typed=true`.
 
-Every write operation accepts `settleMs` (0 to 10000, default 0): after a `done`, the endpoint waits that long and
-adds modal dialogs that opened in the meantime as `dialogs`. Dialog entries carry `defaultButton`, the button
+Every write operation accepts `settleMs` (0 to 10000, default 0): after a `done`, the endpoint waits up to that long
+for a modal dialog, adds it as `dialogs` and answers as soon as one is open. Dialog entries carry `defaultButton`, the button
 that ENTER and `window action=accept` press.
+
+An action that is still running after `swingpilot.actionTimeoutMs` answers `status: pending` with an `actionId`.
+`GET /exec?op=actionStatus&id=<actionId>` returns its `state` (`RUNNING`, `DONE` or `FAILED`) and, when finished, a
+short `result` or `error`. It works while the event dispatch thread is blocked. The last 100 pending actions are
+kept; an unknown id answers `ACTION_NOT_FOUND`.
 
 `GET /operations` lists every operation and its kind. A write operation requires POST; a read operation works
 with GET and in read-only mode.
@@ -62,9 +67,13 @@ Errors are JSON:
 }}
 ```
 
+When the event dispatch thread is busy with something else, an action or query that has not started within its
+timeout is cancelled and answers 504 `EDT_TIMEOUT` with `"details":{"executed":false}`. It does not run later, so
+repeating it is safe. Without `executed: false`, assume that an action may have run.
+
 Codes are stable; see `Codes.java`. Common ones: `BAD_REQUEST`, `INVALID_SELECTOR`, `NODE_NOT_FOUND`,
 `NODE_AMBIGUOUS`, `STALE_UID`, `NODE_DENIED`, `READ_ONLY`, `DANGEROUS_DISABLED`, `UNAUTHORIZED`,
-`HOST_REJECTED`, `ORIGIN_REJECTED`, `BODY_TOO_LARGE`, `UNKNOWN_ENDPOINT`, `INTERNAL_ERROR`.
+`EDT_TIMEOUT`, `ACTION_NOT_FOUND`, `HOST_REJECTED`, `ORIGIN_REJECTED`, `BODY_TOO_LARGE`, `UNKNOWN_ENDPOINT`, `INTERNAL_ERROR`.
 
 ## Limits
 
