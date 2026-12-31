@@ -28,30 +28,27 @@ final class ToolSchemas {
     /** Props shared by every selector-based tool. */
     static Map<String, Object> selectorProps(String selectorDescription) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("selector", prop("string", selectorDescription + ". Selectors: a component name (saveButton or "
-                + "name=saveButton), a type (JButton, matches subclasses), text=<exact text>, text*=<part>, "
-                + "tooltip=<tooltip> (icon-only buttons), title=<caption of a titled-border group, e.g. as within>, "
-                + "label=<text of the JLabel pointing at it>, "
-                + "accessible=<accessible name or role>, ref=<path from swing_find or swing_get_view>, "
-                + "uid=<stable id from swing_get_node/view/find>. No CSS."));
-        m.put("within", prop("string", "Only search inside the first match of this selector"));
-        m.put("nth", prop("string", "0-based match index or 'last' (default: first match)"));
+        // one line per tool; SwingPilotMcpServer.instructions() explains the selectors in detail
+        m.put("selector", prop("string", selectorDescription + ": component name, type (JButton), "
+                + "text=<exact>, text*=<part>, label=, tooltip=, title=, accessible=, ref= or uid=. No CSS."));
+        m.put("within", prop("string", "Search only inside this selector"));
+        m.put("nth", prop("string", "0-based match index or 'last' (default 0)"));
         return m;
     }
 
-    /** Selector props plus the checks an action can make before it runs. */
+    /** Selector props plus the checks an action can make before it runs (it fails when they do not hold). */
     static Map<String, Object> actionProps(String selectorDescription) {
         Map<String, Object> m = selectorProps(selectorDescription);
-        m.put("requireVisible", prop("boolean", "Fail when the component is not on screen"));
-        m.put("requireEnabled", prop("boolean", "Fail when the component is disabled"));
+        m.put("requireVisible", Map.of("type", "boolean"));
+        m.put("requireEnabled", Map.of("type", "boolean"));
         m.put("settleMs", settleProp());
         return m;
     }
 
     /** settleMs of write actions: wait for dialogs that the application opens later through invokeLater. */
     static Map<String, Object> settleProp() {
-        return prop("integer", "Wait up to this long (ms, max 10000) after the action for a modal dialog that opens "
-                + "late (invokeLater); returns as soon as one is open and reports it as 'dialogs'; default 0");
+        return prop("integer", "Wait up to this long (ms, max 10000) for late modal dialogs and report them; "
+                + "default 0");
     }
 
     /** A property that accepts either of two JSON types. */
@@ -61,28 +58,31 @@ final class ToolSchemas {
 
     /** commit of swing_set_text and swing_type. */
     static Map<String, Object> commitProp() {
-        return prop2("boolean", "string", "How to hand the text to the app: true/enter sends ENTER; tab sends TAB and "
-                + "moves the focus on (needs a focused window); focus tells the field's focus listeners it lost the "
-                + "focus (also in the background); false (default) does nothing");
+        return prop2("boolean", "string", "Hand the text to the app: true/enter sends ENTER; tab sends TAB and moves the "
+                + "focus (needs a focused window); focus only tells the field's listeners it lost the "
+                + "focus; false (default) does nothing");
     }
 
-    /** The state checks shared by swing_assert and swing_wait_for; {@link NodeAssert} implements them. */
+    /**
+     * The state checks shared by swing_assert and swing_wait_for; {@link NodeAssert} implements them. Those whose
+     * name says it all have no description.
+     */
     static void stateProps(Map<String, Object> m) {
         m.put("text", prop("string", "Expected text"));
         m.put("value", prop("string", "Expected value (combo box, spinner, slider, progress bar)"));
         m.put("exists", prop("boolean", "Default true; false expects no match"));
-        m.put("count", prop("integer", "Expected number of matching components"));
-        m.put("visible", prop("boolean", "Expected to be on screen"));
-        m.put("enabled", prop("boolean", "Expected enabled state"));
-        m.put("checked", prop("boolean", "Expected selected state of a check box, radio or toggle button"));
+        m.put("count", prop("integer", "Number of matches"));
+        m.put("visible", Map.of("type", "boolean"));
+        m.put("enabled", Map.of("type", "boolean"));
+        m.put("checked", prop("boolean", "State of a check box, radio or toggle button"));
         m.put("selected", prop("boolean", "Same as checked"));
-        m.put("selectedIndex", prop("integer", "Expected selected index (list, table row, tree row, combo box, tab)"));
-        m.put("selectedIndices", prop("string", "Expected selected indices, e.g. 0,2,3"));
-        m.put("rowCount", prop("integer", "Expected row count of a table, list or tree"));
-        m.put("focused", prop("boolean", "Expected focus"));
-        m.put("progress", prop("number", "Expected progress bar fraction 0..1"));
-        m.put("tooltip", prop("string", "Expected tooltip text"));
-        m.put("accessibleName", prop("string", "Expected accessible name"));
+        m.put("selectedIndex", prop("integer", "Selected index (list, table, tree, combo box, tab)"));
+        m.put("selectedIndices", prop("string", "Selected indices, e.g. 0,2"));
+        m.put("rowCount", prop("integer", "Rows of a table, list or tree"));
+        m.put("focused", Map.of("type", "boolean"));
+        m.put("progress", prop("number", "Progress bar fraction 0..1"));
+        m.put("tooltip", Map.of("type", "string"));
+        m.put("accessibleName", Map.of("type", "string"));
     }
 
     static Map<String, Object> prop(String type, String description) {

@@ -161,50 +161,49 @@ final class ToolCatalog {
         List<Entry> t = new ArrayList<>();
         t.add(tool("swing_health", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/health", a, base)),
-                "Check whether the Swing app is running with the SwingPilot endpoint enabled. Returns Java version, "
-                + "look and feel, window titles and app-specific notes/warnings. Call this first.", props()));
+                "Check whether the Swing app runs with the SwingPilot endpoint. Returns Java version, look and feel, "
+                + "window titles and app-specific notes and warnings. Call this first.", props()));
         t.add(tool("swing_list_windows", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/windows", a, base)),
                 "List all showing windows (frames, dialogs, popups) with index, type, title, owner and bounds.", props()));
 
-        Map<String, Object> tree = selectorProps("Only return the subtree of this component (optional)");
-        tree.put("window", prop("string", "Window index or title:<text> (default: focused window)"));
-        tree.put("full", prop("boolean", "Include Swing internals (root pane layers, scroll bars, combo box buttons)"));
+        Map<String, Object> tree = selectorProps("Only the subtree of this component (optional)");
+        tree.put("window", prop("string", "Window index or title:<text> (default: focused)"));
+        tree.put("full", prop("boolean", "Include Swing internals (layers, scroll bars, combo box buttons)"));
         tree.put("maxDepth", prop("integer", "Maximum depth (default 50)"));
         tree.put("limit", prop("integer", "Maximum nodes (default 2000, max 20000); the result is marked truncated"));
         t.add(tool("swing_get_tree", Profile.STANDARD, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/tree", ToolHandlers.withSelector(a, "window", "full", "maxDepth", "limit"), base)),
-                "Get the component tree of a window as JSON: type, name, text, value, items, selection, bounds and ref. "
-                + "Tables, lists, combo boxes and trees show the texts their renderers display. Internals of Swing "
-                + "components are left out unless full=true.", tree));
+                "Component tree of a window as JSON: type, name, text, value, items, selection, bounds and ref. Tables, "
+                + "lists, combo boxes and trees show the texts they display. For large UIs prefer swing_get_view.", tree));
         t.add(tool("swing_get_view", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/view", ToolHandlers.pick(a, "window", "maxDepth", "limit"), base)),
-                "Compact flat snapshot of the showing, interesting components (buttons, text fields, labels, lists, "
-                + "tables, named components) with ref, label, state and value. Use this instead of the tree for large UIs.",
-                props("window", "string", "Window index or title:<text> (default: focused window)",
+                "Compact flat list of the showing buttons, fields, labels, lists, tables and named components with ref, "
+                + "label, state and value. Use this instead of the tree for large UIs.",
+                props("window", "string", "Window index or title:<text> (default: focused)",
                         "maxDepth", "integer", "Maximum depth (default 50)",
                         "limit", "integer", "Maximum components (default 200, max 500)")));
         t.add(tool("swing_get_node", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/node", ToolHandlers.withSelector(a), base)),
-                "Get the current state of one component, including rows and columns of JTable, JList and JTree. "
-                + "If the selector may match several components, call swing_find first.",
+                "Current state of one component, including rows and columns of JTable, JList and JTree. If the selector "
+                + "may match several components, call swing_find first.",
                 selectorProps("Target component"), "selector"));
 
         Map<String, Object> find = selectorProps("Components to list");
         find.put("limit", prop("integer", "Max components to return (default 20, max 200)"));
         t.add(tool("swing_find", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/matches", ToolHandlers.withSelector(a, "limit"), base)),
-                "List all components matching a selector with count, type, name, text and ref. Use it to disambiguate "
-                + "selectors and to check how many components exist.", find, "selector"));
+                "List all components matching a selector with count, type, name, text and ref, to check or refine a "
+                + "selector.", find, "selector"));
 
         Map<String, Object> shot = selectorProps("Only this component (optional)");
-        shot.put("window", prop("string", "Window index or title:<text> (default: focused window)"));
-        shot.put("x", prop("number", "Optional crop X"));
-        shot.put("y", prop("number", "Optional crop Y"));
-        shot.put("width", prop("number", "Optional crop width"));
-        shot.put("height", prop("number", "Optional crop height"));
-        shot.put("mode", prop("string", "paint (default: the component paints itself, works for covered windows) "
-                + "or robot (copy of the screen, for heavyweight AWT components)"));
+        shot.put("window", prop("string", "Window index or title:<text> (default: focused)"));
+        shot.put("x", prop("number", "Crop X"));
+        shot.put("y", prop("number", "Crop Y"));
+        shot.put("width", prop("number", "Crop width"));
+        shot.put("height", prop("number", "Crop height"));
+        shot.put("mode", prop("string", "paint (default, works for covered windows) or robot (copies the screen, for "
+                + "heavyweight AWT components)"));
         t.add(tool("swing_screenshot", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> ToolHandlers.screenshot(ToolHandlers.withSelector(a, "window", "x", "y", "width", "height", "mode"), base),
                 "Take a PNG screenshot of a window or a single component, optionally cropped to a region.", shot));
@@ -217,22 +216,22 @@ final class ToolCatalog {
         diff.put("saveDiff", prop("string", "Optional path for a red/black diff PNG"));
         t.add(tool("swing_screenshot_diff", Profile.STANDARD, Kind.LOCAL, RECORDED,
                 (a, base) -> ToolHandlers.screenshotDiff(a, base),
-                "Compare a screenshot with a baseline PNG (pixel diff with tolerance). Use it for "
-                + "visual regression; passing checks are recorded and replayed.", diff, "baseline"));
+                "Compare a screenshot with a baseline PNG. Passing checks are recorded and replayed.",
+                diff, "baseline"));
 
         Map<String, Object> wait = selectorProps("Target component");
         wait.put("timeoutMs", prop("integer", "Default 5000, at most 120000"));
         stateProps(wait);
         t.add(tool("swing_wait_for", Profile.CORE, Kind.READ, RECORDED,
                 (a, base) -> ToolHandlers.waitFor(a, base),
-                "Wait until a component matches the selector and the optional state checks.", wait, "selector"));
+                "Wait until a component matches the selector and the expected state given in the arguments.", wait, "selector"));
 
         Map<String, Object> assertion = selectorProps("Target component");
         stateProps(assertion);
         t.add(tool("swing_assert", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> NodeAssert.assertNode(a),
-                "Check a component's state: exists, text, value, count, visible, enabled, checked, selection, "
-                + "rowCount, focus, progress, tooltip and accessible name. Passing assertions are recorded and replayed.",
+                "Check a component's state; give the expected values as arguments. Passing assertions are recorded and "
+                + "replayed.",
                 assertion, "selector"));
         t.add(tool("swing_wait_for_window", Profile.STANDARD, Kind.READ, NOT_RECORDED,
                 (a, base) -> ToolHandlers.waitForWindow(a, base),
@@ -242,58 +241,54 @@ final class ToolCatalog {
 
         // ---- actions
         Map<String, Object> click = actionProps("Target component");
-        click.put("clicks", prop("integer", "1 (default), 2 for a double click (e.g. to open a table row) or 3"));
+        click.put("clicks", prop("integer", "1 (default), 2 (double click, e.g. opens a table row) or 3"));
         click.put("button", prop("string", "PRIMARY (default), SECONDARY or MIDDLE"));
-        click.put("mode", prop("string", "fire (default: buttons and menu items via doClick) or mouse (synthetic mouse events)"));
+        click.put("mode", prop("string", "fire (default: doClick for buttons and menu items) or mouse (synthetic mouse events)"));
         click.put("modifiers", prop("string", "CTRL, SHIFT, ALT, META (comma separated), e.g. CTRL for multi-select"));
-        click.put("x", prop("integer", "Optional x inside the component for mouse clicks (default: center)"));
-        click.put("y", prop("integer", "Optional y inside the component for mouse clicks (default: center)"));
+        click.put("x", prop("integer", "Mouse click X in the component (default: center)"));
+        click.put("y", prop("integer", "Mouse click Y in the component (default: center)"));
         t.add(tool("swing_click", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("click", a, base),
-                "Click a component. Buttons and menu items are fired with doClick; other components, double clicks, "
-                + "secondary clicks and modifiers use synthetic mouse events. A click that opens a modal dialog returns "
-                + "status=pending with 'dialogs' (title, message, buttons, defaultButton = what ENTER and accept press); answer the dialog before any other action. "
-                + "Check the notes from swing_health "
-                + "for buttons with real-world side effects before clicking.", click, "selector"));
+                "Click a component. Double or secondary clicks and modifiers use synthetic mouse events. Check the notes "
+                + "from swing_health for buttons with real-world side effects before clicking. A click that opens a modal "
+                + "dialog returns status=pending with 'dialogs' (title, message, buttons, defaultButton = what ENTER and "
+                + "accept press); answer the dialog before any other action.", click, "selector"));
         t.add(tool("swing_hover", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("hover", a, base),
-                "Move the synthetic mouse over a component (MOUSE_ENTERED/MOUSE_MOVED), e.g. for rollover effects or tooltips.",
+                "Move the synthetic mouse over a component, e.g. for rollover effects or tooltips.",
                 selectorProps("Target component"), "selector"));
 
         Map<String, Object> setText = actionProps("Text field, text area, password field or editable combo box");
         setText.put("text", prop("string", "New text"));
         setText.put("commit", commitProp());
         setText.put("typed", prop("boolean", "Clear the field and type the text key by key, for fields that react only "
-                + "to typed input (e.g. filters)"));
-        setText.put("sensitive", prop("boolean", "Mark the text as a secret so a recording stores a ${password} variable instead"));
+                + "to typed input"));
+        setText.put("sensitive", prop("boolean", "Secret text; a recording stores ${password} instead"));
         t.add(tool("swing_set_text", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("setText", a, base),
                 "Replace the text of a text component and send KEY_RELEASED, so key listeners that validate run. "
-                + "Formatted fields commit the value; commit=enter (or true), tab or focus hands it to bindings that "
-                + "write on Enter, on a real focus change or on focus loss; typed=true types it instead. "
+                + "Formatted fields commit the value; use commit for apps that take the value only on Enter or focus loss. "
                 + "Text for password fields is not stored in recorded plans.",
                 setText, "selector", "text"));
         Map<String, Object> type = actionProps("Text component");
         type.put("text", prop("string", "Text to type"));
         type.put("commit", commitProp());
-        type.put("sensitive", prop("boolean", "Mark the text as a secret so a recording stores a ${password} variable instead"));
+        type.put("sensitive", prop("boolean", "Secret text; a recording stores ${password} instead"));
         t.add(tool("swing_type", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("type", a, base),
-                "Type text character by character (KEY_PRESSED/KEY_TYPED/KEY_RELEASED) at the end of a text component. "
-                + "commit=enter (or true), tab or focus hands the text to bindings that write on Enter, on a real "
-                + "focus change or on focus loss.",
+                "Type text key by key at the end of a text component. Use commit for apps that take the value only on "
+                + "Enter or focus loss.",
                 type, "selector", "text"));
 
-        Map<String, Object> key = selectorProps("Target component (optional, default: focus owner of the window)");
+        Map<String, Object> key = selectorProps("Component that gets the key (optional)");
         key.put("key", prop("string", "Key name: ENTER, TAB, ESCAPE, F2, DELETE, UP, A, 7 ..."));
         key.put("modifiers", prop("string", "CTRL, SHIFT, ALT, META (comma separated)"));
         key.put("window", prop("string", "Window index or title:<text> whose focus owner gets the key"));
         key.put("settleMs", settleProp());
         t.add(tool("swing_press_key", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("pressKey", a, base),
-                "Send a key press/release, optionally with modifiers. Without a selector the focus owner of the window "
-                + "gets it, so ENTER (default button), ESCAPE, menu accelerators and mnemonics (ALT+letter) work as on "
-                + "the keyboard.", key, "key"));
+                "Press a key, optionally with modifiers. Without a selector the focus owner of the window gets it, so "
+                + "ENTER (default button), ESCAPE, menu accelerators and mnemonics (ALT+letter) work as on the keyboard.", key, "key"));
         t.add(tool("swing_hotkey", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("hotkey", a, base),
                 "Send a key combination such as CTRL+S, CTRL+SHIFT+T or ALT+F4 to the focus owner.",
@@ -302,7 +297,7 @@ final class ToolCatalog {
                 "keys"));
 
         Map<String, Object> select = actionProps("JComboBox, JList, JTable, JTree or JTabbedPane");
-        select.put("value", prop("string", "Item text as shown (table rows: 'cell | cell | cell'; trees: also 'Root > Child')"));
+        select.put("value", prop("string", "Item text as shown (table rows: 'cell | cell'; trees: also 'Root > Child')"));
         select.put("index", prop("integer", "Item, row or tab index"));
         t.add(tool("swing_select", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("select", a, base),
@@ -317,15 +312,14 @@ final class ToolCatalog {
         checked.put("checked", prop("boolean", "Desired state"));
         t.add(tool("swing_set_checked", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("check", a, base),
-                "Set a check box or toggle button to checked or unchecked; it is clicked only when the state differs, so "
-                + "its listeners fire.", checked, "selector", "checked"));
+                "Check or uncheck a check box or toggle button; it is clicked only when the state differs.", checked, "selector", "checked"));
         Map<String, Object> expanded = actionProps("JTree");
         expanded.put("value", prop("string", "Item text or path 'Root > Child'"));
         expanded.put("index", prop("integer", "Visible row index"));
         expanded.put("expanded", prop("boolean", "true to expand (default), false to collapse"));
         t.add(tool("swing_set_expanded", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("expand", a, base),
-                "Expand or collapse a tree item by text, path or visible row index; hidden parents are expanded first.",
+                "Expand or collapse a tree item; hidden parents are expanded first.",
                 expanded, "selector"));
 
         Map<String, Object> menu = selectorProps("JMenuBar (optional, default: menu bar of the window)");
@@ -336,59 +330,51 @@ final class ToolCatalog {
         menu.put("settleMs", settleProp());
         t.add(tool("swing_click_menu", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.clickMenu(a, base),
-                "Fire a menu entry without opening the menus: pick the top-level menu and item by text, or use path "
-                + "for submenus. A path that ends at a menu opens it.", menu));
+                "Fire a menu entry by menu and item text, or by path for submenus, without opening the menus. A path that "
+                + "ends at a menu opens it.", menu));
         Map<String, Object> context = actionProps("Component whose context menu to open");
-        context.put("item", prop("string", "Entry to fire, e.g. Copy or 'More > Detail' (optional: without it the "
-                + "menu stays open and the result lists its items)"));
+        context.put("item", prop("string", "Entry to fire, e.g. Copy or 'More > Detail'; without it the menu stays open "
+                + "and the result lists its items"));
         t.add(tool("swing_context_menu", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.contextMenu(a, base),
-                "Open the context menu of a component (its popup menu, or a secondary click for apps that open menus "
-                + "in mouse listeners) and optionally fire an entry.", context, "selector"));
+                "Open the context menu of a component (its popup menu, or a secondary click) and optionally fire an "
+                + "entry.", context, "selector"));
 
         Map<String, Object> table = selectorProps("JTable");
-        table.put("action", prop("string", "cell (read), rows (read all rows), diff (compare with a snapshot), "
-                + "edit, click (mouse click into a cell), lookup (open the lookup dialog of a cell editor with a "
-                + "button), sort, select or scroll"));
-        table.put("from", prop("integer", "First row for rows (default 0)"));
-        table.put("to", prop("integer", "Last row for rows (default: last row)"));
-        table.put("limit", prop("integer", "Maximum rows for rows (default 1000, max 5000)"));
-        table.put("row", prop2("integer", "string", "Row index as shown (after sorting), or the row's content: "
-                + "Column=Value, several joined by ';' (rendered text, exact; exactly one row must match)"));
-        table.put("where", prop("string", "For rows: Column=Value[;Column=Value]; the answer lists the matching "
-                + "row indices as 'matches'"));
-        table.put("cells", prop("boolean", "For rows: also return each row as a list of cell texts ('cells')"));
-        table.put("snapshot", prop("string", "For rows: keep the rows under this name; for diff: the snapshot to "
-                + "compare with (default 'default')"));
-        table.put("key", prop("string", "For diff: header of a column that identifies a row (e.g. a code), so moved "
-                + "rows are matched; default: compare by index"));
-        table.put("clicks", prop("integer", "For click: 1 (default), 2 or 3"));
-        table.put("button", prop("string", "For click: PRIMARY (default), SECONDARY or MIDDLE"));
-        table.put("buttonIndex", prop("integer", "For lookup: which button of the cell editor (default 0)"));
-        table.put("rows", prop("string", "Several rows for select, e.g. 0,2"));
+        table.put("action", prop("string", "cell, rows, diff, edit, click, lookup, sort, select or scroll"));
+        table.put("from", prop("integer", "rows: first row (default 0)"));
+        table.put("to", prop("integer", "rows: last row (default: the last one)"));
+        table.put("limit", prop("integer", "rows: maximum (default 1000, max 5000)"));
+        table.put("row", prop2("integer", "string", "Row index as shown, or its content: Column=Value, several joined by "
+                + "';' (rendered text, exact; exactly one row must match)"));
+        table.put("where", prop("string", "rows: Column=Value[;Column=Value]; the answer lists matching row indices as "
+                + "'matches'"));
+        table.put("cells", prop("boolean", "rows: also return each row as a list of cell texts"));
+        table.put("snapshot", prop("string", "rows: keep the rows under this name; diff: compare with it (default "
+                + "'default')"));
+        table.put("key", prop("string", "diff: header of a column that identifies a row, so moved rows are matched "
+                + "(default: compare by index)"));
+        table.put("clicks", prop("integer", "click: 1 (default), 2 or 3"));
+        table.put("button", prop("string", "click: PRIMARY (default), SECONDARY or MIDDLE"));
+        table.put("buttonIndex", prop("integer", "lookup: which button of the cell editor (default 0)"));
+        table.put("rows", prop("string", "select: several rows, e.g. 0,2"));
         table.put("column", prop("string", "Column header text, model column name or index"));
-        table.put("value", prop("string", "New value for edit (check boxes: true/false)"));
-        table.put("order", prop("string", "ASCENDING, DESCENDING or UNSORTED for sort"));
-        table.put("settleMs", prop("integer", "For rows/diff: wait after each scroll step so the app can load the "
-                + "chunk (default 300). For write actions: wait up to this long for a modal dialog that opens late "
-                + "(default 0)"));
+        table.put("value", prop("string", "edit: new value (check boxes: true/false)"));
+        table.put("order", prop("string", "sort: ASCENDING (default), DESCENDING or UNSORTED"));
+        table.put("settleMs", prop("integer", "rows, diff: wait after each scroll step for the app to load rows (default "
+                + "300). Write actions: wait up to this long for late modal dialogs and report them (default 0)"));
         t.add(tool("swing_table", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.table(a, base),
-                "JTable operations: read a cell as rendered; read all rows (action=rows), which scrolls through "
-                + "the table chunk by chunk so tables that load rows only when shown (database paging) come back "
-                + "complete, then restores the scroll position; edit a cell through the table's cell editor (its "
-                + "validation applies; the cell is clicked first so the row becomes the selected one, and combo box "
-                + "editors pick the item by the text they show); click into a cell (double click with clicks=2; the "
-                + "answer names an active editor with its uid); open the lookup dialog of a cell editor made of a "
-                + "field and a button (action=lookup, answers pending with the dialog); sort by a column; select "
-                + "rows or cells; scroll to a row. Rows can be addressed by content (row=Code=SP01), which survives "
-                + "re-sorting. rows with snapshot=<name> keeps the rows, diff compares the current rows with it "
-                + "(added, removed, changed cells; key=<column> matches moved rows). swing_get_node "
-                + "shows only the first 100 rows and empty cells for rows that were never loaded.", table,
+                "Work with a JTable. cell reads one cell as displayed. rows reads all rows, scrolling so that rows the app "
+                + "loads only when shown (database paging) are included; swing_get_node shows only the first 100. "
+                + "edit clicks the cell, then writes through its cell editor, whose validation applies. click clicks into a "
+                + "cell (clicks=2 for a double click; the answer names an active editor with its uid). lookup presses the "
+                + "button of a cell editor and answers pending with the dialog it opens. diff compares the rows with a "
+                + "snapshot taken by rows. Address rows by content (row=Code=SP01), which survives re-sorting.", table,
                 "selector", "action"));
         t.add(tool("swing_tree", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("tree", a, base),
-                "JTree operations: expand, collapse, expandAll, collapseAll or select.",
+                "Expand, collapse or select items of a JTree.",
                 with(selectorProps("JTree"), "action", "string", "expand, collapse, expandAll, collapseAll, select",
                         "value", "string", "Item text or path 'Root > Child'", "index", "integer", "Visible row index"),
                 "selector", "action"));
@@ -399,8 +385,8 @@ final class ToolCatalog {
                         "tab", "string", "Tab title", "index", "integer", "Tab index"), "selector"));
         t.add(tool("swing_window", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("window", a, base),
-                "Window actions: focus, close (as the close button; disabled with SWINGPILOT_DANGEROUS=false), iconify, "
-                + "restore, maximize, unmaximize, move, resize, accept (default button, e.g. OK of a dialog) and dismiss (ESCAPE). "
+                "Window actions: focus, close (disabled with SWINGPILOT_DANGEROUS=false), iconify, restore, maximize, "
+                + "unmaximize, move, resize, accept (presses the default button, e.g. OK) and dismiss (ESCAPE). "
                 + "close, accept and dismiss report stillOpen when the window remains visible.",
                 props("window", "string", "Window index or title:<text>", "action", "string", "Window action",
                         "x", "integer", "X for move", "y", "integer", "Y for move", "width", "integer", "Width for resize",
@@ -435,23 +421,21 @@ final class ToolCatalog {
                         "x2", "number", "End x", "y2", "number", "End y"), "x1", "y1", "x2", "y2"));
         t.add(tool("swing_exec", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.execGeneric(a, base),
-                "Disabled unless SWINGPILOT_EXEC=true. Run an endpoint operation directly, e.g. one whose tool the active profile hides. Operations: click, "
+                "Disabled unless SWINGPILOT_EXEC=true. Run an endpoint operation directly, with its parameters in 'args': click, "
                 + "hover, setText, type, pressKey, hotkey, select, value, check, expand, focus, selectRows, clearSelection, "
                 + "robotClick, robotDrag, tableCell, tableRows, tableClick, tableLookup, tableSelect, tableEdit, "
                 + "tableSort, tableScroll, tree, tab, "
-                + "menu, contextMenu, contextMenuItem, window, actionStatus, idle. 'args' holds the parameters.",
+                + "menu, contextMenu, contextMenuItem, window, actionStatus, idle.",
                 props("op", "string", "Operation name", "args", "object", "Operation arguments"), "op"));
 
         t.add(tool("swing_batch", Profile.CORE, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> ToolHandlers.batch(a),
-                "Run several tool calls in one request, sequentially. 'calls' is a list of "
-                + "{tool: string, args: object}; each call is executed like a normal tool call and recorded during recording.",
-                props("calls", "array", "List of {tool, args} objects"), "calls"));
+                "Run several tool calls in one request, one after the other; each is recorded like a normal call.",
+                props("calls", "array", "List of {tool: string, args: object}"), "calls"));
 
         t.add(tool("swing_record_start", Profile.STANDARD, Kind.LOCAL, NOT_RECORDED,
                 (a, base) -> Recorder.startRecording(a),
-                "Start recording a replayable plan. Captures mutating tools and passing swing_assert "
-                + "calls; the port argument is not recorded.",
+                "Start recording mutating tools and passing swing_assert calls as a replayable plan.",
                 props("name", "string", "Plan name (default: recording)")));
         t.add(tool("swing_record_stop", Profile.STANDARD, Kind.LOCAL, NOT_RECORDED,
                 (a, base) -> Recorder.stopRecording(a),
@@ -459,9 +443,8 @@ final class ToolCatalog {
                 props("file", "string", "Target JSON file (optional)", "name", "string", "Plan name override")));
         t.add(tool("swing_replay", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> Replayer.replay(a),
-                "Replay a recorded plan against the running app. Stops at the first failing step by default "
-                + "and reports passed/failed steps. Supports ${variables}, per-step retries, failure screenshots and JUnit XML. "
-                + "Also available as CLI: --replay plan.json.",
+                "Replay a recorded plan against the running app and report passed and failed steps; stops at the first "
+                + "failure by default.",
                 props("file", "string", "Plan JSON file", "stopOnError", "boolean", "Default true",
                         "delayMs", "integer", "Delay between steps in ms (default 300)",
                         "variables", "object", "Values for ${name} placeholders",
@@ -470,8 +453,8 @@ final class ToolCatalog {
                         "junitReport", "string", "Optional JUnit XML report path")));
         t.add(tool("swing_retry", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> ToolHandlers.retryTool(a),
-                "Call a read-only tool repeatedly until it succeeds or the attempt limit is reached. "
-                + "Tools that change the UI are retried only with force=true, so a click cannot fire twice by accident.",
+                "Call a read-only tool until it succeeds or the attempts are used up. Tools that change the UI are "
+                + "retried only with force=true, so a click cannot fire twice by accident.",
                 props("tool", "string", "Tool name", "args", "object", "Tool arguments",
                         "attempts", "integer", "Maximum attempts, default 3",
                         "delayMs", "integer", "Delay between attempts, default 300",
@@ -531,7 +514,7 @@ final class ToolCatalog {
             String description, Map<String, Object> properties, String... required) {
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
-        properties.put("port", Map.of("type", "integer", "description", "Port of the target app on 127.0.0.1 (default from SWINGPILOT_URL)"));
+        properties.put("port", Map.of("type", "integer", "description", "App port, if not SWINGPILOT_URL"));
         schema.put("properties", properties);
         if (required.length > 0) {
             schema.put("required", List.of(required));
@@ -539,8 +522,8 @@ final class ToolCatalog {
         Map<String, Object> annotations = new LinkedHashMap<>();
         annotations.put("readOnlyHint", kind == Kind.READ);
         annotations.put("destructiveHint", kind == Kind.WRITE);
-        annotations.put("idempotentHint", kind == Kind.READ);
         annotations.put("openWorldHint", false);
+        // no idempotentHint: MCP defines it only for tools that write, where its default (false) is right
         Map<String, Object> t = new LinkedHashMap<>();
         t.put("name", name);
         t.put("description", description);
