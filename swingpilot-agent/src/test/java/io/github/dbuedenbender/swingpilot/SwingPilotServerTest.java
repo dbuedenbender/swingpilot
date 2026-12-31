@@ -73,6 +73,21 @@ public class SwingPilotServerTest {
     }
 
     @Test
+    public void aDenyPatternThatCannotLockPreventsTheStart() {
+        try {
+            for (String bad : new String[]{"saveButton,uid=c1", "saveButton,text="}) {
+                System.setProperty("swingpilot.deny", bad);
+                SwingPilotServer.start(0, "none");
+                assertFalse(bad, SwingPilotServer.isRunning());
+            }
+        } finally {
+            System.clearProperty("swingpilot.deny");
+        }
+        SwingPilotServer.start(0, "none");
+        assertTrue(SwingPilotServer.isRunning());
+    }
+
+    @Test
     public void startIfEnabledReadsThePortProperty() {
         SwingPilotServer.startIfEnabled();
         assertFalse("no port configured", SwingPilotServer.isRunning());

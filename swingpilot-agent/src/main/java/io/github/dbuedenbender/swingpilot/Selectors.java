@@ -246,8 +246,8 @@ final class Selectors {
     }
 
     /**
-     * True when {@code c} itself matches the selector (no search below it). Used by the deny list; {@code ref=}
-     * is not allowed there, because a path names a position, not a component.
+     * True when {@code c} itself matches the selector (no search below it). Used by the deny list, where
+     * {@code ref=} and {@code uid=} are not allowed: they name a position or a component of the current run.
      */
     static boolean matchesSelf(Component c, String selector) {
         String sel = normalize(selector);

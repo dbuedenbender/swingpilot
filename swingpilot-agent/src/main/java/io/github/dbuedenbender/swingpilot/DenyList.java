@@ -77,8 +77,11 @@ final class DenyList {
                 } catch (SwingPilotException e) {
                     throw new IllegalArgumentException("deny pattern '" + p + "': " + e.getMessage());
                 }
-                if (sel.startsWith("ref=")) {
-                    throw new IllegalArgumentException("deny pattern '" + p + "': ref= is not allowed");
+                if (sel.startsWith("ref=") || sel.startsWith("uid=")) {
+                    throw new IllegalArgumentException("deny pattern '" + p + "': " + sel.substring(0, 4) + " is not allowed");
+                }
+                if (sel.substring(sel.indexOf('=') + 1).trim().isEmpty()) {
+                    throw new IllegalArgumentException("deny pattern '" + p + "' has no value");
                 }
                 copy.add(p.trim());
             }
