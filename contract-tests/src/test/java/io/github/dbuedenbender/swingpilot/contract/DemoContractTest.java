@@ -30,8 +30,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Reads, selectors, error codes, actions and the deny list against examples/swing-demo. The runner starts the
- * demo with {@code -Dswingpilot.deny=text=Exit}, so the menu entry that closes it is locked. Each test sets the
- * state it checks, so the order does not matter.
+ * demo with {@code -Dswingpilot.deny=text=Exit,postButton}, so the menu entry that closes it is locked. Each test
+ * sets the state it checks, so the order does not matter.
  */
 class DemoContractTest {
 

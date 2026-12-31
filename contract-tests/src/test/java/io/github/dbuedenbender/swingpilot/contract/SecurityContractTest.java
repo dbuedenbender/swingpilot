@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Map;
 
 import static io.github.dbuedenbender.swingpilot.contract.Target.assertError;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Transport security of the main target, which runs with {@code token=auto}: token, loopback Host header,
- * Origin, methods, POST for actions, body limit. The same rules hold in FxPilot; SECURITY.md lists them.
+ * Origin, methods, POST for actions, body limit; and the deny list for typed text. The same rules hold in FxPilot; SECURITY.md lists them.
  */
 class SecurityContractTest {
 
@@ -83,6 +84,29 @@ class SecurityContractTest {
         for (String path : new String[]{"/click?selector=saveButton", "/setText?selector=nameField&text=x",
                 "/key?key=ENTER", "/menu?path=File", "/exec?op=click&selector=saveButton"}) {
             assertError(t.get(path), 405, "METHOD_NOT_ALLOWED");
+        }
+    }
+
+    /** The default button of the Posting tab is on the deny list. */
+    @Test
+    void typedAndCommittedTextCannotFireADeniedDefaultButton() throws Exception {
+        t.ok("/select", "selector=tabs&value=Posting");
+        try {
+            t.ok("/setText", "selector=amountField&text=7");
+            String status = t.status();
+            for (String action : new String[]{"setText&text=x&commit=enter", "setText&text=x&commit=true",
+                    "setText&text=x&commit=enter&typed=true", "type&text=x&commit=enter", "type&text=y%0A"}) {
+                assertError(t.post("/exec", "selector=amountField&op=" + action), 403, "NODE_DENIED");
+                String[] direct = action.split("&", 2);
+                assertError(t.post("/" + direct[0], "selector=amountField&" + direct[1]), 403, "NODE_DENIED");
+            }
+            assertError(t.post("/key", "selector=amountField&key=ENTER"), 403, "NODE_DENIED");
+            assertEquals("7", ((Map<?, ?>) t.read("/node?selector=amountField")).get("text"));
+            assertEquals(status, t.status());
+            t.ok("/setText", "selector=amountField&text=8&commit=tab");
+            assertEquals("8", ((Map<?, ?>) t.read("/node?selector=amountField")).get("text"));
+        } finally {
+            t.ok("/select", "selector=tabs&index=0");
         }
     }
 

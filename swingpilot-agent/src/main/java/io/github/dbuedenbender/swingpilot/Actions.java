@@ -91,7 +91,8 @@ final class Actions {
 
     /**
      * Replaces the text and optionally commits it. {@code typed} clears the field and types the text key by key,
-     * for fields that react only to typed input (e.g. filters that listen for key events).
+     * for fields that react only to typed input (e.g. filters that listen for key events). The deny list is
+     * checked for every key before the text changes.
      */
     static void setText(Component c, String text, Commit commit, boolean typed) {
         if (c instanceof JComboBox && ((JComboBox<?>) c).isEditable()) {
@@ -100,9 +101,10 @@ final class Actions {
             return;
         }
         JTextComponent t = textComponent(c);
+        DenyList.checkText(t, typed ? text : "", commitKey(commit));
         if (typed) {
             t.setText("");
-            type(c, text, commit);
+            typeKeys(t, text, commit);
             return;
         }
         if (commit == Commit.TAB) {
@@ -117,6 +119,7 @@ final class Actions {
                         + "' is not valid for this field: " + e.getMessage());
             }
         }
+        // no key code and no character, so no key binding (and nothing on the deny list) can react to it
         InputOps.dispatchKey(t, new KeyEvent(t, KeyEvent.KEY_RELEASED, System.currentTimeMillis(), 0,
                 KeyEvent.VK_UNDEFINED, KeyEvent.CHAR_UNDEFINED));
         commit(t, commit);
@@ -127,13 +130,11 @@ final class Actions {
      * a focused window. FOCUS tells the field's focus listeners that it lost the focus, which also works when
      * the window is in the background.
      */
-    static void commit(JTextComponent t, Commit commit) {
+    private static void commit(JTextComponent t, Commit commit) {
         switch (commit) {
             case ENTER:
-                InputOps.sendKey(t, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
-                break;
             case TAB:
-                InputOps.sendKey(t, KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0));
+                InputOps.sendKey(t, commitKey(commit));
                 break;
             case FOCUS:
                 if (t instanceof JFormattedTextField) {
@@ -155,6 +156,15 @@ final class Actions {
         }
     }
 
+    /** The key a commit sends, or null. */
+    private static KeyStroke commitKey(Commit commit) {
+        switch (commit) {
+            case ENTER: return KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0);
+            case TAB: return KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0);
+            default: return null;
+        }
+    }
+
     /** Types character by character at the end of the text, as key events. */
     static void type(Component c, String text) {
         type(c, text, Commit.NONE);
@@ -166,6 +176,11 @@ final class Actions {
 
     static void type(Component c, String text, Commit commit) {
         JTextComponent t = textComponent(c);
+        DenyList.checkText(t, text, commitKey(commit));
+        typeKeys(t, text, commit);
+    }
+
+    private static void typeKeys(JTextComponent t, String text, Commit commit) {
         t.requestFocusInWindow();
         t.setCaretPosition(t.getDocument().getLength());
         for (int i = 0; i < text.length(); i++) {

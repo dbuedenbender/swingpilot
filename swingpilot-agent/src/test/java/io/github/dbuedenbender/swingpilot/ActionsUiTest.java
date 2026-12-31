@@ -359,6 +359,68 @@ public class ActionsUiTest {
         waitForStatus("Clicked OK");
     }
 
+    private static String fieldText() {
+        return Edt.query(new Callable<String>() {
+            @Override
+            public String call() {
+                return field.getText();
+            }
+        });
+    }
+
+    /** Typed keys wait for the focus, so the text may arrive after the answer. */
+    private static void waitForField(String expected) throws Exception {
+        long end = System.currentTimeMillis() + 5000;
+        while (!expected.equals(fieldText()) && System.currentTimeMillis() < end) {
+            Thread.sleep(50);
+        }
+        assertEquals(expected, fieldText());
+    }
+
+    @Test
+    public void typedAndCommittedTextCannotFireADeniedDefaultButton() throws Exception {
+        post("/setText", "selector=field&text=old");
+        SwingPilotServer.stop();
+        System.setProperty("swingpilot.deny", "okButton");
+        SwingPilotServer.start(0, "none");
+        String[][] requests = {
+            {"key", "pressKey", "key=ENTER"},
+            {"setText", "setText", "text=x&commit=enter"},
+            {"setText", "setText", "text=x&commit=true"},
+            {"setText", "setText", "text=x&commit=enter&typed=true"},
+            {"setText", "setText", "typed=true&text=" + q("y\n")},
+            {"type", "type", "text=x&commit=enter"},
+            {"type", "type", "text=" + q("y\n")},
+            // the button follows the field in the focus order, so SPACE after TAB would press it
+            {"type", "type", "text=" + q("y\t ")},
+        };
+        for (String[] r : requests) {
+            RawHttp direct = postRaw("/" + r[0], "selector=field&" + r[2]);
+            assertTrue(r[0] + " " + r[2] + " -> " + direct, direct.hasCode("NODE_DENIED"));
+            RawHttp exec = postRaw("/exec", "op=" + r[1] + "&selector=field&" + r[2]);
+            assertTrue("exec " + r[1] + " " + r[2] + " -> " + exec, exec.hasCode("NODE_DENIED"));
+        }
+        assertEquals("old", fieldText());
+        assertEquals("Ready", status());
+        post("/type", "selector=field&text=er");
+        waitForField("older");
+        post("/setText", "selector=field&text=x&commit=tab");
+        assertEquals("x", fieldText());
+        assertEquals("Ready", status());
+    }
+
+    @Test
+    public void committedTextFiresAnAllowedDefaultButton() throws Exception {
+        SwingPilotServer.stop();
+        System.setProperty("swingpilot.deny", "dangerButton");
+        SwingPilotServer.start(0, "none");
+        post("/setText", "selector=field&text=x&commit=enter");
+        waitForStatus("Clicked OK");
+        // "g" is the mnemonic letter of the denied button, which counts only with ALT
+        post("/type", "selector=field&text=" + q("Gg"));
+        waitForField("xGg");
+    }
+
     @Test
     public void ambiguousSelectorsWarnAndStrictModeRejects() throws Exception {
         Map<?, ?> r = post("/click", "selector=JButton");
