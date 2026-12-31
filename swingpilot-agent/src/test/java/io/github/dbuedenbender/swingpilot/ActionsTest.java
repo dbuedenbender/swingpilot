@@ -254,6 +254,24 @@ public class ActionsTest {
     }
 
     @Test
+    public void spinnerDatesAreStrict() throws Exception {
+        final SpinnerDateModel model = new SpinnerDateModel();
+        java.text.SimpleDateFormat iso = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT);
+        assertEquals(iso.parse("2028-02-29 00:00:00"), Actions.spinnerValue(model, " 2028-02-29 "));
+        assertEquals(iso.parse("2026-11-27 14:30:05"), Actions.spinnerValue(model, "2026-11-27T14:30:05"));
+        assertEquals(iso.parse("2026-01-05 00:00:00"), Actions.spinnerValue(model, "2026-1-5"));
+        for (final String bad : new String[]{"2026-13-45", "2026-02-29", "2026-00-10", "2026-11-27T25:00:00",
+            "2026-11-27T14:30:00Z", "2026-11-27T14:30:00 and more", "2026-11-27x", "2026-1-5x", "26-11-27", "", "today"}) {
+            try {
+                Object value = Actions.spinnerValue(model, bad);
+                fail("'" + bad + "' became " + value);
+            } catch (SwingPilotException e) {
+                assertEquals("INVALID_VALUE", e.code);
+            }
+        }
+    }
+
+    @Test
     public void checkClicksOnlyWhenTheStateDiffers() {
         final AtomicInteger actions = new AtomicInteger();
         f.newsletter.addActionListener(new ActionListener() {

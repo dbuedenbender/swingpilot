@@ -18,9 +18,12 @@ package io.github.dbuedenbender.swingpilot;
 import java.awt.Component;
 import java.awt.event.KeyEvent;
 import java.text.ParseException;
+import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import javax.swing.AbstractButton;
 import javax.swing.JCheckBoxMenuItem;
@@ -407,11 +410,17 @@ final class Actions {
                     + ((SpinnerListModel) model).getList());
         }
         if (model instanceof SpinnerDateModel) {
-            try {
-                return new SimpleDateFormat(v.length() > 10 ? "yyyy-MM-dd'T'HH:mm:ss" : "yyyy-MM-dd").parse(v);
-            } catch (ParseException e) {
-                throw new SwingPilotException(400, Codes.INVALID_VALUE, "use an ISO date like 2026-11-27 or 2026-11-27T14:30:00");
+            // ROOT: some locales use another calendar, where the same digits are another year
+            SimpleDateFormat format = new SimpleDateFormat(v.indexOf('T') < 0 ? "yyyy-MM-dd" : "yyyy-MM-dd'T'HH:mm:ss",
+                    Locale.ROOT);
+            format.setLenient(false);
+            ParsePosition end = new ParsePosition(0);
+            Date date = format.parse(v, end);
+            if (date == null || end.getIndex() != v.length() || !v.matches("\\d{4}-.*")) {
+                throw new SwingPilotException(400, Codes.INVALID_VALUE, "'" + value + "' is no valid date; use an ISO date "
+                        + "like 2026-11-27 or 2026-11-27T14:30:00");
             }
+            return date;
         }
         throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, "spinner model " + model.getClass().getName() + " is not supported");
     }
