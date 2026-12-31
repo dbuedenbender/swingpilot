@@ -130,7 +130,7 @@ final class Replayer {
         delayMs = Math.max(0, Math.min(10_000, delayMs));
         long started = System.currentTimeMillis();
         StringBuilder failures = new StringBuilder();
-        StringBuilder report = new StringBuilder();
+        JUnitReport report = new JUnitReport();
         List<Map<String, Object>> failureDetails = new ArrayList<>();
         int passed = 0;
         int failed = 0;
@@ -145,6 +145,7 @@ final class Replayer {
                 args.put("port", a.get("port"));
             }
             Map<String, Object> result = null;
+            long stepStarted = System.currentTimeMillis();
             long writesBefore = EndpointClient.possibleWrites();
             boolean mayHaveRun = false;
             for (int attempt = 0; attempt <= retries; attempt++) {
@@ -173,6 +174,7 @@ final class Replayer {
                     Thread.sleep(200);
                 }
             }
+            long stepMs = System.currentTimeMillis() - stepStarted;
             boolean failedStep = result == null || Boolean.TRUE.equals(result.get("isError"));
             if (failedStep) {
                 failed++;
@@ -186,19 +188,19 @@ final class Replayer {
                 failure.put("tool", tool);
                 failure.put("message", detail);
                 failureDetails.add(failure);
-                report.append("      <testcase name=\"step ").append(i + 1).append(' ').append(xml(tool))
-                        .append("\" classname=\"swingpilot\"><failure message=\"").append(xml(detail))
-                        .append("\"/></testcase>\n");
+                report.failed(i + 1, tool, stepMs, detail);
                 if (screenshotOnFailure) {
                     saveFailureScreenshot(args, "swingpilot/failure-step-" + (i + 1) + ".png", EndpointClient.baseUrl(args.get("port")));
                 }
                 if (stopOnError) {
+                    for (int rest = i + 1; rest < steps.size(); rest++) {
+                        report.skipped(rest + 1, toolOf(steps.get(rest)), "not run, because step " + (i + 1) + " failed");
+                    }
                     break;
                 }
             } else {
                 passed++;
-                report.append("      <testcase name=\"step ").append(i + 1).append(' ').append(xml(tool))
-                        .append("\" classname=\"swingpilot\"/>\n");
+                report.passed(i + 1, tool, stepMs);
             }
             if (i < steps.size() - 1 && delayMs > 0) {
                 Thread.sleep(delayMs);
@@ -207,14 +209,7 @@ final class Replayer {
         long duration = System.currentTimeMillis() - started;
         String junitReport = Results.str(a.get("junitReport"));
         if (junitReport != null && !junitReport.isBlank()) {
-            Path reportPath = ToolPolicy.writablePath(junitReport);
-            if (reportPath.getParent() != null) {
-                Files.createDirectories(reportPath.getParent());
-            }
-            String reportXml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-                    + "<testsuite name=\"swingpilot\" tests=\"" + steps.size() + "\" failures=\"" + failed + "\">\n"
-                    + report + "</testsuite>\n";
-            Files.writeString(reportPath, reportXml, java.nio.charset.StandardCharsets.UTF_8);
+            report.write(ToolPolicy.writablePath(junitReport), duration);
         }
         String summary = "Replay " + path.getFileName() + ": " + (passed + failed) + "/" + steps.size()
                 + " step(s), passed=" + passed + ", failed=" + failed + ", durationMs=" + duration
@@ -305,8 +300,8 @@ final class Replayer {
         }
     }
 
-    private static String xml(String value) {
-        return value == null ? "" : value.replace("&", "&amp;").replace("<", "&lt;")
-                .replace(">", "&gt;").replace("\"", "&quot;");
+    /** For steps that are only listed; a malformed one must not break the report. */
+    private static String toolOf(Object step) {
+        return step instanceof Map ? Results.str(((Map<?, ?>) step).get("tool")) : null;
     }
 }
