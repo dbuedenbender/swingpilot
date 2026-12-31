@@ -189,6 +189,54 @@ final class Edt {
         return result;
     }
 
+    /** The component of a selector, and how many the selector matched when the caller did not pick one. */
+    static final class Resolved {
+        final Component component;
+        private final int ambiguous;
+
+        Resolved(Component component, int ambiguous) {
+            this.component = component;
+            this.ambiguous = ambiguous;
+        }
+
+        /** Adds {@code matches} and {@code warning} when the first of several matches was used. */
+        void warn(Map<String, Object> result) {
+            if (ambiguous > 1) {
+                result.put("matches", ambiguous);
+                result.put("warning", "Selector matched " + ambiguous + " components, used the first one. "
+                        + "Add name=, text=, label=, within= or nth=<index> to be specific, or call swing_find.");
+            }
+        }
+    }
+
+    /**
+     * The one way for actions to find their component: several matches without {@code nth} are a warning, or
+     * NODE_AMBIGUOUS in strict mode. Must be called on the EDT.
+     */
+    static Resolved resolve(String selector, String within, String nth) {
+        return resolved(selector, within, nth, Selectors.findAll(selector, within));
+    }
+
+    static Resolved resolved(String selector, String within, String nth, List<Component> all) {
+        Component c = Selectors.pickMatch(selector, all, nth);
+        if (all.size() < 2 || !Config.isBlank(nth)) {
+            return new Resolved(c, 0);
+        }
+        if (strictSelectors()) {
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("selector", selector);
+            details.put("within", within);
+            details.put("nth", nth);
+            details.put("matches", all.size());
+            details.put("candidates", Selectors.candidates(all, 5));
+            details.put("hint", "Use a more specific selector, nth=<index>, or call swing_find to list them.");
+            throw new SwingPilotException(409, Codes.NODE_AMBIGUOUS, "Selector '" + selector + "' matches "
+                    + all.size() + " components: " + Selectors.describe(all, 5)
+                    + ". Use a more specific selector, nth=<index>, or call swing_find to list them.", details);
+        }
+        return new Resolved(c, all.size());
+    }
+
     /**
      * Resolves the component, checks it (visible, enabled, ambiguity, deny list) and runs the action in one
      * step on the EDT, so the checks see the same components the action works on.
@@ -198,37 +246,20 @@ final class Edt {
         return interact(new Callable<Map<String, Object>>() {
             @Override
             public Map<String, Object> call() throws Exception {
-                List<Component> all = Selectors.findAll(selector, within);
-                boolean disambiguated = !Config.isBlank(nth);
-                Component c = Selectors.pickMatch(selector, all, nth);
+                Resolved resolved = resolve(selector, within, nth);
+                Component c = resolved.component;
                 if (requireVisible && !c.isShowing()) {
                     throw new SwingPilotException(409, Codes.NODE_HIDDEN, "Component '" + selector + "' is not on screen");
                 }
                 if (requireEnabled && !c.isEnabled()) {
                     throw new SwingPilotException(409, Codes.NODE_DISABLED, "Component '" + selector + "' is disabled");
                 }
-                if (all.size() > 1 && !disambiguated && strictSelectors()) {
-                    Map<String, Object> details = new LinkedHashMap<>();
-                    details.put("selector", selector);
-                    details.put("within", within);
-                    details.put("nth", nth);
-                    details.put("matches", all.size());
-                    details.put("candidates", Selectors.candidates(all, 5));
-                    details.put("hint", "Use a more specific selector, nth=<index>, or call swing_find to list them.");
-                    throw new SwingPilotException(409, Codes.NODE_AMBIGUOUS, "Selector '" + selector + "' matches "
-                            + all.size() + " components: " + Selectors.describe(all, 5)
-                            + ". Use a more specific selector, nth=<index>, or call swing_find to list them.", details);
-                }
                 DenyList.checkDenied(selector, c);
                 action.run(c);
                 Map<String, Object> result = new LinkedHashMap<>();
                 result.put("status", "done");
                 result.put("node", NodeInfo.info(c));
-                if (all.size() > 1 && !disambiguated) {
-                    result.put("matches", all.size());
-                    result.put("warning", "Selector matched " + all.size() + " components, used the first one. "
-                            + "Add name=, text=, label=, within= or nth=<index> to be specific, or call swing_find.");
-                }
+                resolved.warn(result);
                 return result;
             }
         });

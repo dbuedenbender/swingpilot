@@ -426,12 +426,25 @@ public class ActionsUiTest {
         Map<?, ?> r = post("/click", "selector=JButton");
         assertEquals(3L, r.get("matches"));
         assertTrue(String.valueOf(r.get("warning")).contains("used the first one"));
+        String[] keys = {"op=pressKey&key=F24", "op=hotkey&keys=" + q("CTRL+F24")};
+        for (String key : keys) {
+            Map<?, ?> pressed = post("/exec", key + "&selector=JButton");
+            assertEquals(key, 3L, pressed.get("matches"));
+            assertTrue(key, String.valueOf(pressed.get("warning")).contains("used the first one"));
+        }
+        assertEquals(null, post("/menu", "selector=JMenuBar&path=" + q("File > Save")).get("matches"));
         SwingPilotServer.stop();
         System.setProperty("swingpilot.strictSelectors", "true");
         try {
             SwingPilotServer.start(0, "none"); // read once at the start, like the other switches
             assertTrue(postRaw("/click", "selector=JButton").hasCode("NODE_AMBIGUOUS"));
             post("/click", "selector=JButton&nth=0");
+            for (String key : keys) {
+                assertTrue(key, postRaw("/exec", key + "&selector=JButton").hasCode("NODE_AMBIGUOUS"));
+                post("/exec", key + "&selector=JButton&nth=0");
+            }
+            assertTrue(postRaw("/menu", "selector=JMenuItem&path=File").hasCode("NODE_AMBIGUOUS"));
+            post("/menu", "selector=JMenuBar&path=" + q("File > Save"));
         } finally {
             System.clearProperty("swingpilot.strictSelectors");
         }

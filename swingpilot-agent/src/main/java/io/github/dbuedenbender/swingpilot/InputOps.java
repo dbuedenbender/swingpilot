@@ -280,12 +280,10 @@ final class InputOps {
         return Edt.interact(new Callable<Map<String, Object>>() {
             @Override
             public Map<String, Object> call() {
-                Component target;
-                if (Params.has(p, "selector")) {
-                    target = Selectors.find(p.get("selector"), p.get("within"), p.get("nth"));
-                } else {
-                    target = focusTarget(Selectors.window(p.get("window")));
-                }
+                Edt.Resolved resolved = Params.has(p, "selector")
+                        ? Edt.resolve(p.get("selector"), p.get("within"), p.get("nth"))
+                        : new Edt.Resolved(focusTarget(Selectors.window(p.get("window"))), 0);
+                Component target = resolved.component;
                 DenyList.checkKey(target, ks);
                 if (Params.has(p, "selector")) {
                     target.requestFocusInWindow();
@@ -295,6 +293,7 @@ final class InputOps {
                 result.put("status", "done");
                 result.put("key", ks.toString());
                 result.put("target", Selectors.path(target));
+                resolved.warn(result);
                 return result;
             }
         });

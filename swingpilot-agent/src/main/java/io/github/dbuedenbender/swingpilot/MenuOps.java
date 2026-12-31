@@ -51,7 +51,8 @@ final class MenuOps {
         return Edt.interact(new Callable<Map<String, Object>>() {
             @Override
             public Map<String, Object> call() {
-                JMenuBar bar = menuBar(p);
+                Edt.Resolved resolved = menuBar(p);
+                JMenuBar bar = (JMenuBar) resolved.component;
                 String[] parts = split(path);
                 List<String> available = new ArrayList<>();
                 JMenu top = null;
@@ -74,7 +75,9 @@ final class MenuOps {
                     }
                     item = child((JMenu) item, parts[i]);
                 }
-                return fire(item, path);
+                Map<String, Object> result = fire(item, path);
+                resolved.warn(result);
+                return result;
             }
         });
     }
@@ -95,13 +98,14 @@ final class MenuOps {
         return parts;
     }
 
-    private static JMenuBar menuBar(Map<String, String> p) {
+    private static Edt.Resolved menuBar(Map<String, String> p) {
         if (Params.has(p, "selector")) {
-            Component c = Selectors.find(p.get("selector"), p.get("within"), p.get("nth"));
-            if (!(c instanceof JMenuBar)) {
-                throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, Selectors.typeName(c) + " is no JMenuBar");
+            Edt.Resolved resolved = Edt.resolve(p.get("selector"), p.get("within"), p.get("nth"));
+            if (!(resolved.component instanceof JMenuBar)) {
+                throw new SwingPilotException(400, Codes.UNSUPPORTED_NODE, Selectors.typeName(resolved.component)
+                        + " is no JMenuBar");
             }
-            return (JMenuBar) c;
+            return resolved;
         }
         Window w = Selectors.window(p.get("window"));
         JMenuBar bar = w instanceof RootPaneContainer ? ((RootPaneContainer) w).getRootPane().getJMenuBar() : null;
@@ -112,7 +116,7 @@ final class MenuOps {
         if (bar == null) {
             throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "the window has no menu bar");
         }
-        return bar;
+        return new Edt.Resolved(bar, 0);
     }
 
     private static JMenuBar findMenuBar(Component c) {
