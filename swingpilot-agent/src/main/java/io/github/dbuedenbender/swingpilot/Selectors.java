@@ -41,7 +41,8 @@ import javax.swing.text.JTextComponent;
  *
  * <p>Selectors: {@code name=<getName()>}, {@code text=<label>} (exact) and {@code text*=<part>}, {@code
  * accessible=} / {@code accessible*=} (accessible name, description or role), {@code label=} / {@code label*=}
- * (the component a JLabel is {@code labelFor}), {@code ref=<path>} as returned by the endpoint, and a type
+ * (the component a JLabel is {@code labelFor}, else the one it stands next to, see {@link InferredLabel}),
+ * {@code ref=<path>} as returned by the endpoint, and a type
  * name: simple ({@code JButton}) or fully qualified, matching the class and its superclasses. A bare word that
  * starts with a lower-case letter and has no dot is a name, so {@code saveButton} means {@code name=saveButton}.
  * There are no CSS selectors. Captions written as HTML also match by the text the user sees ({@link VisibleText}).
@@ -184,6 +185,12 @@ final class Selectors {
                 }
             }
         }
+        if (result.isEmpty() && kind.startsWith("label")) {
+            // no real label has this text: fall back to labels that only stand next to a field
+            for (Component root : roots) {
+                collectInferred(root, value, kind.equals("label*"), seen, result);
+            }
+        }
         boolean textLike = kind.startsWith("text") || kind.startsWith("accessible") || kind.startsWith("label")
                 || kind.startsWith("tooltip") || kind.startsWith("title");
         return textLike ? preferShowing(result) : result;
@@ -200,6 +207,16 @@ final class Selectors {
         }
         for (Component child : children(c)) {
             collect(child, kind, value, out);
+        }
+    }
+
+    private static void collectInferred(Component c, String value, boolean contains, Set<Component> seen, List<Component> out) {
+        JLabel label = InferredLabel.of(c);
+        if (label != null && matchesLabel(label, value, contains) && seen.add(c)) {
+            out.add(c);
+        }
+        for (Component child : children(c)) {
+            collectInferred(child, value, contains, seen, out);
         }
     }
 
@@ -237,7 +254,13 @@ final class Selectors {
                 return matchesAccessible(c, value, kind.equals("accessible*"));
             case "label":
             case "label*":
-                return hasLabel(root(c), c, value, kind.equals("label*"));
+                boolean contains = kind.equals("label*");
+                for (JLabel label : InferredLabel.forLock(c)) {
+                    if (matchesLabel(label, value, contains)) {
+                        return true;
+                    }
+                }
+                return hasLabel(root(c), c, value, contains);
             default:
                 throw new SwingPilotException(400, Codes.INVALID_SELECTOR, "Unknown selector kind '" + kind + "'");
         }

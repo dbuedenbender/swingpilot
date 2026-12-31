@@ -74,10 +74,7 @@ final class NodeInfo {
         if (c.getName() != null) {
             m.put("name", c.getName());
         }
-        String label = labeledBy(c);
-        if (label != null) {
-            m.put("label", label);
-        }
+        putLabel(c, m);
         if (TreeInfo.borderTitle(c) != null) {
             m.put("title", TreeInfo.borderTitle(c));
         }
@@ -205,6 +202,20 @@ final class NodeInfo {
             }
         }
         m.put("icon", info);
+    }
+
+    /** The label's text; {@code labelInferred} marks one that is only known from its position next to {@code c}. */
+    static void putLabel(Component c, Map<String, Object> m) {
+        String label = labeledBy(c);
+        if (label != null) {
+            m.put("label", label);
+            return;
+        }
+        JLabel inferred = InferredLabel.of(c);
+        if (inferred != null) {
+            m.put("label", inferred.getText());
+            m.put("labelInferred", true);
+        }
     }
 
     /** Text of the JLabel whose labelFor is this component (JLabel.setLabelFor sets "labeledBy"). */
