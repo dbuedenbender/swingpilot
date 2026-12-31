@@ -37,7 +37,8 @@ and `typed` options of `swing_set_text` send. `ref=` and `uid=` name a position 
 and are rejected, as are patterns without a value; an invalid pattern keeps the endpoint from starting.
 
 Use component names for locks that matter. `text=` and `label=` depend on captions, which can change with the
-language or the state of the application. `label=` also locks fields whose label only stands next to them, but not
+language or the state of the application. The list locks components, not functions: an allowed component that runs the
+same listener still works. `label=` also locks fields whose label only stands next to them, but not
 when a visible field has two possible labels.
 
 ## Audit log

@@ -8,7 +8,7 @@ then need `X-SwingPilot-Client: swingpilot-mcp`.
 
 | Path | Query | Result |
 |---|---|---|
-| `/health` | – | Status, version, Java, look and feel, windows, notes, uptime, request count and the `readonly`, `dangerous`, `strictSelectors`, `token` and `audit` switches |
+| `/health` | – | Status, version, Java, look and feel, windows, notes, uptime, request count and the `readonly`, `dangerous`, `strictSelectors`, `token` and `audit` switches, and the effective `actionTimeoutMs` |
 | `/windows` | – | Showing windows with index, uid, type, title, owner, bounds |
 | `/tree` | `window`, `selector`, `within`, `nth`, `full`, `maxDepth`, `limit` | Component tree; `truncated` when the node budget is reached |
 | `/view` | `window`, `maxDepth`, `limit` | Compact flat component list |
