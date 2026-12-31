@@ -129,6 +129,18 @@ public class SwingPilotServerTest {
     }
 
     @Test
+    public void healthReportsTheEffectiveActionTimeout() throws Exception {
+        SwingPilotServer.start(0, "none");
+        assertEquals(2000L, ((Map<?, ?>) Json.parse(RawHttp.get("/health").body)).get("actionTimeoutMs"));
+        System.setProperty("swingpilot.actionTimeoutMs", "999999");
+        try {
+            assertEquals("clamped", 60000L, ((Map<?, ?>) Json.parse(RawHttp.get("/health").body)).get("actionTimeoutMs"));
+        } finally {
+            System.clearProperty("swingpilot.actionTimeoutMs");
+        }
+    }
+
+    @Test
     public void readEndpointsReportMissingWindowsAndComponents() throws Exception {
         // headless: no window is showing, so lookups fail with their codes (EndpointUiTest covers the success path)
         SwingPilotServer.start(0, "none");

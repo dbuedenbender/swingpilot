@@ -459,6 +459,7 @@ public final class SwingPilotServer {
         m.put("readonly", readOnly);
         m.put("dangerous", Policy.dangerousAllowed());
         m.put("strictSelectors", Edt.strictSelectors());
+        m.put("actionTimeoutMs", Edt.actionTimeoutMs());
         m.put("token", tokenRequired());
         m.put("audit", audit.enabled());
         String lastError = lastErrorCode;
