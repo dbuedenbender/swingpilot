@@ -55,7 +55,7 @@ final class AppConnector {
         }
         String base = "http://127.0.0.1:" + registration.port;
         verifyReady(base, pid, registration.token);
-        EndpointClient.connect(base);
+        EndpointClient.connect(base, pid);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("status", "connected");
         result.put("connected", Boolean.TRUE);

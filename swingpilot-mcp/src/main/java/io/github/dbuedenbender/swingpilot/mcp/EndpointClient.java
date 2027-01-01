@@ -59,6 +59,7 @@ final class EndpointClient {
     private static final AtomicLong POSSIBLE_WRITES = new AtomicLong();
     /** Endpoint selected by swing_connect_app for calls without a port; null means default discovery. */
     private static volatile String connectedBase;
+    private static volatile long connectedPid = -1L;
     private static HttpClient http;
 
     private EndpointClient() {
@@ -194,13 +195,23 @@ final class EndpointClient {
         return body;
     }
 
-    /** Select the application for following tool calls without a port; null clears the selection. */
-    static void connect(String base) {
+    /** Select the application for following tool calls without a port. */
+    static void connect(String base, long pid) {
         connectedBase = base;
+        connectedPid = pid;
     }
 
     static void clearConnected() {
         connectedBase = null;
+        connectedPid = -1L;
+    }
+
+    static long connectedPid() {
+        return connectedPid;
+    }
+
+    static boolean isConnectedPid(long pid) {
+        return connectedPid > 0 && connectedPid == pid;
     }
 
     /**

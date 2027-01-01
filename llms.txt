@@ -27,7 +27,9 @@
   turns authentication off. The endpoint binds to `127.0.0.1` only. To connect to an already running JVM, use
   `swing_list_apps` and `swing_connect_app pid=<pid>` (the MCP jar carries the agent classes for the Attach API).
   Attached agents start read-only with the MCP server's deny list/notes/audit settings unless
-  `SWINGPILOT_READONLY=false` or `SWINGPILOT_DANGEROUS=true` allows actions.
+  `SWINGPILOT_READONLY=false` or `SWINGPILOT_DANGEROUS=true` allows actions. `swing_launch_app` starts and
+  attaches an app (java, script, Maven, Gradle), `swing_stop_app` stops only registered agents; both have
+  destructive hints and can be disabled with `SWINGPILOT_PROCESS_TOOLS=false`.
 - Safety: `-Dswingpilot.readonly=true`, `-Dswingpilot.deny=...`, `SwingPilotServer.setNotes("...")` or
   `-Dswingpilot.notes=...`, optional `-Dswingpilot.auditFile=...`; dangerous operations are off by default.
 

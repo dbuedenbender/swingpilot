@@ -30,6 +30,11 @@
 
 ### New
 
+- `swing_launch_app` starts a command (`java -jar`, `.bat`/shell script, Maven or Gradle) with `workingDir` and
+  optional `javaVersion`, finds the application JVM in the process tree (skipping Maven/Gradle/launcher JVMs),
+  attaches the agent, waits for the endpoint and returns the last output lines on failure without environment
+  values. `swing_stop_app` stops only processes with a live SwingPilot agent and tries a normal exit first. Both
+  have destructive hints and can be turned off with `SWINGPILOT_PROCESS_TOOLS=false`.
 - `swing_connect_app pid=<pid>` attaches the SwingPilot agent (carried in the MCP jar) to an already running Java
   process through the Attach API, connects directly when the application already has an agent, waits for the
   endpoint and checks its token, and selects that application for following calls without a port. It never
