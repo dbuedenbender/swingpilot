@@ -61,6 +61,11 @@
 
 ### Fixes
 
+- Attach failures now name a stable code and the next step (`ATTACH_API_UNAVAILABLE`,
+  `ATTACH_PERMISSION_DENIED`, `ATTACH_PROCESS_NOT_FOUND`, `ATTACH_DYNAMIC_AGENT_DISABLED`,
+  `ATTACH_UNSUPPORTED_JVM`, `ATTACH_OWN_PROCESS`, `ATTACH_AGENT_JAR_MISSING`). When the MCP server runs on a
+  JRE without `jdk.attach`, it finds an installed JDK and runs the attach helper there, so attaching works without
+  changing the MCP startup. See `docs/troubleshooting.md`.
 - Lost answers to actions are reported as `RESULT_UNKNOWN` instead of a plain connection error, and the client waits
   longer than the endpoint can take. Error details of the endpoint reach the MCP client.
 - Captions written as HTML can be found by the text the user sees, in selectors, menus, tabs and deny patterns.

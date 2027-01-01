@@ -201,9 +201,11 @@ class AppConnectorTest {
         Map<String, Object> own = connect(TokenFiles.currentPid());
         assertTrue(Boolean.TRUE.equals(own.get("isError")));
         assertTrue(Results.textOf(own).contains("own process"), Results.textOf(own));
+        assertTrue(Results.textOf(own).contains("ATTACH_OWN_PROCESS"), Results.textOf(own));
+        assertEquals("ATTACH_OWN_PROCESS", Results.asMap(own.get("structuredContent")).get("code"));
 
         Map<String, Object> dead = connect(2147483647L);
         assertTrue(Boolean.TRUE.equals(dead.get("isError")));
-        assertTrue(Results.textOf(dead).toLowerCase().contains("attach"), Results.textOf(dead));
+        assertTrue(Results.textOf(dead).contains("ATTACH_PROCESS_NOT_FOUND"), Results.textOf(dead));
     }
 }

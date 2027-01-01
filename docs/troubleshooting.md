@@ -9,6 +9,22 @@
 - A token that contains a comma cannot be an agent argument; use `-Dswingpilot.token` or `SWINGPILOT_TOKEN`.
 - A port can only be used once. Use `port=0` to let the JVM pick one in tests, or a free port.
 
+## `swing_connect_app` fails
+
+Attach errors carry a stable code in the message and structured result:
+
+| Code | Meaning | Next step |
+|---|---|---|
+| `ATTACH_API_UNAVAILABLE` | The MCP server runs on a JRE without the Attach API and no JDK was found | Install a JDK 11+ or point `JAVA_HOME` at one; the server automatically uses an installed JDK (`JAVA_HOME`, `JAVA_HOME_<version>_X64`, common JDK folders) to run the attach helper if the current runtime lacks `jdk.attach`. Or start the app with `-javaagent:swingpilot-agent.jar=port=8766` |
+| `ATTACH_PERMISSION_DENIED` | The JVM belongs to another user or attaching is blocked | Run the MCP server as the same OS user as the application, or start it with `-javaagent:swingpilot-agent.jar=port=8766` |
+| `ATTACH_PROCESS_NOT_FOUND` | The process has ended | Call `swing_list_apps` and choose a running PID |
+| `ATTACH_DYNAMIC_AGENT_DISABLED` | The target refuses dynamic agent loading (JEP 451) | Start the target with `-XX:+EnableDynamicAgentLoading`, or with `-javaagent:swingpilot-agent.jar=port=8766` |
+| `ATTACH_UNSUPPORTED_JVM` | The JVM cannot be attached to or blocks the agent (for example OpenWebStart JNLP) | Start the application with `-javaagent:swingpilot-agent.jar=port=8766` |
+| `ATTACH_OWN_PROCESS` | The PID is the MCP server itself | Choose the application PID from `swing_list_apps` |
+| `ATTACH_AGENT_JAR_MISSING` | `swingpilot-agent.jar` was not found | Use the release jar next to the MCP jar or set `-Dswingpilot.agentJar=/path/to/swingpilot-agent.jar` |
+
+Manual checks for cases that are hard to produce in CI: run the MCP server on a JRE image without `jdk.attach` (or with `--limit-modules java.se`) and attach to a demo with an installed JDK present; run the target with `-XX:-EnableDynamicAgentLoading` on a JDK that supports the option; start a JVM as another OS user (from an administrator shell) and try to attach. The classification of all cases is covered by `AttachErrorsTest`.
+
 ## `swing_health` says `UNAUTHORIZED`
 
 - Since 0.3.0 the endpoint requires a token by default; without `token=` it uses `token=auto`. Let the MCP server

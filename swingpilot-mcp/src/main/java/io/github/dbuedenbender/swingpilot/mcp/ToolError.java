@@ -21,7 +21,16 @@ final class ToolError extends RuntimeException {
 
     private static final long serialVersionUID = 1L;
 
+    /** Stable code for attach errors, or null for ordinary tool errors. */
+    final String code;
+
     ToolError(String message) {
         super(message);
+        this.code = null;
+    }
+
+    ToolError(String code, String message) {
+        super(code + ": " + message);
+        this.code = code;
     }
 }
