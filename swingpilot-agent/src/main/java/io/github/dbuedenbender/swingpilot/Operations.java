@@ -60,7 +60,7 @@ final class Operations {
         write("hover", component(new ComponentAction() {
             @Override
             public void run(Component c, Map<String, String> p) {
-                InputOps.hover(c);
+                InputOps.hover(c, p.get("mode"));
             }
         }));
         write("setText", component(new ComponentAction() {

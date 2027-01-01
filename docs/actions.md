@@ -4,6 +4,13 @@ Actions go through the components' own API (`doClick`, `setSelectedIndex`, the t
 application's listeners and validation run as for a user. Key and mouse events are sent to the component
 directly and work while the window is in the background. Only the robot tools move the real mouse.
 
+`swing_click` and `swing_hover` accept `mode=user`. The point is converted to window coordinates and the events
+(enter, move, press, release and click, in the order a real mouse produces them) are dispatched to the window, so AWT
+picks the receiver: a click on a label reaches a clickable panel behind it, a table cell reaches the table and a
+spinner arrow reaches its button. The last mouse position is remembered, so the previous component gets its exit
+event; this also works while the window is in the background. Recorded plans keep the mode. The default of
+`swing_click` stays `mode=fire`.
+
 A listener that opens a modal dialog does not return until the dialog closes. The action then answers
 `status: pending` after the configured timeout (default two seconds). Reading still works while the dialog is open, so the agent can list the
 windows, read the dialog and answer it with `swing_window action=accept` (default button) or `action=dismiss`

@@ -94,6 +94,14 @@ class RecorderReplayTest {
     }
 
     @Test
+    void recordedClickKeepsTheUserMode() throws Exception {
+        Recorder.startRecording(Map.of("name", "user-mode"));
+        Recorder.recordStep("swing_click", Map.of("selector", "save", "mode", "user"), Results.text("done"));
+        String plan = Results.textOf(Recorder.stopRecording(Map.of()));
+        assertTrue(plan.contains("\"mode\":\"user\""), plan);
+    }
+
+    @Test
     void replayCliCanListAndDryRunWithoutAnApplication() throws Exception {
         Path path = write("preview.json", "{\"steps\":["
                 + "{\"tool\":\"swing_click\",\"args\":{\"selector\":\"save\"}},"

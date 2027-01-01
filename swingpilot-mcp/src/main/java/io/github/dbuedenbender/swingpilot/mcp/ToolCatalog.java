@@ -277,20 +277,22 @@ final class ToolCatalog {
         Map<String, Object> click = actionProps("Target component");
         click.put("clicks", prop("integer", "1 (default), 2 (double click, e.g. opens a table row) or 3"));
         click.put("button", prop("string", "PRIMARY (default), SECONDARY or MIDDLE"));
-        click.put("mode", prop("string", "fire (default: doClick for buttons and menu items) or mouse (synthetic mouse events)"));
+        click.put("mode", prop("string", "fire (default doClick), mouse (synthetic), user (window point)"));
         click.put("modifiers", prop("string", "CTRL, SHIFT, ALT, META (comma separated), e.g. CTRL for multi-select"));
         click.put("x", prop("integer", "Mouse click X in the component (default: center)"));
         click.put("y", prop("integer", "Mouse click Y in the component (default: center)"));
         t.add(tool("swing_click", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("click", a, base),
-                "Click a component. Double or secondary clicks and modifiers use synthetic mouse events. Check the notes "
-                + "from swing_health for buttons with real-world side effects before clicking. A click that opens a modal "
-                + "dialog returns status=pending with 'dialogs' (title, message, buttons, defaultButton = what ENTER and "
-                + "accept press); answer the dialog before any other action.", click, "selector"));
+                "Click a component; mode=user clicks like a real mouse. Modified or double clicks use synthetic "
+                + "events. Check swing_health for buttons with real-world side effects. Modal dialogs return "
+                + "status=pending with 'dialogs' (title, message, buttons, defaultButton = what ENTER and accept "
+                + "press); answer first.", click, "selector"));
+        Map<String, Object> hover = selectorProps("Target component");
+        hover.put("mode", prop("string", "mouse (default) or user (window point)"));
         t.add(tool("swing_hover", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("hover", a, base),
-                "Move the synthetic mouse over a component, e.g. for rollover effects or tooltips.",
-                selectorProps("Target component"), "selector"));
+                "Move the mouse over a component, e.g. for rollover effects or tooltips.",
+                hover, "selector"));
 
         Map<String, Object> setText = actionProps("Text field, text area, password field or editable combo box");
         setText.put("text", prop("string", "New text"));

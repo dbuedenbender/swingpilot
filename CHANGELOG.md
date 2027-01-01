@@ -30,6 +30,11 @@
 
 ### New
 
+- `swing_click` and `swing_hover` accept `mode=user`: the events are dispatched to the window at the component's
+  point, in the order a real mouse produces them (enter, move, press, release, click), so AWT picks the receiver.
+  A click on a label reaches a clickable parent panel, table cells and spinner arrows get their events, and the
+  previous component receives its exit event. It works while the window is in the background, and recorded plans
+  keep the mode. `mode=fire` remains the default.
 - `swing_launch_app` starts a command (`java -jar`, `.bat`/shell script, Maven or Gradle) with `workingDir` and
   optional `javaVersion`, finds the application JVM in the process tree (skipping Maven/Gradle/launcher JVMs),
   attaches the agent, waits for the endpoint and returns the last output lines on failure without environment
