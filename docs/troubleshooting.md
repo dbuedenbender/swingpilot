@@ -13,8 +13,9 @@
 
 - Since 0.3.0 the endpoint requires a token by default; without `token=` it uses `token=auto`. Let the MCP server
   read the token file (same OS user), or pass the same static `SWINGPILOT_TOKEN` to both sides.
-- The token file lives in `%LOCALAPPDATA%\SwingPilot\ports` (Windows) or `~/.swingpilot/ports`; it is deleted
-  when the JVM exits.
+- The token and process registry files live in `%LOCALAPPDATA%\SwingPilot\ports` (Windows) or
+  `~/.swingpilot/ports`; they are deleted when the JVM exits. Leftover registry files of dead processes are
+  removed on startup or when the MCP server reads the registry.
 
 ## `HOST_REJECTED` or `ORIGIN_REJECTED`
 

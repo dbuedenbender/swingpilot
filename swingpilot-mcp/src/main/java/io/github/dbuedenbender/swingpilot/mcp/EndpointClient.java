@@ -43,6 +43,7 @@ final class EndpointClient {
 
     /** Sent on every request; the endpoint rejects POSTs without it when no token is configured. */
     private static final String CLIENT_HEADER = "swingpilot-mcp";
+    private static final String URL_ENV = System.getenv("SWINGPILOT_URL");
     static final String BASE_URL = env("SWINGPILOT_URL", "http://127.0.0.1:8766").replaceAll("/+$", "");
     private static final String TOKEN = env("SWINGPILOT_TOKEN", "");
     /** Reads run into the endpoint's own 10 s EDT timeout first, so there is nothing to wait for after this. */
@@ -91,10 +92,17 @@ final class EndpointClient {
         }
         Path file = TokenFiles.file(port);
         try {
-            return Files.isReadable(file) ? Files.readString(file, StandardCharsets.UTF_8).trim() : "";
-        } catch (java.io.IOException e) {
-            return "";
+            if (Files.isReadable(file)) {
+                String token = Files.readString(file, StandardCharsets.UTF_8).trim();
+                if (!token.isEmpty()) {
+                    return token;
+                }
+            }
+        } catch (java.io.IOException ignored) {
+            // fall through to the per-process registry
         }
+        TokenFiles.Registration registration = TokenFiles.registrationForPort(port);
+        return registration != null && registration.token != null ? registration.token : "";
     }
 
 
@@ -135,9 +143,20 @@ final class EndpointClient {
                 || "[::1]".equals(host) || "::1".equals(host);
     }
 
-    /** Default endpoint, or 127.0.0.1 on the port passed by the caller (for several apps at once). */
+    /**
+     * Default endpoint, or 127.0.0.1 on the port passed by the caller (for several apps at once). Without
+     * SWINGPILOT_URL and without a port, a single live registered application is used, so an app started with
+     * {@code port=0} can be reached without its port; with several apps the caller picks a registered port.
+     */
     static String baseUrl(Object port) {
         if (port == null) {
+            if (URL_ENV != null && !URL_ENV.trim().isEmpty()) {
+                return BASE_URL;
+            }
+            List<TokenFiles.Registration> apps = TokenFiles.registrations();
+            if (apps.size() == 1) {
+                return "http://127.0.0.1:" + apps.get(0).port;
+            }
             return BASE_URL;
         }
         long p;

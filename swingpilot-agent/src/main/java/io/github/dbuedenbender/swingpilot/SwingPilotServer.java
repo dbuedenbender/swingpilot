@@ -17,6 +17,7 @@
 package io.github.dbuedenbender.swingpilot;
 
 import io.github.dbuedenbender.swingpilot.internal.Json;
+import io.github.dbuedenbender.swingpilot.internal.TokenFiles;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
@@ -196,24 +197,36 @@ public final class SwingPilotServer {
             boolean strict = Config.strictSelectors(agentArgs);
             List<String> deny = parsePatterns(Config.get("swingpilot.deny", "SWINGPILOT_DENY"));
             DenyList.setDenyPatterns(deny);
+            final long pid = TokenFiles.currentPid();
+            TokenFiles.cleanupStaleRegistries(pid);
             instance = new SwingPilotServer(port, token, readOnly);
             Policy.setDangerousAllowed(dangerous);
             Policy.setStrictSelectors(strict);
             instance.startAsDaemon();
             final int bound = instance.server.getAddress().getPort();
             final String boundToken = instance.token;
-            if (instance.tokenFile) {
+            final boolean hasTokenFile = instance.tokenFile;
+            if (hasTokenFile) {
                 System.err.println("[swingpilot] token written to " + TokenFile.write(bound, instance.token));
-                // agent mode never calls stop(), so the token file goes away when the JVM ends
-                Thread cleanup = new Thread(new Runnable() {
-                    @Override
-                    public void run() {
+            }
+            try {
+                System.err.println("[swingpilot] registry written to "
+                        + TokenFile.writeRegistry(bound, boundToken, version()));
+            } catch (IOException e) {
+                System.err.println("[swingpilot] WARNING: could not write the registry file: " + e);
+            }
+            // agent mode never calls stop(), so the files go away when the JVM ends
+            Thread cleanup = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    if (hasTokenFile) {
                         TokenFile.deleteIfOwned(bound, boundToken);
                     }
-                }, "swingpilot-token-cleanup");
-                Runtime.getRuntime().addShutdownHook(cleanup);
-                instance.tokenCleanup = cleanup;
-            }
+                    TokenFile.deleteRegistryIfOwned(pid, bound, boundToken);
+                }
+            }, "swingpilot-token-cleanup");
+            Runtime.getRuntime().addShutdownHook(cleanup);
+            instance.tokenCleanup = cleanup;
             instance.warnIfPermissive();
             System.err.println("[swingpilot] readonly=" + readOnly + " dangerous=" + dangerous + " strictSelectors="
                     + strict + " token=" + instance.tokenRequired() + " denyPatterns=" + deny.size());
@@ -263,9 +276,11 @@ public final class SwingPilotServer {
 
     public static synchronized void stop() {
         if (instance != null) {
+            int boundPort = instance.server.getAddress().getPort();
             if (instance.tokenFile) {
-                TokenFile.deleteIfOwned(instance.server.getAddress().getPort(), instance.token);
+                TokenFile.deleteIfOwned(boundPort, instance.token);
             }
+            TokenFile.deleteRegistryIfOwned(TokenFiles.currentPid(), boundPort, instance.token);
             if (instance.tokenCleanup != null) {
                 try {
                     Runtime.getRuntime().removeShutdownHook(instance.tokenCleanup);

@@ -14,6 +14,10 @@ From a source build the jars are `swingpilot-agent/target/swingpilot-agent.jar` 
 
 With `token=auto` (also the default without `token=`) the endpoint writes a random token to `%LOCALAPPDATA%\SwingPilot\ports\8766.token`
 (`~/.swingpilot/ports` elsewhere), and the MCP server reads it from there. The file is deleted when the app exits.
+Next to it the endpoint writes `<pid>.json` with the port, main class, Java version, agent version, start time
+and token; `port=0` lets the system pick a free port. A single running app needs no port setting in the MCP
+server, and several apps can run in parallel and be addressed by their `port`. See
+[Process registry](configuration.md#process-registry).
 
 Register the MCP server in Claude Code or Claude Desktop with the installers. `-Java` must point to Java 11 or
 newer, because the `java` on the PATH is often older on machines that run Java 7 applications; the installers

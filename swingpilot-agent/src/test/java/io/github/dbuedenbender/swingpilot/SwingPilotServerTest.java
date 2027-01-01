@@ -470,7 +470,9 @@ public class SwingPilotServerTest {
         try {
             SwingPilotServer.start(0, "NONE");
             assertEquals(200, RawHttp.get("/health").status);
-            assertEquals(0, dir.toFile().list().length);
+            String[] files = dir.toFile().list();
+            assertEquals("only the registry, no token file", 1, files.length);
+            assertEquals(TokenFiles.currentPid() + ".json", files[0]);
         } finally {
             System.clearProperty("swingpilot.tokenDir");
         }
