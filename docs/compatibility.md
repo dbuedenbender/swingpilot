@@ -61,6 +61,11 @@ code access to `swingpilot.readonly` (`AccessControlException: access denied ("j
 not grant them to the agent JAR. Passing `-javaagent` through `ows.jvmargs.for.<jnlp>` starts the endpoint before
 the security manager, but `/health` connections are reset once `JNLPSecurityManager` is active.
 
+To repeat the test: install OpenWebStart 1.15.0, point `ows.jvm.manager.customSearchLocation` at JDKs for the
+wanted target version, sign the demo jar, trust its certificate in OpenWebStart (or set
+`deployment.manifest.attributes.check=NONE`), start it with `javaws -jnlp swing-demo.jnlp -console` and attach with
+`java attach-tests/AttachAgent.java <pid> swingpilot-agent.jar port=8766,token=probe`.
+
 Alternative for applications normally started through OpenWebStart: start the application JVM directly with
 `-javaagent:swingpilot-agent.jar=port=8766` (outside OpenWebStart), or use library mode in the application. See
 [Connect your own application](getting-started.md#connect-your-own-application).
