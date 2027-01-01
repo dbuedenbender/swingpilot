@@ -109,12 +109,12 @@ public final class SwingPilotServer {
     private final java.util.concurrent.atomic.AtomicLong requests = new java.util.concurrent.atomic.AtomicLong();
     private volatile String lastErrorCode;
 
-    private SwingPilotServer(int port, String token, boolean readOnly) throws IOException {
+    private SwingPilotServer(int port, String token, boolean readOnly, String auditFile) throws IOException {
         String mode = Config.isBlank(token) ? TokenFile.AUTO : token.trim();
         this.tokenFile = TokenFile.AUTO.equalsIgnoreCase(mode);
         this.token = tokenFile ? TokenFile.generate() : NO_TOKEN.equalsIgnoreCase(mode) ? null : token;
         this.readOnly = readOnly;
-        this.audit = new AuditLog(Config.get("swingpilot.auditFile", "SWINGPILOT_AUDIT_FILE"));
+        this.audit = new AuditLog(auditFile);
         this.server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
         // bounded: UI work is serialized on the EDT anyway, and a client must not create threads without limit
         ThreadPoolExecutor pool = new ThreadPoolExecutor(MAX_HTTP_THREADS, MAX_HTTP_THREADS, 30, TimeUnit.SECONDS,
@@ -181,7 +181,10 @@ public final class SwingPilotServer {
         start(port, token, Collections.<String, String>emptyMap());
     }
 
-    /** {@code agentArgs} may hold readonly, dangerous and strictSelectors; they apply to this start only. */
+    /**
+     * {@code agentArgs} may hold readonly, dangerous, strictSelectors, deny, notes and auditFile; they apply to
+     * this start only.
+     */
     static synchronized void start(int port, String token, Map<String, String> agentArgs) {
         if (instance != null) {
             return;
@@ -195,11 +198,18 @@ public final class SwingPilotServer {
             boolean readOnly = Config.flag(agentArgs, "readonly", "SWINGPILOT_READONLY", true);
             boolean dangerous = Config.flag(agentArgs, "dangerous", "SWINGPILOT_DANGEROUS", false);
             boolean strict = Config.strictSelectors(agentArgs);
-            List<String> deny = parsePatterns(Config.get("swingpilot.deny", "SWINGPILOT_DENY"));
+            String denyRaw = agentArgs.containsKey("deny") ? agentArgs.get("deny")
+                    : Config.get("swingpilot.deny", "SWINGPILOT_DENY");
+            List<String> deny = parsePatterns(denyRaw);
             DenyList.setDenyPatterns(deny);
+            if (agentArgs.containsKey("notes")) {
+                setNotes(agentArgs.get("notes"));
+            }
+            String auditFile = agentArgs.containsKey("auditFile") ? agentArgs.get("auditFile")
+                    : Config.get("swingpilot.auditFile", "SWINGPILOT_AUDIT_FILE");
             final long pid = TokenFiles.currentPid();
             TokenFiles.cleanupStaleRegistries(pid);
-            instance = new SwingPilotServer(port, token, readOnly);
+            instance = new SwingPilotServer(port, token, readOnly, auditFile);
             Policy.setDangerousAllowed(dangerous);
             Policy.setStrictSelectors(strict);
             instance.startAsDaemon();

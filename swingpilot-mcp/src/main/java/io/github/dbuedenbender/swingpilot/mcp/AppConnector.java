@@ -103,11 +103,13 @@ final class AppConnector {
         } catch (IOException e) {
             throw new ToolError("Cannot locate swingpilot-agent.jar: " + e.getMessage());
         }
+        Path configFile = null;
         VirtualMachine vm = null;
         try {
+            configFile = AttachConfig.write();
             vm = VirtualMachine.attach(Long.toString(pid));
             try {
-                vm.loadAgent(agentJar.toString(), "port=0,token=auto");
+                vm.loadAgent(agentJar.toString(), "port=0,token=auto,config=" + configFile);
             } catch (AgentLoadException e) {
                 String message = e.getMessage();
                 if (message == null || !message.matches("(?:Failed to load agent library: )?0")) {
@@ -129,6 +131,13 @@ final class AppConnector {
                     vm.detach();
                 } catch (Exception ignored) {
                     // already detached or process ended
+                }
+            }
+            if (configFile != null) {
+                try {
+                    java.nio.file.Files.deleteIfExists(configFile);
+                } catch (IOException ignored) {
+                    // the agent deletes it after reading; a leftover is not an error
                 }
             }
         }

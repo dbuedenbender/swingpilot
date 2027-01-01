@@ -39,6 +39,10 @@ final class ToolPolicy {
         dangerousAllowed = allowDangerous;
     }
 
+    static boolean dangerousAllowed() {
+        return dangerousAllowed;
+    }
+
     /** Sub-actions of enabled tools that SWINGPILOT_DANGEROUS=false still rejects; null when allowed. */
     static String blockedByPolicy(String name, Map<String, Object> a) {
         if (dangerousAllowed) {

@@ -20,8 +20,14 @@ example `yes`, keeps the endpoint off and is reported on stderr; the application
 
 The Java agent takes the same switches as arguments, separated by commas:
 `-javaagent:swingpilot-agent.jar=port=8766,readonly=true`. Valid arguments are `port`, `token`, `readonly`,
-`dangerous` and `strictSelectors`. An unknown or repeated argument also keeps the endpoint off. `deny` and `notes`
-may contain commas and are therefore set with `-Dswingpilot.deny=...` and `-Dswingpilot.notes=...` only.
+`dangerous`, `strictSelectors` and `config`. An unknown or repeated argument also keeps the endpoint off.
+`deny` and `notes` may contain commas and are therefore set with `-Dswingpilot.deny=...`,
+`-Dswingpilot.notes=...` or a `config` file only.
+
+`config=<path>` names a small owner-only JSON object with the attach settings `readonly`, `dangerous`,
+`strictSelectors`, `deny`, `notes` and `auditFile` (strings or booleans). The agent reads it during start and
+deletes it immediately, also when a setting is invalid; an invalid file or setting keeps the endpoint off.
+`swing_connect_app` writes this file for attaching, so values with commas (deny lists, notes) arrive intact.
 
 An agent argument wins over the system property, which wins over the environment variable. `readonly` is the
 exception: `true` from any of them wins. At the start the endpoint prints the effective switches to stderr, and
@@ -64,6 +70,16 @@ when a visible field has two possible labels.
 `swingpilot.auditFile` is optional: it appends one JSONL line per write request with time, path, operation,
 selector, window and action, plus an error line with the stable code. Tokens, request bodies and text field
 contents are never written.
+
+## Attaching
+
+`swing_connect_app` passes the MCP server's settings to the attached agent in an owner-only temporary config
+file. Attaching is read-only by default (`readonly=true`); a developer can allow actions with
+`SWINGPILOT_READONLY=false` or `SWINGPILOT_DANGEROUS=true`. The same settings `swingpilot.readonly`,
+`swingpilot.dangerous`, `swingpilot.strictSelectors` (`SWINGPILOT_STRICT`), `swingpilot.deny` (`SWINGPILOT_DENY`),
+`swingpilot.notes` (`SWINGPILOT_NOTES`) and `swingpilot.auditFile` (`SWINGPILOT_AUDIT_FILE`) are forwarded; a tool
+call cannot change or lift them. An existing agent is connected directly without reloading or changing its
+settings.
 
 ## MCP server
 
