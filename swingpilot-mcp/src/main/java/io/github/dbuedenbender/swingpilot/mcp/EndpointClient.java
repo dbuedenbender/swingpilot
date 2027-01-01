@@ -338,6 +338,11 @@ final class EndpointClient {
             if (e.get("details") instanceof Map) {
                 details = Results.asMap(e.get("details"));
             }
+            if (e.get("uncaughtExceptions") instanceof List) {
+                Map<String, Object> withUncaught = new LinkedHashMap<>(details);
+                withUncaught.put("uncaughtExceptions", e.get("uncaughtExceptions"));
+                details = withUncaught;
+            }
         } catch (RuntimeException ignored) {
             // not a JSON error body, fall back to the raw text
         }

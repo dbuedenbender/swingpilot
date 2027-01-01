@@ -104,6 +104,7 @@ final class Actions {
             return;
         }
         JTextComponent t = textComponent(c);
+        rememberIfPassword(t, text);
         DenyList.checkText(t, typed ? text : "", commitKey(commit));
         if (typed) {
             t.setText("");
@@ -176,6 +177,7 @@ final class Actions {
                     + "editor, not " + (editor == null ? "null" : Selectors.typeName(editor)) + "; use setText without them");
         }
         JTextComponent t = textComponent(editor);
+        rememberIfPassword(t, text);
         DenyList.checkText(t, typed ? text : "", commitKey(commit));
         java.awt.Window window = SwingUtilities.getWindowAncestor(t);
         boolean focusable = commit != Commit.FOCUS && window != null && window.isFocused();
@@ -216,8 +218,15 @@ final class Actions {
 
     static void type(Component c, String text, Commit commit) {
         JTextComponent t = textComponent(c);
+        rememberIfPassword(t, text);
         DenyList.checkText(t, text, commitKey(commit));
         typeKeys(t, text, commit);
+    }
+
+    private static void rememberIfPassword(JTextComponent t, String text) {
+        if (t instanceof javax.swing.JPasswordField) {
+            UncaughtExceptions.rememberSensitive(text);
+        }
     }
 
     private static void typeKeys(JTextComponent t, String text, Commit commit) {

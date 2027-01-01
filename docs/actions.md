@@ -65,6 +65,22 @@ do not repeat it.
 `swing_action_status` reports `RUNNING`, `DONE` or `FAILED` for the last 100 actions that answered `pending`. It
 leaves out entered text and the original error message, because both can contain passwords.
 
+## Uncaught application exceptions
+
+While the endpoint runs it wraps the JVM's default uncaught exception handler and passes every exception on to the
+previous handler, so the application's own error handling works as before. The original handler is restored when the
+endpoint stops. Exceptions that reach the handler since the last operation answer (from a listener, `invokeLater` or a
+worker thread) are added to the next action answer as `uncaughtExceptions`:
+
+```json
+{"uncaughtExceptions": [{"type": "java.lang.IllegalStateException", "message": "boom",
+  "stackTrace": "at example.App$1.actionPerformed(App.java:42)\n... 3 more"}]}
+```
+
+Each exception appears once. The list keeps at most 20 exceptions, and each stack trace the first 8 frames plus the
+number of omitted frames. Values passed with `sensitive=true` and text typed into a `JPasswordField` are replaced by
+`***` in the type, message and stack trace of the report.
+
 ## Combo boxes and spinners
 
 - `swing_set_text` on an editable combo box selects the text as its value. With `commit` the key or the focus change

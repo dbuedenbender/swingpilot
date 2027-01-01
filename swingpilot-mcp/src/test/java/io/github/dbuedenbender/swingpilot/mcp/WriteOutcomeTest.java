@@ -27,6 +27,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -147,6 +148,12 @@ class WriteOutcomeTest {
         Map<?, ?> structured = (Map<?, ?>) r.get("structuredContent");
         assertEquals("EDT_TIMEOUT", structured.get("code"));
         assertEquals(Map.of("executed", false), structured.get("details"));
+
+        String uncaught = "{\"code\":\"NODE_NOT_FOUND\",\"error\":\"x\",\"details\":{\"executed\":false},"
+                + "\"uncaughtExceptions\":[{\"type\":\"java.lang.IllegalStateException\",\"message\":\"boom\"}]}";
+        Map<String, Object> withUncaught = EndpointClient.failure(409, uncaught).details;
+        assertEquals(false, withUncaught.get("executed"));
+        assertEquals("boom", ((Map<?, ?>) ((List<?>) withUncaught.get("uncaughtExceptions")).get(0)).get("message"));
     }
 
     @Test
