@@ -102,6 +102,17 @@ class RecorderReplayTest {
     }
 
     @Test
+    void recordedDragKeepsSelectorsAndOffsets() throws Exception {
+        Recorder.startRecording(Map.of("name", "drag"));
+        Recorder.recordStep("swing_drag", Map.of("source", "slider", "target", "slider", "dx", 80),
+                Results.text("done"));
+        String plan = Results.textOf(Recorder.stopRecording(Map.of()));
+        assertTrue(plan.contains("\"tool\":\"swing_drag\""), plan);
+        assertTrue(plan.contains("\"source\":\"slider\""), plan);
+        assertTrue(plan.contains("\"dx\":80"), plan);
+    }
+
+    @Test
     void replayCliCanListAndDryRunWithoutAnApplication() throws Exception {
         Path path = write("preview.json", "{\"steps\":["
                 + "{\"tool\":\"swing_click\",\"args\":{\"selector\":\"save\"}},"

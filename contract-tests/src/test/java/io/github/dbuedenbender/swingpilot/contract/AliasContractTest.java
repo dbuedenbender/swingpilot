@@ -41,6 +41,7 @@ class AliasContractTest {
         String missing = "selector=" + q("name=doesNotExist") + "&waitMs=0";
         String[][] cases = {
             {"/click", "click", missing},
+            {"/drag", "drag", "source=" + q("name=doesNotExist") + "&dx=10&waitMs=0"},
             {"/hover", "hover", missing},
             {"/setText", "setText", missing + "&text=x"},
             {"/type", "type", missing + "&text=x"},

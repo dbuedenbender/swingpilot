@@ -131,6 +131,12 @@ final class Operations {
                 Actions.clearSelection(c);
             }
         }));
+        write("drag", new Handler() {
+            @Override
+            public Map<String, Object> apply(Map<String, String> p) {
+                return InputOps.drag(p);
+            }
+        });
         write("robotClick", new Handler() {
             @Override
             public Map<String, Object> apply(Map<String, String> p) {

@@ -39,6 +39,35 @@ action fails with `NODE_COVERED` without firing anything; the error names the co
 name and text. A target outside the visible area of a scroll pane is scrolled into view first, and the point is
 checked and used at its new position. A target that cannot be brought into the window fails with `NODE_OFFSCREEN`.
 
+## Dragging
+
+`swing_drag` (operation `drag`) drags inside the JVM without moving the user's mouse. It dispatches enter, move,
+press, several drag steps (`steps`, default 10) and release to the window at the source and target points, so AWT
+finds the receivers like a real mouse and the drag works while the window is in the background. `source` names the
+component under the press; `target` names the component at the release, or leave it out and give a pixel offset.
+Source and target accept the usual selectors, plus:
+
+- `row` / `targetRow`: a table row index or `Column=Value` content condition; the point is in the cell (with
+  `column`/`sourceColumn`, default first column).
+- `treeNode` / `targetNode` (also `sourceNode`): a visible tree node text or path `Root > Child`; the node is scrolled
+  into view and the point is its center. `index`/`targetIndex` accepts a visible row index.
+- `columnHeader` / `targetColumnHeader` (also `sourceColumnHeader`/`targetColumnHeader`): a table column header; the
+  press is at the right edge, the resize grip of the header. A `JTableHeader` selector accepts `column` as well.
+- `x`/`y`, `targetX`/`targetY`: a point in the source or target component; otherwise a `JSlider` starts at its thumb
+  and a `JSplitPane` at its divider. `dx`/`dy` (also `offsetX`/`offsetY`) move the target point by pixels; without
+  `target` they offset the source point. `toX`/`toY` and `x1`/`y1`/`x2`/`y2` are also accepted.
+
+Before the first event the deny list is checked for the named source and target, the topmost components and actual
+mouse receivers at the start, end and every step point, and the drag is rejected with `NODE_DENIED` if any of them
+is locked. Covered and off-screen points answer `NODE_COVERED` and `NODE_OFFSCREEN`, and the focus moves to the
+dragged component as for a `mode=user` click. A source that is drag-enabled and has a `TransferHandler` (JTable,
+JList, JTree, JTextComponent or a custom component) would start the platform drag and drop, which needs the real
+mouse; `swing_drag` refuses it with `NATIVE_DRAG` and tells you to use `swing_robot_drag`.
+
+The answer reports `before` and `after` state, `changed`, and `beforeValue`/`afterValue` where there is one value:
+`value` with `min`/`max` for a slider or scroll bar, `dividerLocation` and `orientation` for a split pane, and
+`columns`, `columnOrder` and `columnWidths` for a table. `from` and `to` are the window points that were used.
+
 A listener that opens a modal dialog does not return until the dialog closes. The action then answers
 `status: pending` after the configured timeout (default two seconds). Reading still works while the dialog is open, so the agent can list the
 windows, read the dialog and answer it with `swing_window action=accept` (default button) or `action=dismiss`

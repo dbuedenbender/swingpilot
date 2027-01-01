@@ -43,10 +43,19 @@ import java.util.concurrent.Callable;
 import javax.swing.AbstractButton;
 import javax.swing.InputVerifier;
 import javax.swing.JComponent;
+import javax.swing.JList;
+import javax.swing.JScrollBar;
+import javax.swing.JSlider;
+import javax.swing.JSplitPane;
+import javax.swing.JTable;
+import javax.swing.JTree;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.RootPaneContainer;
 import javax.swing.SwingUtilities;
+import javax.swing.plaf.basic.BasicSplitPaneDivider;
+import javax.swing.table.JTableHeader;
+import javax.swing.tree.TreePath;
 
 /**
  * Mouse, keyboard and robot input. Events are dispatched directly to the target component, so they work while
@@ -668,6 +677,472 @@ final class InputOps {
             return w.getMostRecentFocusOwner();
         }
         return w instanceof RootPaneContainer ? ((RootPaneContainer) w).getRootPane() : w;
+    }
+
+    // ---------------------------------------------------------------- drag
+
+    /** A point on a component, used as the start or end of an in-JVM drag. */
+    private static final class DragPoint {
+        final Component root;
+        final Component anchor;
+        final int x;
+        final int y;
+
+        DragPoint(Component root, Component anchor, int x, int y) {
+            this.root = root;
+            this.anchor = anchor;
+            this.x = x;
+            this.y = y;
+        }
+    }
+
+    /**
+     * Drags inside the JVM: press, several drag steps and release are dispatched to the window, so AWT picks the
+     * receivers like a real mouse and the drag works while the window is in the background. Source and target can
+     * be selectors, with optional row, tree node, column header or pixel offsets. The answer reports the state
+     * before and after (slider value, divider location, table column widths and order). Exception: drag-enabled
+     * sources with a {@code TransferHandler} start the platform drag and drop, which needs the real mouse; they
+     * are rejected with {@code NATIVE_DRAG}.
+     */
+    static Map<String, Object> drag(final Map<String, String> p) {
+        final String sourceSel = firstParam(p, "source", "selector");
+        if (Config.isBlank(sourceSel)) {
+            throw new SwingPilotException(400, Codes.BAD_REQUEST, "parameter 'source' is required");
+        }
+        final String targetSel = p.get("target");
+        if (Config.isBlank(targetSel) && !hasTargetOffset(p)) {
+            throw new SwingPilotException(400, Codes.BAD_REQUEST,
+                    "give a target selector or a pixel offset (dx/dy or toX/toY)");
+        }
+        final String mode = p.get("mode") == null ? "user" : p.get("mode").trim().toLowerCase(Locale.ROOT);
+        if (!mode.equals("user") && !mode.equals("window")) {
+            throw new SwingPilotException(400, Codes.INVALID_VALUE, "drag mode must be user");
+        }
+        final int button = button(p.get("button"));
+        final int modifiers = modifiers(p.get("modifiers"));
+        final int steps = Math.max(1, Math.min(100, Params.intVal(p, "steps", 10)));
+        final String sourceWithin = firstParam(p, "sourceWithin", "within");
+        final String sourceNth = firstParam(p, "sourceNth", "nth");
+        final long waitMs = Params.waitMs(p);
+        return Edt.waitForTarget(waitMs, new Callable<Map<String, Object>>() {
+            @Override
+            public Map<String, Object> call() {
+                Edt.Resolved source;
+                try {
+                    source = Edt.resolve(sourceSel, sourceWithin, sourceNth);
+                } catch (SwingPilotException e) {
+                    if (Codes.NODE_NOT_FOUND.equals(e.code)) {
+                        return Edt.waiting(Edt.Problem.of(e, "not-found"));
+                    }
+                    throw e;
+                }
+                DenyList.checkDenied(sourceSel, source.component);
+                Edt.Problem ready = Edt.readiness(source.component, sourceSel);
+                if (ready != null) {
+                    return Edt.waiting(ready);
+                }
+                Edt.Resolved target = null;
+                if (!Config.isBlank(targetSel)) {
+                    try {
+                        target = Edt.resolve(targetSel, p.get("targetWithin"), p.get("targetNth"));
+                    } catch (SwingPilotException e) {
+                        if (Codes.NODE_NOT_FOUND.equals(e.code)) {
+                            return Edt.waiting(Edt.Problem.of(e, "not-found"));
+                        }
+                        throw e;
+                    }
+                    DenyList.checkDenied(targetSel, target.component);
+                    ready = Edt.readiness(target.component, targetSel);
+                    if (ready != null) {
+                        return Edt.waiting(ready);
+                    }
+                }
+                Window w = userWindow(source.component);
+                DragPoint from = dragPoint(source.component, p, true);
+                Point start = userPoint(from.anchor, from.x, from.y, w);
+                Component sourceTop = SwingUtilities.getDeepestComponentAt(w, start.x, start.y);
+                checkNativeDrag(sourceTop, sourceSel);
+
+                Point end;
+                if (target != null) {
+                    Window tw = userWindow(target.component);
+                    if (tw != w) {
+                        throw new SwingPilotException(400, Codes.INVALID_VALUE,
+                                "source and target must be in the same window");
+                    }
+                    DragPoint to = dragPoint(target.component, p, false);
+                    scrollIntoView(to.anchor, to.x, to.y);
+                    if (to.anchor instanceof JComponent
+                            && !((JComponent) to.anchor).getVisibleRect().contains(to.x, to.y)) {
+                        throw new SwingPilotException(409, Codes.NODE_OFFSCREEN,
+                                "Target is still outside the visible area after scrolling");
+                    }
+                    Point base = toWindow(to.anchor, to.x, to.y, w);
+                    end = new Point(base.x + offset(p, "dx", "offsetX", "deltaX"),
+                            base.y + offset(p, "dy", "offsetY", "deltaY"));
+                    checkWindowPoint(to.anchor, end, w, true, "target");
+                } else {
+                    String absX = firstParam(p, "toX", "x2", "targetX");
+                    String absY = firstParam(p, "toY", "y2", "targetY");
+                    if (!Config.isBlank(absX) || !Config.isBlank(absY)) {
+                        int tx = Config.isBlank(absX) ? from.x : Integer.parseInt(absX.trim());
+                        int ty = Config.isBlank(absY) ? from.y : Integer.parseInt(absY.trim());
+                        Point abs = toWindow(from.root, tx, ty, w);
+                        end = abs;
+                    } else {
+                        end = new Point(start.x + offset(p, "dx", "offsetX", "deltaX"),
+                                start.y + offset(p, "dy", "offsetY", "deltaY"));
+                    }
+                    checkWindowPoint(from.root, end, w, false, "target");
+                }
+                // The deny check runs for every point of the path before the first event, so a rejected drag
+                // leaves no trace in the application.
+                for (int i = 1; i < steps; i++) {
+                    int x = (int) Math.round(start.x + (end.x - start.x) * (double) i / steps);
+                    int y = (int) Math.round(start.y + (end.y - start.y) * (double) i / steps);
+                    DenyList.checkDenied("drag point " + x + "," + y, SwingUtilities.getDeepestComponentAt(w, x, y));
+                    DenyList.checkDenied("drag point " + x + "," + y, DenyList.mouseReceiver(w, x, y));
+                }
+                moveFocus(from.anchor, sourceTop, w);
+                leavePreviousWindow(w);
+                Map<String, Object> before = dragState(source.component);
+                int mask = modifiers | buttonMask(button);
+                long now = System.currentTimeMillis();
+                dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_ENTERED, now, modifiers, start.x, start.y, 0,
+                        false, MouseEvent.NOBUTTON));
+                dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_MOVED, now, modifiers, start.x, start.y, 0,
+                        false, MouseEvent.NOBUTTON));
+                dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_PRESSED, now, mask, start.x, start.y, 1, false,
+                        button));
+                for (int i = 1; i <= steps; i++) {
+                    int x = (int) Math.round(start.x + (end.x - start.x) * (double) i / steps);
+                    int y = (int) Math.round(start.y + (end.y - start.y) * (double) i / steps);
+                    dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_DRAGGED, now + i, mask, x, y, 0, false,
+                            MouseEvent.NOBUTTON));
+                }
+                dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_RELEASED, now + steps + 1, modifiers, end.x,
+                        end.y, 1, false, button));
+                rememberUserMouse(w, end);
+                Map<String, Object> after = dragState(source.component);
+                Map<String, Object> result = new LinkedHashMap<>();
+                result.put("status", "done");
+                result.put("node", NodeInfo.info(source.component));
+                result.put("before", before);
+                result.put("after", after);
+                result.put("changed", !before.equals(after));
+                Object beforeValue = primaryStateValue(before);
+                Object afterValue = primaryStateValue(after);
+                if (beforeValue != null) {
+                    result.put("beforeValue", beforeValue);
+                }
+                if (afterValue != null) {
+                    result.put("afterValue", afterValue);
+                }
+                result.put("steps", steps);
+                result.put("from", pointInfo(start));
+                result.put("to", pointInfo(end));
+                source.warn(result);
+                return result;
+            }
+        });
+    }
+
+    private static Map<String, Object> pointInfo(Point p) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("x", p.x);
+        m.put("y", p.y);
+        return m;
+    }
+
+    /** Rejects a source that Swing would turn into a native drag and drop, which cannot run in the background. */
+    private static void checkNativeDrag(Component top, String sourceSelector) {
+        for (Component n = top; n != null; n = n.getParent()) {
+            if (!(n instanceof JComponent)) {
+                continue;
+            }
+            JComponent jc = (JComponent) n;
+            if (dragEnabled(jc) && jc.getTransferHandler() != null) {
+                Map<String, Object> details = new LinkedHashMap<>();
+                details.put("executed", false);
+                details.put("hint", "swing_drag only sends mouse events inside the JVM. A drag-enabled source starts "
+                        + "the platform drag and drop, which needs the real mouse; use swing_robot_drag for it.");
+                throw new SwingPilotException(409, Codes.NATIVE_DRAG,
+                        "Source '" + sourceSelector + "' is drag-enabled and would start a native drag and drop ("
+                                + Selectors.typeName(jc) + "). Use swing_robot_drag for native drag and drop.",
+                        details);
+            }
+        }
+    }
+
+    /** JVM's getDragEnabled is on JTable, JList, JTree and JTextComponent, not on JComponent; ask by reflection. */
+    private static boolean dragEnabled(Component c) {
+        try {
+            Method method = c.getClass().getMethod("getDragEnabled");
+            if (method.getReturnType() == Boolean.TYPE) {
+                return ((Boolean) method.invoke(c)).booleanValue();
+            }
+        } catch (NoSuchMethodException e) {
+            return false;
+        } catch (IllegalAccessException e) {
+            return false;
+        } catch (InvocationTargetException e) {
+            return false;
+        }
+        return false;
+    }
+
+    /** Checks window bounds, the deny list at the topmost component and the arrow receiver, and optionally coverage. */
+    private static void checkWindowPoint(Component anchor, Point p, Window w, boolean requireRelated, String what) {
+        if (p.x < 0 || p.y < 0 || p.x >= w.getWidth() || p.y >= w.getHeight()) {
+            throw new SwingPilotException(409, Codes.NODE_OFFSCREEN,
+                    "Component is outside the visible area of its window at the " + what + " point");
+        }
+        Component top = SwingUtilities.getDeepestComponentAt(w, p.x, p.y);
+        DenyList.checkDenied("component at " + p.x + "," + p.y, top);
+        DenyList.checkDenied("component at " + p.x + "," + p.y, DenyList.mouseReceiver(w, p.x, p.y));
+        if (top == null) {
+            throw new SwingPilotException(409, Codes.NODE_OFFSCREEN,
+                    "Component is outside the visible area of its window at the " + what + " point");
+        }
+        if (requireRelated && !related(anchor, top)) {
+            List<Component> covering = Collections.singletonList(top);
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("covering", Selectors.candidates(covering, 1).get(0));
+            details.put("hint", "A real mouse would reach the covering component at this point. Close or move it, "
+                    + "or choose another target.");
+            throw new SwingPilotException(409, Codes.NODE_COVERED,
+                    Selectors.describe(Collections.singletonList(anchor), 1) + " is covered at the " + what
+                            + " point by " + Selectors.describe(covering, 1), details);
+        }
+    }
+
+    private static DragPoint dragPoint(Component root, Map<String, String> p, boolean source) {
+        int centerX = root.getWidth() / 2;
+        int centerY = root.getHeight() / 2;
+        if (source) {
+            String px = firstParam(p, "x1", "x", "sourceX", "fromX");
+            String py = firstParam(p, "y1", "y", "sourceY", "fromY");
+            if (px != null || py != null) {
+                return new DragPoint(root, root,
+                        px == null ? centerX : Integer.parseInt(px.trim()),
+                        py == null ? centerY : Integer.parseInt(py.trim()));
+            }
+        } else {
+            String tx = firstParam(p, "targetX", "toX", "x2");
+            String ty = firstParam(p, "targetY", "toY", "y2");
+            if (tx != null || ty != null) {
+                return new DragPoint(root, root,
+                        tx == null ? centerX : Integer.parseInt(tx.trim()),
+                        ty == null ? centerY : Integer.parseInt(ty.trim()));
+            }
+        }
+        if (root instanceof JTree) {
+            JTree tree = (JTree) root;
+            String value = source ? firstParam(p, "sourceNode", "treeNode", "node", "value")
+                    : firstParam(p, "targetNode", "targetValue");
+            String index = source ? firstParam(p, "sourceIndex", "treeIndex", "index")
+                    : firstParam(p, "targetIndex");
+            if (!Config.isBlank(value) || !Config.isBlank(index)) {
+                TreePath path = Actions.treePath(tree, Config.isBlank(value) ? null : value,
+                        Config.isBlank(index) ? null : index);
+                tree.scrollPathToVisible(path);
+                Rectangle bounds = tree.getPathBounds(path);
+                if (bounds == null) {
+                    throw new SwingPilotException(404, Codes.TREE_ITEM_NOT_FOUND,
+                            "Tree node is not visible after scrolling to it");
+                }
+                return new DragPoint(root, tree, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+            }
+        }
+        if (root instanceof JList) {
+            JList<?> list = (JList<?>) root;
+            String index = source ? firstParam(p, "sourceIndex", "index") : firstParam(p, "targetIndex");
+            if (!Config.isBlank(index)) {
+                int row = Integer.parseInt(index.trim());
+                if (row < 0 || row >= list.getModel().getSize()) {
+                    throw new SwingPilotException(404, Codes.ITEM_NOT_FOUND, "List row " + row
+                            + " out of range (" + list.getModel().getSize() + " rows)");
+                }
+                list.ensureIndexIsVisible(row);
+                Rectangle bounds = list.getCellBounds(row, row);
+                if (bounds == null) {
+                    throw new SwingPilotException(404, Codes.ITEM_NOT_FOUND, "List row " + row + " has no bounds");
+                }
+                return new DragPoint(root, list, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+            }
+        }
+        if (root instanceof JTable) {
+            JTable table = (JTable) root;
+            String headerColumn = source ? firstParam(p, "sourceColumnHeader", "columnHeader", "headerColumn")
+                    : firstParam(p, "targetColumnHeader");
+            String rowRaw = source ? firstParam(p, "sourceRow", "row") : firstParam(p, "targetRow");
+            String columnRaw = source ? firstParam(p, "sourceColumn", "column") : firstParam(p, "targetColumn");
+            if (!Config.isBlank(headerColumn) || (!Config.isBlank(columnRaw) && Config.isBlank(rowRaw))) {
+                String name = !Config.isBlank(headerColumn) ? headerColumn : columnRaw;
+                JTableHeader header = table.getTableHeader();
+                if (header == null) {
+                    throw new SwingPilotException(409, Codes.UNSUPPORTED_ACTION, "The table has no column header");
+                }
+                if (!header.isShowing()) {
+                    throw new SwingPilotException(409, Codes.NODE_HIDDEN, "The table column header is not showing");
+                }
+                Rectangle rect = header.getHeaderRect(TableOps.column(table, name));
+                return new DragPoint(root, header, rect.x + Math.max(0, rect.width - 1),
+                        rect.y + rect.height / 2);
+            }
+            if (!Config.isBlank(rowRaw)) {
+                int row = TableOps.row(table, rowRaw);
+                int column = !Config.isBlank(columnRaw) ? TableOps.column(table, columnRaw) : 0;
+                Rectangle cell = table.getCellRect(row, column, false);
+                table.scrollRectToVisible(cell);
+                return new DragPoint(root, table, cell.x + cell.width / 2, cell.y + cell.height / 2);
+            }
+        }
+        if (root instanceof JTableHeader) {
+            JTableHeader header = (JTableHeader) root;
+            String columnRaw = source
+                    ? firstParam(p, "sourceColumnHeader", "columnHeader", "headerColumn", "sourceColumn", "column")
+                    : firstParam(p, "targetColumnHeader", "targetColumn", "column");
+            if (!Config.isBlank(columnRaw) && header.getTable() != null) {
+                Rectangle rect = header.getHeaderRect(TableOps.column(header.getTable(), columnRaw));
+                return new DragPoint(root, header, rect.x + Math.max(0, rect.width - 1),
+                        rect.y + rect.height / 2);
+            }
+        }
+        if (root instanceof JSplitPane) {
+            JSplitPane split = (JSplitPane) root;
+            int location = split.getDividerLocation();
+            int size = Math.max(1, split.getDividerSize());
+            if (split.getOrientation() == JSplitPane.HORIZONTAL_SPLIT) {
+                return new DragPoint(root, split,
+                        clamp(location + size / 2, 0, Math.max(0, split.getWidth() - 1)),
+                        clamp(split.getHeight() / 2, 0, Math.max(0, split.getHeight() - 1)));
+            }
+            return new DragPoint(root, split,
+                    clamp(split.getWidth() / 2, 0, Math.max(0, split.getWidth() - 1)),
+                    clamp(location + size / 2, 0, Math.max(0, split.getHeight() - 1)));
+        }
+        if (root instanceof BasicSplitPaneDivider) {
+            return new DragPoint(root, root, clamp(centerX, 0, Math.max(0, root.getWidth() - 1)),
+                    clamp(centerY, 0, Math.max(0, root.getHeight() - 1)));
+        }
+        if (root instanceof JSlider) {
+            Point thumb = sliderPoint((JSlider) root);
+            return new DragPoint(root, root, thumb.x, thumb.y);
+        }
+        return new DragPoint(root, root, centerX, centerY);
+    }
+
+    private static Point sliderPoint(JSlider slider) {
+        int width = slider.getWidth();
+        int height = slider.getHeight();
+        int min = slider.getMinimum();
+        int max = slider.getMaximum();
+        double ratio = max == min ? 0.5 : (double) (slider.getValue() - min) / (max - min);
+        if (slider.getInverted()) {
+            ratio = 1.0 - ratio;
+        }
+        if (slider.getOrientation() == JSlider.VERTICAL) {
+            int inset = Math.min(12, Math.max(0, height / 4));
+            int y = (int) Math.round(inset + ratio * Math.max(0, height - 2 * inset));
+            return new Point(clamp(width / 2, 0, Math.max(0, width - 1)),
+                    clamp(y, 0, Math.max(0, height - 1)));
+        }
+        int inset = Math.min(12, Math.max(0, width / 4));
+        int x = (int) Math.round(inset + ratio * Math.max(0, width - 2 * inset));
+        return new Point(clamp(x, 0, Math.max(0, width - 1)),
+                clamp(height / 2, 0, Math.max(0, height - 1)));
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static boolean hasTargetOffset(Map<String, String> p) {
+        for (String name : new String[]{"dx", "dy", "offsetX", "offsetY", "deltaX", "deltaY", "toX", "toY",
+                "x2", "y2", "targetX", "targetY"}) {
+            if (Params.has(p, name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int offset(Map<String, String> p, String... names) {
+        String raw = firstParam(p, names);
+        return Config.isBlank(raw) ? 0 : Integer.parseInt(raw.trim());
+    }
+
+    private static String firstParam(Map<String, String> p, String... names) {
+        for (String name : names) {
+            if (Params.has(p, name)) {
+                return p.get(name);
+            }
+        }
+        return null;
+    }
+
+    /** Value, divider position and table columns before and after a drag. Must run on the EDT. */
+    private static Map<String, Object> dragState(Component c) {
+        Component target = c;
+        if (c instanceof JTableHeader && ((JTableHeader) c).getTable() != null) {
+            target = ((JTableHeader) c).getTable();
+        } else if (c instanceof BasicSplitPaneDivider && c.getParent() instanceof JSplitPane) {
+            target = c.getParent();
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (target instanceof JTable) {
+            JTable table = (JTable) target;
+            List<Map<String, Object>> columns = new ArrayList<>();
+            List<String> order = new ArrayList<>();
+            Map<String, Object> widths = new LinkedHashMap<>();
+            for (int col = 0; col < table.getColumnCount(); col++) {
+                String header = CellText.headerText(table, col);
+                int width = table.getColumnModel().getColumn(col).getWidth();
+                Map<String, Object> column = new LinkedHashMap<>();
+                column.put("text", header);
+                column.put("width", width);
+                columns.add(column);
+                order.add(header);
+                widths.put(header, width);
+            }
+            m.put("columns", columns);
+            m.put("columnOrder", order);
+            m.put("columnWidths", widths);
+        } else if (target instanceof JSplitPane) {
+            JSplitPane split = (JSplitPane) target;
+            m.put("dividerLocation", split.getDividerLocation());
+            m.put("orientation", split.getOrientation() == JSplitPane.HORIZONTAL_SPLIT ? "HORIZONTAL" : "VERTICAL");
+        } else if (target instanceof JSlider) {
+            JSlider slider = (JSlider) target;
+            m.put("value", slider.getValue());
+            m.put("min", slider.getMinimum());
+            m.put("max", slider.getMaximum());
+        } else if (target instanceof JScrollBar) {
+            JScrollBar bar = (JScrollBar) target;
+            m.put("value", bar.getValue());
+            m.put("min", bar.getMinimum());
+            m.put("max", bar.getMaximum());
+        } else {
+            Object value = NodeInfo.value(target);
+            if (value != null) {
+                m.put("value", value);
+            }
+            Map<String, Object> bounds = new LinkedHashMap<>();
+            bounds.put("x", target.getX());
+            bounds.put("y", target.getY());
+            bounds.put("width", target.getWidth());
+            bounds.put("height", target.getHeight());
+            m.put("bounds", bounds);
+        }
+        return m;
+    }
+
+    private static Object primaryStateValue(Map<String, Object> state) {
+        if (state.containsKey("value")) {
+            return state.get("value");
+        }
+        return state.get("dividerLocation");
     }
 
     // ---------------------------------------------------------------- robot
