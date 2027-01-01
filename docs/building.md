@@ -27,7 +27,9 @@ The normal build skips the contract tests; `contract-tests/run.ps1` and `run.sh`
 `-Dcontract.skip=false`.
 
 Without a display, `mvnw -Pheadless verify` runs the unit tests only; `-Dtest.laf=...` selects another look and
-feel for the window tests.
+feel for the window tests and `-Dsurefire.jvmArgs=-Dsun.java2d.uiScale=1.5` runs the window tests with 150 %
+display scaling (CI does this on Windows with the Windows look and feel). Failed window tests write screenshots
+of the showing windows and the screen to `swingpilot-agent/target/ui-failure-screenshots`.
 
 This produces:
 

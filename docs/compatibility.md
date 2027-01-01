@@ -100,17 +100,27 @@ the same matrices in the `attach` job of `.github/workflows/build.yml` on Linux 
 
 ## Operating systems
 
-- Windows: tested. CI runs the unit tests without a display; the window tests need a desktop session and run
-  locally.
+- Windows: tested. CI runs the unit tests with `-Pheadless` and the window tests (`*UiTest`) on `windows-latest`
+  with the Windows look and feel, at the default scale and with 150 % display scaling (`sun.java2d.uiScale=1.5`).
+  The Windows job covers mouse and keyboard input, umlauts and AltGr characters, paint and robot screenshots and
+  uploads the Surefire reports and per-test screenshots when a test fails
+  (`swingpilot-agent/target/ui-failure-screenshots`). Locally the window tests need the desktop session:
+  `mvnw.cmd clean verify`; `mvnw.cmd -Pheadless verify` runs without a display.
 - Linux: tested. CI runs the window tests with `xvfb-run` and the contract tests on Java 7.
 - macOS: not tested; no CI job or contract run covers it. Reports are welcome.
 
 ## Look and feel / DPI
 
-- The test fixtures use the system look and feel; the CI matrix runs the window tests with Metal and Nimbus
-  (`-Dtest.laf=...`).
+- The test fixtures use the system look and feel; the CI matrix runs the window tests with Metal and Nimbus on
+  Linux (`-Dtest.laf=...`) and with `com.sun.java.swing.plaf.windows.WindowsLookAndFeel` on Windows.
 - High-DPI is supported for painting and screenshots; robot coordinates are screen coordinates and should be
-  verified per environment.
+  verified per environment. The Windows CI job runs the window tests with `-Dsurefire.jvmArgs=-Dsun.java2d.uiScale=1.5`
+  as well as at 100 %, and `DisplayScalingUiTest` starts a child JVM with `-Dsun.java2d.uiScale=1.5` to check
+  screenshots, `mode=user` clicks, robot coordinate checks and typed text at 150 %. On Linux X11 fractional UI
+  scale may be ignored; that sub-test is skipped there. To check 150 % manually on Windows, start the application
+  with `-Dsun.java2d.uiScale=1.5` (or set Windows display scaling to 150 %), then verify `swing_screenshot`
+  (`mode=paint` and `mode=robot`), a `mode=user` click and `swing_type` with umlauts and AltGr characters such as
+  `äöüß @€{[]}\|~µ`.
 - Custom painted components are visible through screenshots; their internal state is not readable unless they
   expose it through accessible names or component names.
 

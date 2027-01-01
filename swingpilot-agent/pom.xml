@@ -60,7 +60,17 @@
                              xvfb-run. -Pheadless excludes them and lowers the coverage gate. -->
                         <java.awt.headless>${test.headless}</java.awt.headless>
                         <test.laf>${test.laf}</test.laf>
+                        <!-- UiTestListener applies test.laf globally and, on failure, writes PNGs to
+                             target/ui-failure-screenshots (uploaded by CI). -->
+                        <swingpilot.failureScreenshotsDir>${project.build.directory}/ui-failure-screenshots
+                        </swingpilot.failureScreenshotsDir>
                     </systemPropertyVariables>
+                    <properties>
+                        <property>
+                            <name>listener</name>
+                            <value>io.github.dbuedenbender.swingpilot.UiTestListener</value>
+                        </property>
+                    </properties>
                 </configuration>
             </plugin>
             <plugin>

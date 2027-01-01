@@ -89,6 +89,10 @@
   class, Java version, agent version, start time and owner-only token. `port=0` picks a free port, stale files of
   dead processes are removed, and a single running app is found by the MCP server without a port setting; the
   existing `<port>.token` files keep working.
+- CI runs the window tests on `windows-latest` with the Windows look and feel at 100 % and 150 % display scaling
+  (`sun.java2d.uiScale=1.5`), and uploads Surefire reports and screenshots of showing windows and the screen when a
+  test fails. New `InputCharactersUiTest` and `DisplayScalingUiTest` cover umlauts, AltGr characters and 150 %
+  scaling for typing, `mode=user` clicks and paint/robot screenshots.
 
 ### Fixes
 

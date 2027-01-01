@@ -169,6 +169,9 @@ public class TableAndCommitUiTest {
                 public void actionPerformed(ActionEvent e) {
                     final JDialog pick = new JDialog(frame, "Pick", true);
                     JButton take = new JButton("Take");
+                    // Windows LAF makes the focused default-capable button the default; Cancel stays the
+                    // default button regardless of which LAF focuses Take first.
+                    take.setDefaultCapable(false);
                     take.addActionListener(new ActionListener() {
                         @Override
                         public void actionPerformed(ActionEvent e) {
