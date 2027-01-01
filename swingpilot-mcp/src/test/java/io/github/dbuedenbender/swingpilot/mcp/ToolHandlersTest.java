@@ -120,6 +120,19 @@ class ToolHandlersTest {
     }
 
     @Test
+    void dragFileListIsSentAsAJsonArray() throws Exception {
+        try (StubEndpoint stub = new StubEndpoint()) {
+            ToolHandlers.exec("drag", Map.of("files", List.of("a.txt", "b c.txt"), "target", "drop"), stub.base());
+            assertEquals(1, stub.posts.size());
+            assertTrue(stub.posts.get(0).contains("files=[\"a.txt\",\"b c.txt\"]"), stub.posts.get(0));
+            ToolHandlers.execGeneric(Map.of("op", "drag", "args",
+                    Map.of("files", List.of("x.txt"), "target", "drop")), stub.base());
+            assertEquals(2, stub.posts.size());
+            assertTrue(stub.posts.get(1).contains("files=[\"x.txt\"]"), stub.posts.get(1));
+        }
+    }
+
+    @Test
     void selectorAndPickHelpersKeepOnlyPresentArguments() {
         Map<String, Object> source = Map.of("selector", "#x", "within", "#p", "nth", 2, "extra", "v");
         Map<String, Object> selected = ToolHandlers.withSelector(source, "extra", "missing");

@@ -26,6 +26,7 @@ import java.awt.dnd.DropTargetContext;
 import java.awt.dnd.DropTargetDragEvent;
 import java.awt.dnd.DropTargetDropEvent;
 import java.awt.dnd.DropTargetEvent;
+import java.io.File;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -103,8 +104,7 @@ final class TransferDrag {
             if (data == null) {
                 reason = "source TransferHandler.createTransferable returned null";
             } else {
-                outcome = perform(handler, sourceHandlerComponent, data, targetAnchor, window, start, end, steps,
-                        sourceActions, requestedAction);
+                outcome = perform(data, targetAnchor, window, start, end, steps, sourceActions, requestedAction);
                 if (outcome.accepted) {
                     exportAction = outcome.action;
                 }
@@ -143,6 +143,54 @@ final class TransferDrag {
         return result;
     }
 
+    /**
+     * Drops local files on a target without a source component: the files are offered as
+     * {@link DataFlavor#javaFileListFlavor}, the target's drop target receives enter, over and drop at the
+     * point, and copy is the only source action.
+     */
+    static Map<String, Object> dragFiles(List<File> files, Map<String, String> p, Component targetAnchor,
+            Window window, Point end) {
+        int sourceActions = DnDConstants.ACTION_COPY;
+        String raw = first(p, "action", "dropAction");
+        int requestedAction = Config.isBlank(raw) ? DnDConstants.ACTION_COPY : parseAction(raw);
+        if ((sourceActions & requestedAction) == 0) {
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("executed", false);
+            details.put("sourceActions", actionsText(sourceActions));
+            details.put("hint", "File drops use action=copy.");
+            throw new SwingPilotException(409, Codes.UNSUPPORTED_ACTION,
+                    "File drops only support action 'copy' (source actions: " + actionsText(sourceActions) + ")",
+                    details);
+        }
+        Outcome outcome = perform(FileDrag.transferable(files), targetAnchor, window, end, end, 1, sourceActions,
+                requestedAction);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("transfer", Boolean.TRUE);
+        result.put("requestedAction", actionName(requestedAction));
+        if (outcome.accepted) {
+            result.put("accepted", Boolean.TRUE);
+            result.put("rejected", Boolean.FALSE);
+            result.put("action", actionName(outcome.action));
+        } else {
+            result.put("accepted", Boolean.FALSE);
+            result.put("rejected", Boolean.TRUE);
+            result.put("action", "none");
+            String reason = outcome.reason == null ? "drop was rejected" : outcome.reason;
+            result.put("reason", reason);
+        }
+        result.put("events", outcome.events);
+        if (outcome.dropPoint != null) {
+            Map<String, Object> point = new LinkedHashMap<>();
+            point.put("x", outcome.dropPoint.x);
+            point.put("y", outcome.dropPoint.y);
+            result.put("dropPoint", point);
+        }
+        if (outcome.target != null) {
+            result.put("target", NodeInfo.info(outcome.target));
+        }
+        return result;
+    }
+
     private static final class Outcome {
         boolean accepted;
         int action = DnDConstants.ACTION_NONE;
@@ -153,9 +201,8 @@ final class TransferDrag {
         final List<String> events = new ArrayList<>();
     }
 
-    private static Outcome perform(TransferHandler handler, JComponent sourceComponent, Transferable data,
-            Component targetAnchor, Window window, Point start, Point end, int steps, int sourceActions,
-            int requestedAction) {
+    private static Outcome perform(Transferable data, Component targetAnchor, Window window, Point start,
+            Point end, int steps, int sourceActions, int requestedAction) {
         Outcome outcome = new Outcome();
         JComponent dropComponent = findDropComponent(targetAnchor, window, end);
         if (dropComponent == null) {

@@ -29,6 +29,7 @@ import java.awt.event.FocusEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.io.File;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -713,12 +714,22 @@ final class InputOps {
      * the performed action or {@code NONE} after a rejected drop.
      */
     static Map<String, Object> drag(final Map<String, String> p) {
+        final String filesRaw = FileDrag.raw(p);
+        final boolean fileDrag = !Config.isBlank(filesRaw);
         final String sourceSel = firstParam(p, "source", "selector");
-        if (Config.isBlank(sourceSel)) {
+        if (fileDrag) {
+            if (!Config.isBlank(sourceSel)) {
+                throw new SwingPilotException(400, Codes.INVALID_VALUE,
+                        "give either source or files, not both");
+            }
+            if (Config.isBlank(p.get("target"))) {
+                throw new SwingPilotException(400, Codes.BAD_REQUEST, "file drops need a target selector");
+            }
+        } else if (Config.isBlank(sourceSel)) {
             throw new SwingPilotException(400, Codes.BAD_REQUEST, "parameter 'source' is required");
         }
         final String targetSel = p.get("target");
-        if (Config.isBlank(targetSel) && !hasTargetOffset(p)) {
+        if (!fileDrag && Config.isBlank(targetSel) && !hasTargetOffset(p)) {
             throw new SwingPilotException(400, Codes.BAD_REQUEST,
                     "give a target selector or a pixel offset (dx/dy or toX/toY)");
         }
@@ -736,6 +747,10 @@ final class InputOps {
         final String sourceWithin = firstParam(p, "sourceWithin", "within");
         final String sourceNth = firstParam(p, "sourceNth", "nth");
         final long waitMs = Params.waitMs(p);
+        final List<File> files = fileDrag ? FileDrag.resolve(filesRaw) : null;
+        if (fileDrag) {
+            return dragFiles(p, targetSel, waitMs, files);
+        }
         return Edt.waitForTarget(waitMs, new Callable<Map<String, Object>>() {
             @Override
             public Map<String, Object> call() {
@@ -871,6 +886,67 @@ final class InputOps {
                     result.putAll(transfer);
                 }
                 source.warn(result);
+                return result;
+            }
+        });
+    }
+
+    /** Drops validated local files on a target component through its TransferHandler. */
+    private static Map<String, Object> dragFiles(final Map<String, String> p, final String targetSel,
+            long waitMs, final List<File> files) {
+        return Edt.waitForTarget(waitMs, new Callable<Map<String, Object>>() {
+            @Override
+            public Map<String, Object> call() {
+                Edt.Resolved target;
+                try {
+                    target = Edt.resolve(targetSel, p.get("targetWithin"), p.get("targetNth"));
+                } catch (SwingPilotException e) {
+                    if (Codes.NODE_NOT_FOUND.equals(e.code)) {
+                        return Edt.waiting(Edt.Problem.of(e, "not-found"));
+                    }
+                    throw e;
+                }
+                DenyList.checkDenied(targetSel, target.component);
+                Edt.Problem ready = Edt.readiness(target.component, targetSel);
+                if (ready != null) {
+                    return Edt.waiting(ready);
+                }
+                Window w = userWindow(target.component);
+                DragPoint to = dragPoint(target.component, p, false);
+                scrollIntoView(to.anchor, to.x, to.y);
+                if (to.anchor instanceof JComponent
+                        && !((JComponent) to.anchor).getVisibleRect().contains(to.x, to.y)) {
+                    throw new SwingPilotException(409, Codes.NODE_OFFSCREEN,
+                            "Target is still outside the visible area after scrolling");
+                }
+                Point base = toWindow(to.anchor, to.x, to.y, w);
+                Point end = new Point(base.x + offset(p, "dx", "offsetX", "deltaX"),
+                        base.y + offset(p, "dy", "offsetY", "deltaY"));
+                checkWindowPoint(to.anchor, end, w, true, "target");
+                Map<String, Object> before = dragState(target.component);
+                Map<String, Object> transfer = TransferDrag.dragFiles(files, p, target.component, w, end);
+                Map<String, Object> after = dragState(target.component);
+                Map<String, Object> result = new LinkedHashMap<>();
+                result.put("status", "done");
+                result.put("files", FileDrag.paths(files));
+                result.put("node", NodeInfo.info(target.component));
+                result.put("before", before);
+                result.put("after", after);
+                result.put("changed", !before.equals(after));
+                Object beforeValue = primaryStateValue(before);
+                Object afterValue = primaryStateValue(after);
+                if (beforeValue != null) {
+                    result.put("beforeValue", beforeValue);
+                }
+                if (afterValue != null) {
+                    result.put("afterValue", afterValue);
+                }
+                result.put("to", pointInfo(end));
+                if (to.location != null) {
+                    result.put("targetLocation", to.location);
+                }
+                result.putAll(transfer);
+                target.warn(result);
                 return result;
             }
         });

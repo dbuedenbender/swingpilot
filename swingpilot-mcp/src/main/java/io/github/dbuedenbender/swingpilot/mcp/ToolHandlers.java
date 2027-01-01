@@ -78,6 +78,7 @@ final class ToolHandlers {
     static Map<String, Object> exec(String op, Map<String, Object> a, String base) throws Exception {
         Map<String, Object> args = new LinkedHashMap<>(a);
         args.put("op", op);
+        encodeFileList(op, args);
         return execRaw(args, base);
     }
 
@@ -92,7 +93,21 @@ final class ToolHandlers {
         if (a.get("port") != null) {
             args.put("port", a.get("port"));
         }
+        encodeFileList(op, args);
         return execRaw(args, base);
+    }
+
+    /** The endpoint accepts form fields only, so a drag file list is sent as a JSON array string. */
+    private static void encodeFileList(String op, Map<String, Object> args) {
+        if (!"drag".equals(op)) {
+            return;
+        }
+        for (String name : new String[]{"files", "sourceFiles", "sourcePaths", "paths"}) {
+            Object value = args.get(name);
+            if (value instanceof Collection) {
+                args.put(name, Json.write(value));
+            }
+        }
     }
 
     private static Map<String, Object> execRaw(Map<String, Object> args, String base) throws Exception {

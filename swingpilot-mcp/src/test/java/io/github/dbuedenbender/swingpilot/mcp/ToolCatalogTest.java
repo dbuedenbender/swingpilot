@@ -258,6 +258,16 @@ class ToolCatalogTest {
     }
 
     @Test
+    public void dragDescribesTheFileListInput() {
+        Map<?, ?> props = (Map<?, ?>) ((Map<?, ?>) definition("swing_drag").get("inputSchema")).get("properties");
+        Map<?, ?> files = (Map<?, ?>) props.get("files");
+        assertNotNull(files);
+        assertEquals("array", files.get("type"));
+        assertEquals("string", ((Map<?, ?>) files.get("items")).get("type"));
+        assertTrue(String.valueOf(files.get("description")).contains("javaFileListFlavor"));
+    }
+
+    @Test
     public void selectorToolsDescribeTheSwingSelectors() {
         for (Entry e : ToolCatalog.entries()) {
             Map<?, ?> props = (Map<?, ?>) ((Map<?, ?>) e.definition.get("inputSchema")).get("properties");

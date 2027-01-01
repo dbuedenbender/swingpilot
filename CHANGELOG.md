@@ -63,6 +63,11 @@
   and action, and a rejecting target. Works on Java 7, 8 and 21 without internal JDK APIs; on Java 16+ library
   mode without `-javaagent`, `--add-opens` for `javax.swing` and `java.awt.dnd` is required (the agent opens them
   itself).
+- `swing_drag` accepts `files`, a list of local file paths, and drops them on the target as `javaFileListFlavor`
+  (single files and several files). Missing files and directories are rejected before the first drop event; only
+  regular files inside the application working directory are allowed unless `swingpilot.dangerous=true`, and
+  symbolic links are resolved before that check. The answer reports the resolved `files` and the usual transfer
+  result; file drops use `action=copy`. The demo has a `File drop` tab with an accepting target.
 - Lists, tables and trees now work as content-addressed drop targets for `swing_drag`. `targetPosition=on`
   (default), `before`, `after` or `between` places the drop on an item, cell, row or node or between two of them,
   using the component's `DropMode`; source and target elements are named by content (`sourceValue`/`targetValue`,

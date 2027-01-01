@@ -53,6 +53,7 @@ final class Codes {
     static final String TAB_NOT_FOUND = "TAB_NOT_FOUND";
     static final String MENU_NOT_FOUND = "MENU_NOT_FOUND";
     static final String TREE_ITEM_NOT_FOUND = "TREE_ITEM_NOT_FOUND";
+    static final String FILE_NOT_FOUND = "FILE_NOT_FOUND";
 
     // actions
     static final String UNSUPPORTED_NODE = "UNSUPPORTED_NODE";

@@ -39,6 +39,10 @@ of the loaded rows. `tableRows` accepts `where` (answer: `matches`, the matching
 (answer: `cells`, each row as a list of cell texts). `setText` and `type` take `commit=true|false|enter|tab|focus`;
 `setText` also takes `typed=true`.
 
+`drag` accepts `files` as a JSON array of local paths (or newline separated) to drop them on `target` as
+`javaFileListFlavor`. Files must exist, be regular files and resolve inside the application working directory
+unless `swingpilot.dangerous=true`; the check runs before any drop event.
+
 Component actions accept `waitMs` (0 to 10000, default 2000) and wait before running until the target exists, is
 visible and enabled and no modal dialog or visible glass pane blocks it. The wait runs on the HTTP thread, not on the
 event dispatch thread. When the limit is reached the action has not run: the answer carries the usual code
@@ -80,7 +84,7 @@ repeating it is safe. Without `executed: false`, assume that an action may have 
 ready after `waitMs` also answers with `executed: false` and the reason in `details.reason`.
 
 Codes are stable; see `Codes.java`. Common ones: `BAD_REQUEST`, `INVALID_SELECTOR`, `NODE_NOT_FOUND`,
-`NODE_AMBIGUOUS`, `STALE_UID`, `NODE_DENIED`, `NODE_COVERED`, `NODE_OFFSCREEN`, `NATIVE_DRAG`, `READ_ONLY`,
+`NODE_AMBIGUOUS`, `STALE_UID`, `NODE_DENIED`, `NODE_COVERED`, `NODE_OFFSCREEN`, `FILE_NOT_FOUND`, `NATIVE_DRAG`, `READ_ONLY`,
 `DANGEROUS_DISABLED`, `UNAUTHORIZED`, `EDT_TIMEOUT`, `ACTION_NOT_FOUND`, `HOST_REJECTED`, `ORIGIN_REJECTED`,
 `BODY_TOO_LARGE`, `UNKNOWN_ENDPOINT`, `INTERNAL_ERROR`.
 

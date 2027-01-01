@@ -85,6 +85,16 @@ are addressed by content (`sourceValue`, `targetValue`, `targetRow=Column=Value`
 drop on or between elements with `targetPosition`, so no pixel coordinates are needed. The demo has a `Drop targets`
 tab with one list, table and tree drop target.
 
+Local files can be dropped without a source component with `files`, a list of file paths (a JSON array in the HTTP
+API, an array argument in the MCP tool, or newline separated). They are offered to the target as
+`javaFileListFlavor` and the target is addressed like any other drop target (`target`, `targetX`/`targetY`,
+`targetValue`, `targetRow`, `targetNode`, `targetPosition`). Only regular files inside the application's working
+directory are allowed; symbolic links are resolved before the check, so a link inside the working directory that
+points elsewhere is rejected too. Paths outside the working directory answer `DANGEROUS_DISABLED` unless the
+endpoint runs with `dangerous=true`. Missing files answer `FILE_NOT_FOUND` and directories `INVALID_VALUE` before
+the first drop event runs. File drops use `action=copy`; the answer reports `files` with the resolved paths and the
+usual transfer fields. The demo has a `File drop` tab with a target that accepts `javaFileListFlavor`.
+
 The answer reports `before` and `after` state, `changed`, and `beforeValue`/`afterValue` where there is one value:
 `value` with `min`/`max` for a slider or scroll bar, `dividerLocation` and `orientation` for a split pane,
 `columns`, `columnOrder` and `columnWidths` for a table, and `items`, `rowCount` and `selectedIndex` for a list.
