@@ -23,6 +23,7 @@ import java.net.http.HttpResponse;
 import java.util.Map;
 
 import static io.github.dbuedenbender.swingpilot.contract.Target.assertError;
+import static io.github.dbuedenbender.swingpilot.contract.Target.q;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -108,6 +109,45 @@ class SecurityContractTest {
         } finally {
             t.ok("/select", "selector=tabs&index=0");
         }
+    }
+
+    /**
+     * The demo's Security tab has a denied button behind a parent panel, next to a neighbour, under a visible
+     * glass pane and under a cover label in a higher layered-pane layer. Naming any of them at the denied button's
+     * point must not trigger it and must name the deny pattern.
+     */
+    @Test
+    void deniedButtonCannotBeClickedThroughOtherComponentsInUserMode() throws Exception {
+        t.ok("/select", "selector=tabs&value=Security");
+        try {
+            t.ok("/select", "selector=securityFixtures&value=Shield");
+            assertDeniedAt("/click", "selector=shieldPanel&mode=user", "shieldPanel", "shieldButton");
+            assertDeniedAt("/click", "selector=shieldNeighbor&mode=user", "shieldNeighbor", "shieldButton");
+            t.ok("/select", "selector=securityFixtures&value=Glass");
+            assertDeniedAt("/click", "selector=glassPane&mode=user", "glassPane", "glassButton");
+            t.ok("/select", "selector=securityFixtures&value=Layers");
+            assertDeniedAt("/click", "selector=layerCover&mode=user", "layerCover", "layerButton");
+            for (String result : new String[]{"Shield clicked", "Glass clicked", "Layer clicked"}) {
+                assertFalse(t.status().contains(result), "denied button ran: " + result);
+            }
+        } finally {
+            t.ok("/select", "selector=tabs&index=0");
+        }
+    }
+
+    private static void assertDeniedAt(String path, String form, String named, String pattern) throws Exception {
+        Map<?, ?> from = (Map<?, ?>) t.read("/node?selector=" + q(named));
+        Map<?, ?> to = (Map<?, ?>) t.read("/node?selector=" + q(pattern));
+        Map<?, ?> fb = (Map<?, ?>) from.get("bounds");
+        Map<?, ?> tb = (Map<?, ?>) to.get("bounds");
+        assertTrue(fb != null && tb != null, named + " and " + pattern + " are showing: " + from + " / " + to);
+        long x = ((Number) tb.get("screenX")).longValue() - ((Number) fb.get("screenX")).longValue()
+                + ((Number) tb.get("width")).longValue() / 2;
+        long y = ((Number) tb.get("screenY")).longValue() - ((Number) fb.get("screenY")).longValue()
+                + ((Number) tb.get("height")).longValue() / 2;
+        HttpResponse<String> r = t.post(path, form + "&x=" + x + "&y=" + y);
+        assertError(r, 403, "NODE_DENIED");
+        assertTrue(r.body().contains(pattern), r.body());
     }
 
     @Test

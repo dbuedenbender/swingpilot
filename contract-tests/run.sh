@@ -31,7 +31,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-"$java7" -Dswingpilot.tokenDir="$token_dir" -Dswingpilot.deny=text=Exit,postButton \
+"$java7" -Dswingpilot.tokenDir="$token_dir" -Dswingpilot.deny=text=Exit,postButton,shieldButton,glassButton,layerButton \
   -javaagent:"$agent"=port="$port",token=auto -jar "$demo" &
 pids+=($!)
 "$java7" -javaagent:"$agent"=port="$readonly_port",token=none,readonly=true -jar "$demo" &

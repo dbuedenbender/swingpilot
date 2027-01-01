@@ -28,6 +28,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
@@ -81,6 +82,7 @@ public final class DemoApp {
         tabs.addTab("Orders", ordersPanel());
         tabs.addTab("Nested", nestedPanel(status));
         tabs.addTab("Posting", postingPanel(status));
+        tabs.addTab("Security", securityPanel(status));
 
         frame.setJMenuBar(menuBar(frame, status));
         frame.getContentPane().add(tabs, BorderLayout.CENTER);
@@ -234,13 +236,84 @@ public final class DemoApp {
             }
         });
         JPanel form = new JPanel();
+        form.setName("postingForm");
         form.add(new JLabel("Amount:"));
         form.add(amount);
         form.add(post);
         // its own root pane, so the default button applies to this tab only
         JRootPane pane = new JRootPane();
+        pane.setName("postingPane");
         pane.setContentPane(form);
         pane.setDefaultButton(post);
         return pane;
+    }
+
+    /**
+     * Fixtures for the deny list tests: a denied button beside a neighbour, a denied button under a visible glass
+     * pane and a denied button under a cover label in a higher layer. The contract runner adds shieldButton,
+     * glassButton and layerButton to its deny list.
+     */
+    private static JPanel securityPanel(final JLabel status) {
+        final JTabbedPane fixtures = new JTabbedPane();
+        fixtures.setName("securityFixtures");
+
+        JPanel shield = new JPanel(null);
+        shield.setName("shieldPanel");
+        JButton neighbor = new JButton("Neighbour");
+        neighbor.setName("shieldNeighbor");
+        neighbor.setBounds(20, 20, 120, 32);
+        shield.add(neighbor);
+        JButton shieldButton = deniedButton("shieldButton", "Shield clicked", status);
+        shieldButton.setBounds(180, 20, 140, 32);
+        shield.add(shieldButton);
+        fixtures.addTab("Shield", shield);
+
+        JRootPane glassRoot = new JRootPane();
+        glassRoot.setName("glassRoot");
+        JPanel glassContent = new JPanel(null);
+        glassContent.setName("glassContent");
+        JButton glassButton = deniedButton("glassButton", "Glass clicked", status);
+        glassButton.setBounds(60, 40, 180, 40);
+        glassContent.add(glassButton);
+        glassRoot.setContentPane(glassContent);
+        JPanel glassPane = new JPanel();
+        glassPane.setName("glassPane");
+        glassPane.setOpaque(false);
+        glassRoot.setGlassPane(glassPane);
+        glassPane.setVisible(true);
+        fixtures.addTab("Glass", glassRoot);
+
+        JPanel layersHolder = new JPanel(null);
+        layersHolder.setName("layersHolder");
+        JLayeredPane layers = new JLayeredPane();
+        layers.setName("layersPane");
+        layers.setBounds(0, 0, 420, 180);
+        JButton layerButton = deniedButton("layerButton", "Layer clicked", status);
+        layerButton.setBounds(60, 40, 180, 40);
+        layers.add(layerButton, JLayeredPane.DEFAULT_LAYER);
+        JLabel cover = new JLabel("Cover");
+        cover.setName("layerCover");
+        cover.setOpaque(true);
+        cover.setBounds(60, 40, 180, 40);
+        layers.add(cover, JLayeredPane.PALETTE_LAYER);
+        layersHolder.add(layers);
+        fixtures.addTab("Layers", layersHolder);
+
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setName("securityPanel");
+        panel.add(fixtures, BorderLayout.CENTER);
+        return panel;
+    }
+
+    private static JButton deniedButton(String name, final String result, final JLabel status) {
+        JButton button = new JButton(name);
+        button.setName(name);
+        button.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                status.setText(result);
+            }
+        });
+        return button;
     }
 }

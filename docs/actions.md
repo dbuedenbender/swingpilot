@@ -11,7 +11,13 @@ spinner arrow reaches its button. The last mouse position is remembered, so the 
 event; this also works while the window is in the background. Recorded plans keep the mode. The default of
 `swing_click` stays `mode=fire`.
 
-Before a `mode=user` click or hover, the topmost component at the point is checked. If it is not the target or a
+Before a `mode=user` click or hover, the deny list is checked for the named component, the topmost component
+at the point and the actual mouse receiver, including their parents, in the same event-thread step as the
+event. A hit on a denied component (also through coordinates, a parent panel, a neighbouring component, a
+popup, a glass pane or a layered pane) fails with `NODE_DENIED` and names the deny pattern. Robot clicks and
+drag points are checked the same way, including the points a drag passes over.
+
+Also before a `mode=user` click or hover, the topmost component at the point is checked. If it is not the target or a
 component in the same hierarchy (a label inside a clickable panel or a spinner arrow button, for example), the
 action fails with `NODE_COVERED` without firing anything; the error names the covering component with its type,
 name and text. A target outside the visible area of a scroll pane is scrolled into view first, and the point is

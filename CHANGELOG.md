@@ -4,6 +4,10 @@
 
 ### Security
 
+- The deny list now checks the actual mouse receiver at the point of a `mode=user` click or hover and of a robot
+  click or drag, together with the named component and all their parents, in the same event-thread step as the
+  action. A denied button can no longer be triggered by coordinates on a parent panel or neighbouring component,
+  through a visible glass pane, a popup or a layered pane; the answer is `NODE_DENIED` and names the pattern.
 - The deny list is now checked for every key that text input sends. `swing_set_text` with `commit` or `typed=true` and
   `swing_type` sent their keys without the check, so ENTER in an allowed field could press a denied default button. The
   check runs before the first change, so a rejected call leaves the field as it was. It also covers shortcuts, keys

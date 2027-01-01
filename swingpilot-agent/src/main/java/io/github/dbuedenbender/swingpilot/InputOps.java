@@ -203,17 +203,25 @@ final class InputOps {
     /**
      * Scrolls a target outside the visible area into view, then converts the point to window coordinates and
      * checks that a real mouse would reach the target there (the topmost component at the point is the target or
-     * related to it, e.g. a child label of a clickable panel or the arrow button of a spinner).
+     * related to it, e.g. a child label of a clickable panel or the arrow button of a spinner). Before the
+     * coverage check, the deny list is checked for the topmost component and for the actual mouse receiver at the
+     * point (including glass panes, popups and layered panes), in the same event-thread step as the click or
+     * hover.
      */
     private static Point userPoint(Component c, int x, int y, Window w) {
         scrollIntoView(c, x, y);
+        Point p = toWindow(c, x, y, w);
+        if (p.x < 0 || p.y < 0 || p.x >= w.getWidth() || p.y >= w.getHeight()) {
+            throw new SwingPilotException(409, Codes.NODE_OFFSCREEN,
+                    "Component is outside the visible area of its window at the click point");
+        }
+        Component top = SwingUtilities.getDeepestComponentAt(w, p.x, p.y);
+        DenyList.checkDenied("component at " + p.x + "," + p.y, top);
+        DenyList.checkDenied("component at " + p.x + "," + p.y, DenyList.mouseReceiver(w, p.x, p.y));
         if (c instanceof JComponent && !((JComponent) c).getVisibleRect().contains(x, y)) {
             throw new SwingPilotException(409, Codes.NODE_OFFSCREEN,
                     "Component is still outside the visible area after scrolling");
         }
-        Point p = toWindow(c, x, y, w);
-        Component top = p.x < 0 || p.y < 0 || p.x >= w.getWidth() || p.y >= w.getHeight()
-                ? null : SwingUtilities.getDeepestComponentAt(w, p.x, p.y);
         if (top == null) {
             throw new SwingPilotException(409, Codes.NODE_OFFSCREEN,
                     "Component is outside the visible area of its window at the click point");
@@ -509,47 +517,58 @@ final class InputOps {
 
     // ---------------------------------------------------------------- robot
 
+    /**
+     * The deny check and the robot action run in one event-thread step, so the receiver cannot change between
+     * them. The robot moves the real mouse, so nothing else may be changing the UI meanwhile.
+     */
     static Map<String, Object> robotClick(Map<String, String> p) {
         Params.req(p, "x");
         Params.req(p, "y");
         final double x = Params.doubleParam(p, "x", Double.NaN);
         final double y = Params.doubleParam(p, "y", Double.NaN);
         final String window = p.get("window");
-        Point screen = screenPoint(window, x, y);
-        Robot robot = robot();
-        robot.mouseMove(screen.x, screen.y);
-        robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
-        robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
-        return done();
+        return Edt.query(new Callable<Map<String, Object>>() {
+            @Override
+            public Map<String, Object> call() {
+                Point screen = DenyList.checkPoint(Selectors.window(window), x, y);
+                Robot robot = robot();
+                robot.mouseMove(screen.x, screen.y);
+                robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
+                robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+                return done();
+            }
+        });
     }
 
     static Map<String, Object> robotDrag(Map<String, String> p) {
         for (String k : new String[]{"x1", "y1", "x2", "y2"}) {
             Params.req(p, k);
         }
-        String window = p.get("window");
-        Point from = screenPoint(window, Params.doubleParam(p, "x1", Double.NaN),
-                Params.doubleParam(p, "y1", Double.NaN));
-        Point to = screenPoint(window, Params.doubleParam(p, "x2", Double.NaN),
-                Params.doubleParam(p, "y2", Double.NaN));
-        Robot robot = robot();
-        robot.mouseMove(from.x, from.y);
-        robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
-        int steps = 10;
-        for (int i = 1; i <= steps; i++) {
-            robot.mouseMove(from.x + (to.x - from.x) * i / steps, from.y + (to.y - from.y) * i / steps);
-            robot.delay(15);
-        }
-        robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
-        return done();
-    }
-
-    /** Checked on the EDT; the robot itself runs on the HTTP thread, because it waits for the screen. */
-    private static Point screenPoint(final String window, final double x, final double y) {
-        return Edt.query(new Callable<Point>() {
+        final String window = p.get("window");
+        final double x1 = Params.doubleParam(p, "x1", Double.NaN);
+        final double y1 = Params.doubleParam(p, "y1", Double.NaN);
+        final double x2 = Params.doubleParam(p, "x2", Double.NaN);
+        final double y2 = Params.doubleParam(p, "y2", Double.NaN);
+        return Edt.query(new Callable<Map<String, Object>>() {
             @Override
-            public Point call() {
-                return DenyList.checkPoint(Selectors.window(window), x, y);
+            public Map<String, Object> call() {
+                final int steps = 10;
+                Window w = Selectors.window(window);
+                Point from = DenyList.checkPoint(w, x1, y1);
+                Point to = DenyList.checkPoint(w, x2, y2);
+                for (int i = 1; i < steps; i++) {
+                    double t = (double) i / steps;
+                    DenyList.checkPoint(w, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t);
+                }
+                Robot robot = robot();
+                robot.mouseMove(from.x, from.y);
+                robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
+                for (int i = 1; i <= steps; i++) {
+                    robot.mouseMove(from.x + (to.x - from.x) * i / steps, from.y + (to.y - from.y) * i / steps);
+                    robot.delay(15);
+                }
+                robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+                return done();
             }
         });
     }
