@@ -170,6 +170,11 @@ final class ToolCatalog {
                 (a, base) -> Results.text(Json.write(AppDiscovery.list())),
                 "List running Java apps: pid, main class or jar, Java version, agent status, port, attachable. "
                 + "No command line arguments; own process hidden.", props()));
+        t.add(tool("swing_connect_app", Profile.STANDARD, Kind.LOCAL, NOT_RECORDED,
+                (a, base) -> Results.text(Json.write(AppConnector.connect(a))),
+                "Attach SwingPilot to an open Java process by pid and use it for calls without a port; direct if an "
+                + "agent already runs; never implicit.",
+                props("pid", "integer", "Process ID from swing_list_apps"), "pid"));
 
         Map<String, Object> tree = selectorProps("Only the subtree of this component (optional)");
         tree.put("window", prop("string", "Window index or title:<text> (default: focused)"));
@@ -178,8 +183,8 @@ final class ToolCatalog {
         tree.put("limit", prop("integer", "Maximum nodes (default 2000, max 20000); the result is marked truncated"));
         t.add(tool("swing_get_tree", Profile.STANDARD, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/tree", ToolHandlers.withSelector(a, "window", "full", "maxDepth", "limit"), base)),
-                "Component tree of a window as JSON: type, name, text, value, items, selection, bounds and ref. Tables, "
-                + "lists, combo boxes and trees show the texts they display. For large UIs prefer swing_get_view.", tree));
+                "Component tree as JSON: type, name, text, value, items, selection, bounds and ref. For large UIs "
+                + "prefer swing_get_view.", tree));
         t.add(tool("swing_get_view", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/view", ToolHandlers.pick(a, "window", "maxDepth", "limit"), base)),
                 "Compact flat list of the showing buttons, fields, labels, lists, tables and named components with ref, "
@@ -334,15 +339,13 @@ final class ToolCatalog {
         menu.put("settleMs", settleProp());
         t.add(tool("swing_click_menu", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.clickMenu(a, base),
-                "Fire a menu entry by menu and item text, or by path for submenus, without opening the menus. A path that "
-                + "ends at a menu opens it.", menu));
+                "Fire a menu entry by menu/item text or path for submenus; a path ending at a menu opens it.", menu));
         Map<String, Object> context = actionProps("Component whose context menu to open");
         context.put("item", prop("string", "Entry to fire, e.g. Copy or 'More > Detail'; without it the menu stays open "
                 + "and the result lists its items"));
         t.add(tool("swing_context_menu", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.contextMenu(a, base),
-                "Open the context menu of a component (its popup menu, or a secondary click) and optionally fire an "
-                + "entry.", context, "selector"));
+                "Open a component's context menu and optionally fire an entry.", context, "selector"));
 
         Map<String, Object> table = selectorProps("JTable");
         table.put("action", prop("string", "cell, rows, diff, edit, click, lookup, sort, select or scroll"));
@@ -369,9 +372,8 @@ final class ToolCatalog {
                 + "300). Write actions: wait up to this long for late modal dialogs and report them (default 0)"));
         t.add(tool("swing_table", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.table(a, base),
-                "Work with a JTable: cell, rows (scrolls to load paged rows), edit through the cell editor's "
-                + "validation, click (clicks=2 double click), lookup (opens the cell editor's dialog), sort, select, "
-                + "scroll, snapshot and diff. Address rows by content (row=Code=SP01).", table,
+                "Work with a JTable: cell, rows, edit, click, lookup, sort, select, scroll, snapshot, diff; address "
+                + "rows by content (row=Code=SP01).", table,
                 "selector", "action"));
         t.add(tool("swing_tree", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("tree", a, base),
@@ -387,8 +389,7 @@ final class ToolCatalog {
         t.add(tool("swing_window", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("window", a, base),
                 "Window actions: focus, close (disabled with SWINGPILOT_DANGEROUS=false), iconify, restore, maximize, "
-                + "unmaximize, move, resize, accept (presses the default button, e.g. OK) and dismiss (ESCAPE). "
-                + "close, accept and dismiss report stillOpen when the window remains visible.",
+                + "unmaximize, move, resize, accept (default button) and dismiss (ESCAPE); reports stillOpen.",
                 props("window", "string", "Window index or title:<text>", "action", "string", "Window action",
                         "x", "integer", "X for move", "y", "integer", "Y for move", "width", "integer", "Width for resize",
                         "height", "integer", "Height for resize", "settleMs", "integer",
@@ -398,7 +399,7 @@ final class ToolCatalog {
                 "Move keyboard focus to a component.", selectorProps("Target component"), "selector"));
         t.add(tool("swing_selection", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.selection(a, base),
-                "Selection in lists and tables: rows (several indices) or clear (also trees).",
+                "Select rows in lists/tables or clear (also trees).",
                 with(selectorProps("JList, JTable or JTree"), "action", "string", "rows or clear",
                         "indices", "string", "Comma separated indices for rows"), "selector", "action"));
         t.add(tool("swing_action_status", Profile.CORE, Kind.READ, NOT_RECORDED,
@@ -444,8 +445,7 @@ final class ToolCatalog {
                 props("file", "string", "Target JSON file (optional)", "name", "string", "Plan name override")));
         t.add(tool("swing_replay", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> Replayer.replay(a),
-                "Replay a recorded plan against the running app and report passed and failed steps; stops at the first "
-                + "failure by default.",
+                "Replay a recorded plan and report passed/failed steps; stops at the first failure by default.",
                 props("file", "string", "Plan JSON file", "stopOnError", "boolean", "Default true",
                         "delayMs", "integer", "Delay between steps in ms (default 300)",
                         "variables", "object", "Values for ${name} placeholders",
@@ -454,8 +454,7 @@ final class ToolCatalog {
                         "junitReport", "string", "Optional JUnit XML report path")));
         t.add(tool("swing_retry", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> ToolHandlers.retryTool(a),
-                "Call a read-only tool until it succeeds or the attempts are used up. Tools that change the UI are "
-                + "retried only with force=true, so a click cannot fire twice by accident.",
+                "Repeat a read-only tool until it succeeds; UI-changing tools only with force=true.",
                 props("tool", "string", "Tool name", "args", "object", "Tool arguments",
                         "attempts", "integer", "Maximum attempts, default 3",
                         "delayMs", "integer", "Delay between attempts, default 300",

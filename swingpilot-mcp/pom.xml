@@ -95,10 +95,13 @@
                             </artifactSet>
                             <filters>
                                 <filter>
-                                    <!-- the MCP server needs only the shared code, not the endpoint -->
+                                    <!-- The MCP server uses internal.Json/internal.TokenFiles and carries the agent
+                                         endpoint classes so swing_connect_app can package them into a temporary
+                                         swingpilot-agent.jar when no separate jar is present. -->
                                     <artifact>io.github.dbuedenbender:swingpilot-agent</artifact>
                                     <includes>
                                         <include>io/github/dbuedenbender/swingpilot/internal/**</include>
+                                        <include>io/github/dbuedenbender/swingpilot/*.class</include>
                                     </includes>
                                 </filter>
                             </filters>
