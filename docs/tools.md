@@ -3,6 +3,7 @@
 | Tool | Profile | What it does |
 |---|---|---|
 | `swing_health` | core | Java version, look and feel, window titles, app notes |
+| `swing_list_apps` | standard | Running JVMs with pid, main class or jar, Java version, agent status, port and attachability (never command-line arguments) |
 | `swing_list_windows` | core | Showing windows with index, type, title, owner, bounds |
 | `swing_get_view` | core | Flat list of the showing, interesting components with ref, label and state |
 | `swing_get_tree` | standard | Component tree of a window or below a component |

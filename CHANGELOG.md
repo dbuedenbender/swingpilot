@@ -30,6 +30,9 @@
 
 ### New
 
+- `swing_list_apps` lists running Java applications by combining the Attach API with the process registry: process
+  ID, main class or jar, Java version, agent status, port and attachability. Command-line arguments are never
+  returned and the MCP server's own process is hidden.
 - `swing_action_status` (operation `actionStatus`) reports whether an action that answered `pending` is still running,
   done or failed. `pending` answers carry the `actionId` for it.
 - `label=` finds a field by a label that only stands before or above it. The result then has `labelInferred: true`; when
