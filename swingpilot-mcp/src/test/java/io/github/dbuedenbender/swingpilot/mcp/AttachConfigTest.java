@@ -17,6 +17,7 @@ package io.github.dbuedenbender.swingpilot.mcp;
 
 import io.github.dbuedenbender.swingpilot.internal.Json;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -34,6 +35,11 @@ class AttachConfigTest {
 
     private static final String[] PROPERTIES = {"swingpilot.readonly", "swingpilot.dangerous",
             "swingpilot.strictSelectors", "swingpilot.deny", "swingpilot.notes", "swingpilot.auditFile"};
+
+    @BeforeEach
+    void resetPolicy() {
+        ToolPolicy.configure(false);
+    }
 
     @AfterEach
     void cleanup() {

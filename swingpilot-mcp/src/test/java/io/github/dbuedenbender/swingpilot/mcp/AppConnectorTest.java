@@ -18,6 +18,7 @@ package io.github.dbuedenbender.swingpilot.mcp;
 import io.github.dbuedenbender.swingpilot.internal.Json;
 import io.github.dbuedenbender.swingpilot.internal.TokenFiles;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -35,6 +36,11 @@ class AppConnectorTest {
 
     @TempDir
     Path temp;
+
+    @BeforeEach
+    void resetPolicy() {
+        ToolPolicy.configure(false);
+    }
 
     @AfterEach
     void cleanup() {
