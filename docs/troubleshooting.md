@@ -46,6 +46,13 @@ The component, its parent or the component that would receive the mouse or key e
 selector is allowed but the click coordinates or a layer/glass pane/popup would reach a denied component. Choose
 another target or coordinate, or change the deny list at application start.
 
+## `FOCUS_REJECTED`
+
+A `mode=user` click validates the field that currently has the focus before it runs. The click was not executed
+because that field's `InputVerifier` refused to yield the focus; the message and `details.focusOwner` name the field
+that kept the focus, including its text. Fix the value (for example with `swing_set_text`, or undo the invalid edit)
+and click again. This also happens while the window is in the background.
+
 ## `NODE_NOT_FOUND` / `NODE_AMBIGUOUS`
 
 - Call `swing_get_view` or `swing_find` and use a `ref` or `uid` from the current state.
@@ -68,7 +75,8 @@ it started; repeat it later. After `RESULT_UNKNOWN` the action may have run. See
 ## A text field does not commit
 
 Legacy bindings often write on ENTER or focus loss. Use `swing_set_text` or `swing_type` with `commit=true`, or
-send `swing_press_key key=ENTER` afterwards.
+send `swing_press_key key=ENTER` afterwards. A `mode=user` click on a button also moves the focus and thereby
+commits a formatted field before the button's action runs.
 
 ## A window action reports done but the window is still open
 

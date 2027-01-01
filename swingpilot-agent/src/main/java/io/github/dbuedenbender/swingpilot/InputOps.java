@@ -25,10 +25,13 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Robot;
 import java.awt.Window;
+import java.awt.event.FocusEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.lang.ref.WeakReference;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -38,6 +41,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import javax.swing.AbstractButton;
+import javax.swing.InputVerifier;
 import javax.swing.JComponent;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
@@ -80,8 +84,9 @@ final class InputOps {
     /**
      * {@code mode=fire} (default) clicks buttons and menu items through {@link AbstractButton#doClick}; other
      * components, other buttons, double clicks and modifiers use synthetic mouse events ({@code mode=mouse}).
-     * {@code mode=user} dispatches the events to the window at the component's point, so AWT picks the receiver
-     * like a real mouse, and works while the window is in the background.
+     * {@code mode=user} moves the focus to the clicked component, then dispatches the events to the window at the
+     * component's point, so AWT picks the receiver like a real mouse, and works while the window is in the
+     * background.
      */
     static Map<String, Object> click(final Map<String, String> p) {
         final int clicks = Math.max(1, Math.min(3, Params.intVal(p, "clicks", 1)));
@@ -155,6 +160,7 @@ final class InputOps {
     static void userClick(Component c, int button, int clicks, int modifiers, int x, int y) {
         Window w = userWindow(c);
         Point p = userPoint(c, x, y, w);
+        moveFocus(c, SwingUtilities.getDeepestComponentAt(w, p.x, p.y), w);
         leavePreviousWindow(w);
         int mask = modifiers | buttonMask(button);
         boolean secondary = button == MouseEvent.BUTTON3;
@@ -173,6 +179,139 @@ final class InputOps {
             dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_CLICKED, now, modifiers, p.x, p.y, n, false, button));
         }
         rememberUserMouse(w, p);
+    }
+
+    /**
+     * Moves the focus to the clicked component before the mouse events (and with them the button's action) run,
+     * like a real mouse press does: the previous field's InputVerifier and the focus listeners run first. Also
+     * works while the window is in the background. When the window has the focus, the focus events are dispatched
+     * through the KeyboardFocusManager, which updates the focus owner and runs the verifier synchronously (a
+     * requestFocusInWindow would only queue them). In the background the request updates the window's most recent
+     * focus owner and validates the old field, and the focus events are dispatched to the components. If the
+     * verifier refuses the change, the click is not executed and the error names the field that kept the focus.
+     */
+    private static void moveFocus(Component c, Component at, Window w) {
+        Component target = clickFocusTarget(c, at);
+        if (target == null) {
+            return;
+        }
+        Component owner = currentFocusOwner(w);
+        if (owner == target) {
+            return;
+        }
+        if (realFocusOwner(w) != null) {
+            if (!yieldsFocus(owner, target)) {
+                throw focusRejected(target, owner);
+            }
+            KeyboardFocusManager kfm = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+            if (owner != null) {
+                kfm.dispatchEvent(new FocusEvent(owner, FocusEvent.FOCUS_LOST, false, target));
+            }
+            kfm.dispatchEvent(new FocusEvent(target, FocusEvent.FOCUS_GAINED, false, owner));
+            return;
+        }
+        // In a background window requestFocusInWindow returns false even when it accepts the request; it only
+        // updates the window's most recent focus owner and does not dispatch the focus events.
+        target.requestFocusInWindow();
+        if (owner != null && w.getMostRecentFocusOwner() != target) {
+            throw focusRejected(target, owner);
+        }
+        if (owner != null) {
+            owner.dispatchEvent(new FocusEvent(owner, FocusEvent.FOCUS_LOST, false, target));
+        }
+        target.dispatchEvent(new FocusEvent(target, FocusEvent.FOCUS_GAINED, false, owner));
+    }
+
+    /** The source component's InputVerifier decides whether the focus may move to the target. */
+    private static boolean yieldsFocus(Component owner, Component target) {
+        if (!(owner instanceof JComponent) || !(target instanceof JComponent)) {
+            return true;
+        }
+        JComponent source = (JComponent) owner;
+        JComponent destination = (JComponent) target;
+        if (!destination.getVerifyInputWhenFocusTarget()) {
+            return true;
+        }
+        InputVerifier verifier = source.getInputVerifier();
+        if (verifier == null) {
+            return true;
+        }
+        try {
+            // Java 9 added shouldYieldFocus(source, target); Java 7 only has the one-argument form.
+            Method two = InputVerifier.class.getMethod("shouldYieldFocus", JComponent.class, JComponent.class);
+            return ((Boolean) two.invoke(verifier, source, destination)).booleanValue();
+        } catch (NoSuchMethodException e) {
+            return verifier.shouldYieldFocus(source);
+        } catch (IllegalAccessException e) {
+            return verifier.shouldYieldFocus(source);
+        } catch (InvocationTargetException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof RuntimeException) {
+                throw (RuntimeException) cause;
+            }
+            if (cause instanceof Error) {
+                throw (Error) cause;
+            }
+            throw new RuntimeException(cause);
+        }
+    }
+
+    /** The component a real mouse press would focus: the component at the point, else its focusable ancestor up to the target. */
+    private static Component clickFocusTarget(Component c, Component at) {
+        if (at != null && related(c, at) && focusable(at)) {
+            return at;
+        }
+        if (focusable(c)) {
+            return c;
+        }
+        if (at != null && related(c, at)) {
+            for (Component n = at.getParent(); n != null; n = n.getParent()) {
+                if (focusable(n)) {
+                    return n;
+                }
+                if (n == c) {
+                    break;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean focusable(Component c) {
+        return c != null && c.isShowing() && c.isEnabled() && c.isFocusable();
+    }
+
+    private static Component realFocusOwner(Window w) {
+        Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        if (owner != null && (owner == w || SwingUtilities.getWindowAncestor(owner) == w)) {
+            return owner;
+        }
+        return null;
+    }
+
+    private static Component currentFocusOwner(Window w) {
+        Component owner = realFocusOwner(w);
+        return owner != null ? owner : w.getMostRecentFocusOwner();
+    }
+
+    private static SwingPilotException focusRejected(Component target, Component kept) {
+        List<Component> targets = Collections.singletonList(target);
+        List<Component> keptList = kept == null ? Collections.<Component>emptyList() : Collections.singletonList(kept);
+        Map<String, Object> details = new LinkedHashMap<>();
+        if (kept != null) {
+            details.put("focusOwner", Selectors.candidates(keptList, 1).get(0));
+        }
+        details.put("hint", "The click was not executed. Fix the value of the field that kept the focus or undo the "
+                + "edit before clicking again.");
+        String why = kept instanceof JComponent && ((JComponent) kept).getInputVerifier() != null
+                ? "its InputVerifier refused the focus change"
+                : "the focus could not move";
+        String message = kept == null
+                ? "The click was not executed: " + Selectors.describe(targets, 1) + " did not get the focus"
+                        + " (the focus could not move)."
+                : "The click was not executed: " + Selectors.describe(targets, 1) + " did not get the focus; "
+                        + Selectors.describe(keptList, 1) + " kept the focus because " + why + ".";
+        return new SwingPilotException(409, Codes.FOCUS_REJECTED, message, details);
     }
 
     static void userHover(Component c, int x, int y) {

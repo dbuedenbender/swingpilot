@@ -19,6 +19,7 @@ import io.github.dbuedenbender.swingpilot.internal.Json;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Map;
 
@@ -175,6 +176,32 @@ class DemoContractTest {
         assertEquals("Dialog closed", t.status());
         assertEquals("DONE", ((Map<?, ?>) t.read(path)).get("state"));
         assertError(t.get("/exec?op=actionStatus&id=unknown"), 404, "ACTION_NOT_FOUND");
+    }
+
+    // ---------------------------------------------------------------- focus before click
+
+    @Test
+    void userClickValidatesTheFocusedFieldAndCommitsFormattedFieldsBeforeTheAction() throws Exception {
+        t.ok("/select", "selector=tabs&value=Focus");
+        t.ok("/setText", "selector=verifiedField&text=OK");
+        t.ok("/click", "selector=verifiedField&mode=user");
+        t.ok("/setText", "selector=verifiedField&text=BAD");
+        String before = t.status();
+        HttpResponse<String> blocked = t.post("/click", "selector=focusSaveButton&mode=user");
+        assertError(blocked, 409, "FOCUS_REJECTED");
+        assertTrue(blocked.body().contains("verifiedField"), blocked.body());
+        assertTrue(blocked.body().contains("\"focusOwner\""), blocked.body());
+        assertTrue(blocked.body().contains("BAD"), blocked.body());
+        assertEquals(before, t.status(), "the action did not run");
+
+        t.ok("/setText", "selector=verifiedField&text=OK");
+        t.ok("/click", "selector=formattedField&mode=user");
+        t.ok("/type", "selector=formattedField&text=2.5");
+        String uncommitted = String.valueOf(((Map<?, ?>) t.read("/node?selector=formattedField")).get("text"));
+        assertEquals("2.5", uncommitted);
+        t.ok("/click", "selector=focusSaveButton&mode=user");
+        assertEquals("Focus saved OK / 2.50", t.status());
+        assertEquals("2.50", ((Map<?, ?>) t.read("/node?selector=formattedField")).get("text"));
     }
 
     // ---------------------------------------------------------------- deny list

@@ -68,6 +68,7 @@ final class Codes {
     static final String NODE_HIDDEN = "NODE_HIDDEN";
     static final String NODE_OFFSCREEN = "NODE_OFFSCREEN";
     static final String NODE_COVERED = "NODE_COVERED";
+    static final String FOCUS_REJECTED = "FOCUS_REJECTED";
     static final String UNSUPPORTED_ACTION = "UNSUPPORTED_ACTION";
     static final String WINDOW_ACTION_FAILED = "WINDOW_ACTION_FAILED";
     static final String INVALID_OPERATION = "INVALID_OPERATION";
