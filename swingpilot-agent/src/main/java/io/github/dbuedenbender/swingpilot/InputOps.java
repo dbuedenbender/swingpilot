@@ -25,6 +25,7 @@ import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -44,6 +45,10 @@ import javax.swing.SwingUtilities;
 final class InputOps {
 
     private static final Map<String, String> KEY_ALIASES = new HashMap<>();
+
+    /** Last position of a {@code mode=user} mouse event, in window coordinates. */
+    private static WeakReference<Window> lastUserWindow;
+    private static Point lastUserPosition;
 
     static {
         KEY_ALIASES.put("ESC", "ESCAPE");
@@ -69,14 +74,16 @@ final class InputOps {
     /**
      * {@code mode=fire} (default) clicks buttons and menu items through {@link AbstractButton#doClick}; other
      * components, other buttons, double clicks and modifiers use synthetic mouse events ({@code mode=mouse}).
+     * {@code mode=user} dispatches the events to the window at the component's point, so AWT picks the receiver
+     * like a real mouse, and works while the window is in the background.
      */
     static Map<String, Object> click(final Map<String, String> p) {
         final int clicks = Math.max(1, Math.min(3, Params.intVal(p, "clicks", 1)));
         final int button = button(p.get("button"));
         final int modifiers = modifiers(p.get("modifiers"));
         final String mode = p.get("mode") == null ? "fire" : p.get("mode").trim().toLowerCase(Locale.ROOT);
-        if (!mode.equals("fire") && !mode.equals("mouse")) {
-            throw new SwingPilotException(400, Codes.INVALID_VALUE, "mode must be fire or mouse");
+        if (!mode.equals("fire") && !mode.equals("mouse") && !mode.equals("user")) {
+            throw new SwingPilotException(400, Codes.INVALID_VALUE, "mode must be fire, mouse or user");
         }
         final boolean hasPoint = Params.has(p, "x") || Params.has(p, "y");
         final int x = Params.intVal(p, "x", -1);
@@ -88,10 +95,14 @@ final class InputOps {
                     throw new SwingPilotException(409, Codes.NODE_DISABLED, "Component is disabled");
                 }
                 boolean plain = clicks == 1 && button == MouseEvent.BUTTON1 && modifiers == 0 && !hasPoint;
+                int px = hasPoint ? x : c.getWidth() / 2;
+                int py = hasPoint ? y : c.getHeight() / 2;
                 if (mode.equals("fire") && plain && c instanceof AbstractButton) {
                     ((AbstractButton) c).doClick(0);
+                } else if (mode.equals("user")) {
+                    userClick(c, button, clicks, modifiers, px, py);
                 } else {
-                    mouseClick(c, button, clicks, modifiers, hasPoint ? x : c.getWidth() / 2, hasPoint ? y : c.getHeight() / 2);
+                    mouseClick(c, button, clicks, modifiers, px, py);
                 }
             }
         });
@@ -117,6 +128,100 @@ final class InputOps {
         int y = c.getHeight() / 2;
         dispatch(c, new MouseEvent(c, MouseEvent.MOUSE_ENTERED, now, 0, x, y, 0, false, MouseEvent.NOBUTTON));
         dispatch(c, new MouseEvent(c, MouseEvent.MOUSE_MOVED, now, 0, x, y, 0, false, MouseEvent.NOBUTTON));
+    }
+
+    static void hover(Component c, String rawMode) {
+        String mode = rawMode == null ? "mouse" : rawMode.trim().toLowerCase(Locale.ROOT);
+        if (!mode.equals("mouse") && !mode.equals("user")) {
+            throw new SwingPilotException(400, Codes.INVALID_VALUE, "hover mode must be mouse or user");
+        }
+        if (mode.equals("user")) {
+            userHover(c, c.getWidth() / 2, c.getHeight() / 2);
+        } else {
+            hover(c);
+        }
+    }
+
+    /**
+     * Mouse click through the window at the point in the component, so AWT finds the receiver (including a parent
+     * panel when the point is over a child that does not listen to mouse events).
+     */
+    static void userClick(Component c, int button, int clicks, int modifiers, int x, int y) {
+        Window w = userWindow(c);
+        Point p = toWindow(c, x, y, w);
+        leavePreviousWindow(w);
+        int mask = modifiers | buttonMask(button);
+        boolean secondary = button == MouseEvent.BUTTON3;
+        // Windows reports the popup trigger on release, the other platforms on press
+        boolean triggerOnRelease = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
+        long now = System.currentTimeMillis();
+        dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_ENTERED, now, modifiers, p.x, p.y, 0, false,
+                MouseEvent.NOBUTTON));
+        dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_MOVED, now, modifiers, p.x, p.y, 0, false,
+                MouseEvent.NOBUTTON));
+        for (int n = 1; n <= clicks; n++) {
+            dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_PRESSED, now, mask, p.x, p.y, n,
+                    secondary && !triggerOnRelease, button));
+            dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_RELEASED, now, modifiers, p.x, p.y, n,
+                    secondary && triggerOnRelease, button));
+            dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_CLICKED, now, modifiers, p.x, p.y, n, false, button));
+        }
+        rememberUserMouse(w, p);
+    }
+
+    static void userHover(Component c, int x, int y) {
+        Window w = userWindow(c);
+        Point p = toWindow(c, x, y, w);
+        leavePreviousWindow(w);
+        long now = System.currentTimeMillis();
+        dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_ENTERED, now, 0, p.x, p.y, 0, false,
+                MouseEvent.NOBUTTON));
+        dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_MOVED, now, 0, p.x, p.y, 0, false,
+                MouseEvent.NOBUTTON));
+        rememberUserMouse(w, p);
+    }
+
+    private static Window userWindow(Component c) {
+        Window w = c instanceof Window ? (Window) c : SwingUtilities.getWindowAncestor(c);
+        if (w == null || !w.isShowing() || !c.isShowing()) {
+            throw new SwingPilotException(409, Codes.NODE_HIDDEN,
+                    "Component is not on screen; mode=user needs a showing window");
+        }
+        return w;
+    }
+
+    private static Point toWindow(Component c, int x, int y, Window w) {
+        return c == w ? new Point(x, y) : SwingUtilities.convertPoint(c, x, y, w);
+    }
+
+    /**
+     * AWT remembers the component under the mouse per window. When the next event goes to another window, the
+     * previous window still gets its exit event at the last remembered position.
+     */
+    private static void leavePreviousWindow(Window next) {
+        Window previous = lastUserWindow == null ? null : lastUserWindow.get();
+        if (previous == null || previous == next || lastUserPosition == null) {
+            return;
+        }
+        if (!previous.isShowing()) {
+            lastUserWindow = null;
+            lastUserPosition = null;
+            return;
+        }
+        Point old = new Point(lastUserPosition);
+        dispatchUser(previous, new MouseEvent(previous, MouseEvent.MOUSE_EXITED, System.currentTimeMillis(), 0,
+                old.x, old.y, 0, false, MouseEvent.NOBUTTON));
+        lastUserWindow = null;
+        lastUserPosition = null;
+    }
+
+    private static void rememberUserMouse(Window w, Point p) {
+        lastUserWindow = new WeakReference<>(w);
+        lastUserPosition = new Point(p);
+    }
+
+    private static void dispatchUser(Window w, MouseEvent e) {
+        w.dispatchEvent(e);
     }
 
     private static void dispatch(Component c, java.awt.AWTEvent e) {
