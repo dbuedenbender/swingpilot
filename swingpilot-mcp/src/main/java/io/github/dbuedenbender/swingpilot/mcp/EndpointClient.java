@@ -57,6 +57,8 @@ final class EndpointClient {
     private static final Map<String, Long> ACTION_TIMEOUTS = new ConcurrentHashMap<>();
     /** See {@link #possibleWrites}. */
     private static final AtomicLong POSSIBLE_WRITES = new AtomicLong();
+    /** Endpoint selected by swing_connect_app for calls without a port; null means default discovery. */
+    private static volatile String connectedBase;
     private static HttpClient http;
 
     private EndpointClient() {
@@ -150,6 +152,10 @@ final class EndpointClient {
      */
     static String baseUrl(Object port) {
         if (port == null) {
+            String connected = connectedBase;
+            if (connected != null) {
+                return connected;
+            }
             if (URL_ENV != null && !URL_ENV.trim().isEmpty()) {
                 return BASE_URL;
             }
@@ -177,6 +183,24 @@ final class EndpointClient {
             learnActionTimeout(base, body);
         }
         return body;
+    }
+
+    /** GET with an explicit token; used while connecting before the registry is authoritative. */
+    static String getWithToken(String path, Map<String, Object> a, String base, String token) throws Exception {
+        String body = send(request(path, a, false, base, token));
+        if ("/health".equals(path)) {
+            learnActionTimeout(base, body);
+        }
+        return body;
+    }
+
+    /** Select the application for following tool calls without a port; null clears the selection. */
+    static void connect(String base) {
+        connectedBase = base;
+    }
+
+    static void clearConnected() {
+        connectedBase = null;
     }
 
     /**
@@ -248,6 +272,10 @@ final class EndpointClient {
     }
 
     static HttpRequest request(String path, Map<String, Object> a, boolean post, String base) {
+        return request(path, a, post, base, token(base));
+    }
+
+    private static HttpRequest request(String path, Map<String, Object> a, boolean post, String base, String token) {
         String form = form(a);
         HttpRequest.Builder b;
         if (post) {
@@ -260,8 +288,7 @@ final class EndpointClient {
                     .header("X-SwingPilot-Client", CLIENT_HEADER)
                     .GET();
         }
-        String token = token(base);
-        if (!token.isEmpty()) {
+        if (token != null && !token.isEmpty()) {
             b.header("X-SwingPilot-Token", token);
         }
         return b.timeout(post ? writeTimeout(a, base) : READ_TIMEOUT).build();
