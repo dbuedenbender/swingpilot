@@ -166,6 +166,10 @@ final class ToolCatalog {
         t.add(tool("swing_list_windows", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/windows", a, base)),
                 "List all showing windows (frames, dialogs, popups) with index, type, title, owner and bounds.", props()));
+        t.add(tool("swing_list_apps", Profile.STANDARD, Kind.READ, NOT_RECORDED,
+                (a, base) -> Results.text(Json.write(AppDiscovery.list())),
+                "List running Java apps: pid, main class or jar, Java version, agent status, port, attachable. "
+                + "No command line arguments; own process hidden.", props()));
 
         Map<String, Object> tree = selectorProps("Only the subtree of this component (optional)");
         tree.put("window", prop("string", "Window index or title:<text> (default: focused)"));
@@ -365,12 +369,9 @@ final class ToolCatalog {
                 + "300). Write actions: wait up to this long for late modal dialogs and report them (default 0)"));
         t.add(tool("swing_table", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.table(a, base),
-                "Work with a JTable. cell reads one cell as displayed. rows reads all rows, scrolling so that rows the app "
-                + "loads only when shown (database paging) are included; swing_get_node shows only the first 100. "
-                + "edit clicks the cell, then writes through its cell editor, whose validation applies. click clicks into a "
-                + "cell (clicks=2 for a double click; the answer names an active editor with its uid). lookup presses the "
-                + "button of a cell editor and answers pending with the dialog it opens. diff compares the rows with a "
-                + "snapshot taken by rows. Address rows by content (row=Code=SP01), which survives re-sorting.", table,
+                "Work with a JTable: cell, rows (scrolls to load paged rows), edit through the cell editor's "
+                + "validation, click (clicks=2 double click), lookup (opens the cell editor's dialog), sort, select, "
+                + "scroll, snapshot and diff. Address rows by content (row=Code=SP01).", table,
                 "selector", "action"));
         t.add(tool("swing_tree", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("tree", a, base),

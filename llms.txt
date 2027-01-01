@@ -36,7 +36,7 @@ with the endpoint; give the user the setup command instead of guessing UI state.
 ## Tools
 
 `SWINGPILOT_TOOLS` selects `core`, `standard` (default) or `all`. Read tools include `swing_health`,
-`swing_list_windows`, `swing_get_view`, `swing_get_node`, `swing_find`, `swing_screenshot`, `swing_wait_for`,
+`swing_list_apps`, `swing_list_windows`, `swing_get_view`, `swing_get_node`, `swing_find`, `swing_screenshot`, `swing_wait_for`,
 `swing_assert`, `swing_action_status`; standard adds `swing_get_tree`, `swing_table`, `swing_click_menu`, `swing_window`,
 `swing_screenshot_diff` and record/replay (`swing_record_start`, `swing_record_stop`, `swing_replay`). `swing_exec`
 is opt-in with `SWINGPILOT_EXEC=true`. Table rows can be addressed by content (`row=Code=SP01`).
