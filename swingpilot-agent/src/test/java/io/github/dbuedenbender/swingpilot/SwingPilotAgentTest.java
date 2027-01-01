@@ -19,10 +19,15 @@ package io.github.dbuedenbender.swingpilot;
 import io.github.dbuedenbender.swingpilot.internal.Json;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
@@ -36,7 +41,11 @@ import static org.junit.Assert.assertTrue;
 public class SwingPilotAgentTest {
 
     private static final String[] PROPERTIES = {"swingpilot.port", "swingpilot.token", "swingpilot.readonly",
-            "swingpilot.dangerous", "swingpilot.strictSelectors", "swingpilot.deny"};
+            "swingpilot.dangerous", "swingpilot.strictSelectors", "swingpilot.deny", "swingpilot.notes",
+            "swingpilot.auditFile"};
+
+    @Rule
+    public TemporaryFolder temp = new TemporaryFolder();
 
     private final PrintStream originalErr = System.err;
     private final ByteArrayOutputStream err = new ByteArrayOutputStream();
@@ -171,5 +180,39 @@ public class SwingPilotAgentTest {
     public void rejectsAnInvalidPort() {
         SwingPilotAgent.premain("port=not-a-number", null);
         assertFalse(SwingPilotServer.isRunning());
+    }
+
+    @Test
+    public void configFileAppliesAttachSettingsAndIsDeleted() throws Exception {
+        Path audit = temp.newFile("audit.jsonl").toPath();
+        Path config = temp.newFile("attach.json").toPath();
+        String json = "{\"readonly\":true,\"dangerous\":false,\"strictSelectors\":true,"
+                + "\"deny\":\"text=Exit,postButton\",\"notes\":\"Attached read only\","
+                + "\"auditFile\":\"" + audit.toString().replace("\\", "\\\\") + "\"}";
+        Files.write(config, json.getBytes(StandardCharsets.UTF_8));
+        SwingPilotAgent.premain("port=0,token=none,config=" + config, null);
+        assertFalse("config file must be deleted after reading", Files.exists(config));
+        assertTrue(SwingPilotServer.isRunning());
+        assertFalse(DenyList.isEmpty());
+        Map<?, ?> health = health();
+        assertEquals(true, health.get("readonly"));
+        assertEquals(false, health.get("dangerous"));
+        assertEquals(true, health.get("strictSelectors"));
+        assertEquals("Attached read only", health.get("notes"));
+        assertEquals(true, health.get("audit"));
+    }
+
+    @Test
+    public void invalidAttachConfigKeepsTheEndpointOffAndIsDeleted() throws Exception {
+        String[] bad = {"{\"readonly\":\"yes\"}", "{\"deny\":\"text=\"}", "{\"unknown\":\"value\"}", "{\"readonly\":"};
+        for (String json : bad) {
+            Path config = temp.newFile().toPath();
+            Files.write(config, json.getBytes(StandardCharsets.UTF_8));
+            SwingPilotAgent.premain("port=0,token=none,config=" + config, null);
+            assertFalse(json + " must not start the endpoint", SwingPilotServer.isRunning());
+            assertFalse(json + ": config file must be deleted", Files.exists(config));
+            assertTrue(err(), err().contains("[swingpilot] endpoint not started") || err().contains("could not start"));
+            SwingPilotServer.stop();
+        }
     }
 }

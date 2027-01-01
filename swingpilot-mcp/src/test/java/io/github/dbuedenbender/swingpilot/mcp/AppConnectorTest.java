@@ -39,7 +39,11 @@ class AppConnectorTest {
     @AfterEach
     void cleanup() {
         EndpointClient.clearConnected();
-        System.clearProperty("swingpilot.tokenDir");
+        ToolPolicy.configure(false);
+        for (String property : new String[]{"swingpilot.tokenDir", "swingpilot.readonly", "swingpilot.dangerous",
+                "swingpilot.strictSelectors", "swingpilot.deny", "swingpilot.notes", "swingpilot.auditFile"}) {
+            System.clearProperty(property);
+        }
     }
 
     private Process startTarget(boolean withAgent, long pidWaitMs) throws Exception {
@@ -134,6 +138,44 @@ class AppConnectorTest {
             Map<?, ?> connected = (Map<?, ?>) Json.parse(Results.textOf(result));
             assertEquals(false, connected.get("attached"));
             assertEquals(expectedPort, ((Number) connected.get("port")).intValue());
+        } finally {
+            target.destroyForcibly();
+            target.waitFor(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void attachDefaultsToReadOnlyAndPassesSettings() throws Exception {
+        System.setProperty("swingpilot.notes", "Attached test system");
+        System.setProperty("swingpilot.deny", "text=Exit,postButton");
+        System.setProperty("swingpilot.strictSelectors", "true");
+        Process target = startTarget(false, 500);
+        try {
+            Map<String, Object> result = connect(target.pid());
+            assertFalse(Boolean.TRUE.equals(result.get("isError")), Results.textOf(result));
+            Map<?, ?> health = (Map<?, ?>) Json.parse(Results.textOf(
+                    ToolCatalog.callTool("swing_health", Map.of())));
+            assertEquals("ok", health.get("status"));
+            assertEquals(true, health.get("readonly"));
+            assertEquals(true, health.get("strictSelectors"));
+            assertEquals("Attached test system", health.get("notes"));
+        } finally {
+            target.destroyForcibly();
+            target.waitFor(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void developerCanAllowActionsWhenAttaching() throws Exception {
+        ToolPolicy.configure(true);
+        Process target = startTarget(false, 500);
+        try {
+            Map<String, Object> result = connect(target.pid());
+            assertFalse(Boolean.TRUE.equals(result.get("isError")), Results.textOf(result));
+            Map<?, ?> health = (Map<?, ?>) Json.parse(Results.textOf(
+                    ToolCatalog.callTool("swing_health", Map.of())));
+            assertEquals(false, health.get("readonly"));
+            assertEquals(true, health.get("dangerous"));
         } finally {
             target.destroyForcibly();
             target.waitFor(10, TimeUnit.SECONDS);

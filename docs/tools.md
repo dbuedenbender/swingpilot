@@ -4,7 +4,7 @@
 |---|---|---|
 | `swing_health` | core | Java version, look and feel, window titles, app notes |
 | `swing_list_apps` | standard | Running JVMs with pid, main class or jar, Java version, agent status, port and attachability (never command-line arguments) |
-| `swing_connect_app` | standard | Attach the agent to an open Java process by `pid` and use it for later calls without a port; direct if the agent is already running |
+| `swing_connect_app` | standard | Attach the agent to an open Java process by `pid` and use it for later calls without a port; direct if the agent is already running; attached endpoints default to `readonly=true` and receive the MCP server's deny/notes/audit settings |
 | `swing_list_windows` | core | Showing windows with index, type, title, owner, bounds |
 | `swing_get_view` | core | Flat list of the showing, interesting components with ref, label and state |
 | `swing_get_tree` | standard | Component tree of a window or below a component |

@@ -30,10 +30,12 @@
 
 ### New
 
-- `swing_connect_app pid=<pid>` attaches `swingpilot-agent.jar` (bundled in the MCP jar) to an already running Java
+- `swing_connect_app pid=<pid>` attaches the SwingPilot agent (carried in the MCP jar) to an already running Java
   process through the Attach API, connects directly when the application already has an agent, waits for the
   endpoint and checks its token, and selects that application for following calls without a port. It never
-  attaches implicitly.
+  attaches implicitly. Attach settings (`readonly`, `dangerous`, `strictSelectors`, `deny`, `notes`, `auditFile`)
+  are passed in an owner-only temporary JSON config file that the agent deletes after reading; attaching defaults
+  to read-only unless `SWINGPILOT_READONLY=false` or `SWINGPILOT_DANGEROUS=true` allows actions.
 - `swing_list_apps` lists running Java applications by combining the Attach API with the process registry: process
   ID, main class or jar, Java version, agent status, port and attachability. Command-line arguments are never
   returned and the MCP server's own process is hidden.
