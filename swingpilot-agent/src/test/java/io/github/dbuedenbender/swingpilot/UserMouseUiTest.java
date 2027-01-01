@@ -25,6 +25,7 @@ import org.junit.experimental.categories.Category;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.EventQueue;
 import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
@@ -45,6 +46,8 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.JViewport;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
@@ -370,6 +373,223 @@ public class UserMouseUiTest {
                 @Override
                 public void run() {
                     other[0].dispose();
+                }
+            });
+        }
+    }
+
+    @Test
+    public void coveredButtonIsRejectedAndErrorNamesTheCoveringComponent() throws Exception {
+        final JFrame[] holder = new JFrame[1];
+        final int[] clicks = new int[1];
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                JFrame f = new JFrame("Covered Target Test");
+                JPanel panel = new JPanel(null);
+                panel.setName("coveredPanel");
+                // Swing draws earlier children on top of later ones, so the cover goes in first
+                JLabel cover = new JLabel("Covering label");
+                cover.setName("coverLabel");
+                cover.setOpaque(true);
+                cover.setBounds(10, 10, 200, 60);
+                panel.add(cover);
+                JButton covered = new JButton("Covered");
+                covered.setName("coveredButton");
+                covered.setBounds(20, 20, 160, 40);
+                covered.addActionListener(new ActionListener() {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        clicks[0]++;
+                    }
+                });
+                panel.add(covered);
+                f.getContentPane().add(panel);
+                f.setSize(300, 160);
+                f.setVisible(true);
+                f.validate();
+                holder[0] = f;
+            }
+        });
+        try {
+            RawHttp r = RawHttp.post("/click", "selector=coveredButton&mode=user", "X-SwingPilot-Client: test");
+            assertTrue(r.toString(), r.hasCode("NODE_COVERED"));
+            assertTrue(r.toString(), r.body.contains("JLabel"));
+            assertTrue(r.toString(), r.body.contains("coverLabel"));
+            assertTrue(r.toString(), r.body.contains("Covering label"));
+            assertEquals(0, Edt.query(new Callable<Integer>() {
+                @Override
+                public Integer call() {
+                    return clicks[0];
+                }
+            }).intValue());
+            RawHttp hover = RawHttp.post("/hover", "selector=coveredButton&mode=user", "X-SwingPilot-Client: test");
+            assertTrue(hover.toString(), hover.hasCode("NODE_COVERED"));
+        } finally {
+            EventQueue.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    holder[0].dispose();
+                }
+            });
+        }
+    }
+
+    @Test
+    public void fieldAtEndOfLongScrollPaneIsReachedWithoutAnExtraScroll() throws Exception {
+        final JFrame[] holder = new JFrame[1];
+        final JTextField[] field = new JTextField[1];
+        final JViewport[] viewport = new JViewport[1];
+        final int[] clicks = new int[1];
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                JFrame f = new JFrame("Scroll Target Test");
+                JPanel content = new JPanel(null);
+                content.setName("longContent");
+                for (int i = 0; i < 30; i++) {
+                    JLabel row = new JLabel("Row " + i);
+                    row.setBounds(10, 10 + i * 40, 120, 25);
+                    content.add(row);
+                }
+                JTextField end = new JTextField("end");
+                end.setName("endField");
+                end.setBounds(10, 10 + 30 * 40, 180, 30);
+                end.addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseClicked(MouseEvent e) {
+                        clicks[0]++;
+                    }
+                });
+                content.add(end);
+                content.setPreferredSize(new Dimension(260, 10 + 30 * 40 + 60));
+                JScrollPane scroll = new JScrollPane(content);
+                scroll.setName("longScroll");
+                f.getContentPane().add(scroll);
+                f.setSize(300, 200);
+                f.setVisible(true);
+                f.validate();
+                holder[0] = f;
+                field[0] = end;
+                viewport[0] = scroll.getViewport();
+            }
+        });
+        try {
+            assertEquals(0, Edt.query(new Callable<Integer>() {
+                @Override
+                public Integer call() {
+                    return viewport[0].getViewPosition().y;
+                }
+            }).intValue());
+            Map<?, ?> r = post("/click", "selector=endField&mode=user");
+            assertEquals("done", r.get("status"));
+            assertEquals(1, Edt.query(new Callable<Integer>() {
+                @Override
+                public Integer call() {
+                    return clicks[0];
+                }
+            }).intValue());
+            assertTrue("the scroll pane moved to the field", Edt.query(new Callable<Boolean>() {
+                @Override
+                public Boolean call() {
+                    return viewport[0].getViewPosition().y > 0
+                            && field[0].getVisibleRect().contains(field[0].getWidth() / 2, field[0].getHeight() / 2);
+                }
+            }).booleanValue());
+        } finally {
+            EventQueue.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    holder[0].dispose();
+                }
+            });
+        }
+    }
+
+    @Test
+    public void coverCheckRunsAgainAtTheNewPositionAfterScrolling() throws Exception {
+        final JFrame[] holder = new JFrame[1];
+        final int[] clicks = new int[1];
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                JFrame f = new JFrame("Scrolled Cover Target Test");
+                JPanel content = new JPanel(null);
+                content.setName("scrolledCoverContent");
+                JLabel cover = new JLabel("Scroll cover");
+                cover.setName("scrollCover");
+                cover.setOpaque(true);
+                cover.setBounds(0, 10 + 30 * 40 - 5, 260, 50);
+                content.add(cover);
+                JTextField end = new JTextField("covered end");
+                end.setName("coveredEndField");
+                end.setBounds(10, 10 + 30 * 40, 180, 30);
+                end.addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseClicked(MouseEvent e) {
+                        clicks[0]++;
+                    }
+                });
+                content.add(end);
+                content.setPreferredSize(new Dimension(260, 10 + 30 * 40 + 60));
+                JScrollPane scroll = new JScrollPane(content);
+                scroll.setName("coveredScroll");
+                f.getContentPane().add(scroll);
+                f.setSize(300, 200);
+                f.setVisible(true);
+                f.validate();
+                holder[0] = f;
+            }
+        });
+        try {
+            RawHttp r = RawHttp.post("/click", "selector=coveredEndField&mode=user", "X-SwingPilot-Client: test");
+            assertTrue(r.toString(), r.hasCode("NODE_COVERED"));
+            assertTrue(r.toString(), r.body.contains("scrollCover"));
+            assertTrue(r.toString(), r.body.contains("Scroll cover"));
+            assertEquals(0, Edt.query(new Callable<Integer>() {
+                @Override
+                public Integer call() {
+                    return clicks[0];
+                }
+            }).intValue());
+        } finally {
+            EventQueue.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    holder[0].dispose();
+                }
+            });
+        }
+    }
+
+    @Test
+    public void targetOutsideTheWindowWithoutScrollPaneIsOffscreen() throws Exception {
+        final JFrame[] holder = new JFrame[1];
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                JFrame f = new JFrame("Offscreen Target Test");
+                JPanel panel = new JPanel(null);
+                panel.setName("offscreenPanel");
+                JButton button = new JButton("Far below");
+                button.setName("offscreenButton");
+                button.setBounds(20, 500, 120, 30);
+                panel.add(button);
+                f.getContentPane().add(panel);
+                f.setSize(300, 160);
+                f.setVisible(true);
+                f.validate();
+                holder[0] = f;
+            }
+        });
+        try {
+            RawHttp r = RawHttp.post("/click", "selector=offscreenButton&mode=user", "X-SwingPilot-Client: test");
+            assertTrue(r.toString(), r.hasCode("NODE_OFFSCREEN"));
+        } finally {
+            EventQueue.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    holder[0].dispose();
                 }
             });
         }

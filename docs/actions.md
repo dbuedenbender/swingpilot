@@ -11,6 +11,12 @@ spinner arrow reaches its button. The last mouse position is remembered, so the 
 event; this also works while the window is in the background. Recorded plans keep the mode. The default of
 `swing_click` stays `mode=fire`.
 
+Before a `mode=user` click or hover, the topmost component at the point is checked. If it is not the target or a
+component in the same hierarchy (a label inside a clickable panel or a spinner arrow button, for example), the
+action fails with `NODE_COVERED` without firing anything; the error names the covering component with its type,
+name and text. A target outside the visible area of a scroll pane is scrolled into view first, and the point is
+checked and used at its new position. A target that cannot be brought into the window fails with `NODE_OFFSCREEN`.
+
 A listener that opens a modal dialog does not return until the dialog closes. The action then answers
 `status: pending` after the configured timeout (default two seconds). Reading still works while the dialog is open, so the agent can list the
 windows, read the dialog and answer it with `swing_window action=accept` (default button) or `action=dismiss`

@@ -139,7 +139,8 @@ class WriteOutcomeTest {
         assertTrue(EndpointClient.failure(504, QUEUED).notExecuted("click"));
         assertFalse(notExecuted("EDT_TIMEOUT", "click"), "an endpoint without details.executed does not say");
         for (String code : new String[]{"NODE_NOT_FOUND", "NODE_AMBIGUOUS", "STALE_UID", "WINDOW_NOT_FOUND", "NODE_HIDDEN",
-                "INVALID_SELECTOR", "MENU_NOT_FOUND", "TAB_NOT_FOUND", "TREE_ITEM_NOT_FOUND", "UNAUTHORIZED", "READ_ONLY"}) {
+                "NODE_OFFSCREEN", "NODE_COVERED", "INVALID_SELECTOR", "MENU_NOT_FOUND", "TAB_NOT_FOUND",
+                "TREE_ITEM_NOT_FOUND", "UNAUTHORIZED", "READ_ONLY"}) {
             assertTrue(notExecuted(code, "click"), code);
         }
         for (String code : new String[]{"ACTION_FAILED", "INTERNAL_ERROR", "INTERRUPTED", "INVALID_VALUE", "INVALID_NUMBER",

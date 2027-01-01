@@ -17,9 +17,12 @@ package io.github.dbuedenbender.swingpilot;
 
 import java.awt.AWTException;
 import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.KeyboardFocusManager;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.Robot;
 import java.awt.Window;
 import java.awt.event.InputEvent;
@@ -27,6 +30,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,6 +38,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import javax.swing.AbstractButton;
+import javax.swing.JComponent;
+import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.RootPaneContainer;
 import javax.swing.SwingUtilities;
@@ -148,7 +154,7 @@ final class InputOps {
      */
     static void userClick(Component c, int button, int clicks, int modifiers, int x, int y) {
         Window w = userWindow(c);
-        Point p = toWindow(c, x, y, w);
+        Point p = userPoint(c, x, y, w);
         leavePreviousWindow(w);
         int mask = modifiers | buttonMask(button);
         boolean secondary = button == MouseEvent.BUTTON3;
@@ -171,7 +177,7 @@ final class InputOps {
 
     static void userHover(Component c, int x, int y) {
         Window w = userWindow(c);
-        Point p = toWindow(c, x, y, w);
+        Point p = userPoint(c, x, y, w);
         leavePreviousWindow(w);
         long now = System.currentTimeMillis();
         dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_ENTERED, now, 0, p.x, p.y, 0, false,
@@ -192,6 +198,92 @@ final class InputOps {
 
     private static Point toWindow(Component c, int x, int y, Window w) {
         return c == w ? new Point(x, y) : SwingUtilities.convertPoint(c, x, y, w);
+    }
+
+    /**
+     * Scrolls a target outside the visible area into view, then converts the point to window coordinates and
+     * checks that a real mouse would reach the target there (the topmost component at the point is the target or
+     * related to it, e.g. a child label of a clickable panel or the arrow button of a spinner).
+     */
+    private static Point userPoint(Component c, int x, int y, Window w) {
+        scrollIntoView(c, x, y);
+        if (c instanceof JComponent && !((JComponent) c).getVisibleRect().contains(x, y)) {
+            throw new SwingPilotException(409, Codes.NODE_OFFSCREEN,
+                    "Component is still outside the visible area after scrolling");
+        }
+        Point p = toWindow(c, x, y, w);
+        Component top = p.x < 0 || p.y < 0 || p.x >= w.getWidth() || p.y >= w.getHeight()
+                ? null : SwingUtilities.getDeepestComponentAt(w, p.x, p.y);
+        if (top == null) {
+            throw new SwingPilotException(409, Codes.NODE_OFFSCREEN,
+                    "Component is outside the visible area of its window at the click point");
+        }
+        if (!related(c, top)) {
+            List<Component> covering = Collections.singletonList(top);
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("covering", Selectors.candidates(covering, 1).get(0));
+            details.put("hint", "A real mouse would reach the covering component at this point. Close or move it, "
+                    + "or choose another target.");
+            throw new SwingPilotException(409, Codes.NODE_COVERED,
+                    Selectors.describe(Collections.singletonList(c), 1) + " is covered at the click point by "
+                    + Selectors.describe(covering, 1), details);
+        }
+        return p;
+    }
+
+    /** Same component, or one contains the other (e.g. the target panel and a label inside it). */
+    private static boolean related(Component target, Component top) {
+        for (Component n = target; n != null; n = n.getParent()) {
+            if (n == top) {
+                return true;
+            }
+        }
+        for (Component n = top; n != null; n = n.getParent()) {
+            if (n == target) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Scrolls a target that is not visible at the point into view in every scroll pane around it. The target's
+     * bounds are shown when they fit into the viewport; otherwise (e.g. a table that is itself the view) the point
+     * is shown. Must be called on the EDT.
+     */
+    private static void scrollIntoView(Component c, int x, int y) {
+        if (!(c instanceof JComponent)) {
+            return;
+        }
+        Rectangle visible = ((JComponent) c).getVisibleRect();
+        if (visible.contains(x, y)) {
+            return;
+        }
+        for (Component node = c; node != null; node = node.getParent()) {
+            Container parent = node.getParent();
+            if (!(parent instanceof JViewport)) {
+                continue;
+            }
+            JViewport viewport = (JViewport) parent;
+            Component view = viewport.getView();
+            if (view == null) {
+                continue;
+            }
+            Rectangle rect;
+            if (c == view) {
+                rect = new Rectangle(x, y, 1, 1);
+            } else {
+                Rectangle bounds = c.getBounds();
+                Dimension extent = viewport.getExtentSize();
+                if (bounds.width <= extent.width && bounds.height <= extent.height) {
+                    rect = SwingUtilities.convertRectangle(c.getParent(), bounds, view);
+                } else {
+                    Point point = SwingUtilities.convertPoint(c, x, y, view);
+                    rect = new Rectangle(point.x, point.y, 1, 1);
+                }
+            }
+            viewport.scrollRectToVisible(rect);
+        }
     }
 
     /**
