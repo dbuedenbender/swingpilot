@@ -29,10 +29,13 @@ final class RawHttp {
 
     final int status;
     final String body;
+    /** Exact response bytes, for binary responses such as PNG screenshots. */
+    final byte[] raw;
 
-    private RawHttp(int status, String body) {
+    private RawHttp(int status, byte[] raw) {
         this.status = status;
-        this.body = body;
+        this.raw = raw;
+        this.body = new String(raw, StandardCharsets.UTF_8);
     }
 
     static RawHttp get(String path, String... headers) throws Exception {
@@ -68,14 +71,18 @@ final class RawHttp {
             out.write(request.toString().getBytes(StandardCharsets.US_ASCII));
             out.write(payload);
             out.flush();
-            String response = readAll(socket.getInputStream());
-            int status = Integer.parseInt(response.substring(9, 12));
-            int split = response.indexOf("\r\n\r\n");
-            return new RawHttp(status, split < 0 ? "" : response.substring(split + 4));
+            byte[] response = readAll(socket.getInputStream());
+            String head = new String(response, StandardCharsets.ISO_8859_1);
+            int status = Integer.parseInt(head.substring(9, 12));
+            int split = head.indexOf("\r\n\r\n");
+            int offset = split < 0 ? response.length : split + 4;
+            byte[] responseBody = new byte[response.length - offset];
+            System.arraycopy(response, offset, responseBody, 0, responseBody.length);
+            return new RawHttp(status, responseBody);
         }
     }
 
-    private static String readAll(InputStream in) throws Exception {
+    private static byte[] readAll(InputStream in) throws Exception {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
         int n;
@@ -86,7 +93,7 @@ final class RawHttp {
         } catch (java.net.SocketException e) {
             // the server may reset the connection after answering an oversized request; keep what arrived
         }
-        return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
+        return bytes.toByteArray();
     }
 
     boolean hasCode(String code) {

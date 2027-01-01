@@ -51,7 +51,11 @@ final class Fixture {
         String laf = System.getProperty("test.laf");
         if (laf != null && !laf.trim().isEmpty()) {
             try {
-                UIManager.setLookAndFeel(laf.trim());
+                // UiTestListener already applied it at test run start; this keeps direct JUnit/IDE runs working.
+                javax.swing.LookAndFeel current = UIManager.getLookAndFeel();
+                if (current == null || !current.getClass().getName().equals(laf.trim())) {
+                    UIManager.setLookAndFeel(laf.trim());
+                }
             } catch (Exception e) {
                 throw new ExceptionInInitializerError("cannot set look and feel " + laf + ": " + e);
             }

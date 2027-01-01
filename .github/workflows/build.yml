@@ -85,6 +85,35 @@ jobs:
       - name: Window tests with ${{ matrix.laf }}
         run: xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B -pl swingpilot-agent -am test -Dtest.laf=${{ matrix.laf }} -Djacoco.skip=true
 
+  ui-windows:
+    # Window tests on a real Windows desktop with the Windows look and feel, at the default scale and at
+    # 150 % display scaling (sun.java2d.uiScale=1.5): mouse and keyboard input, umlauts, AltGr characters and
+    # screenshots. No coverage gate here (the main build measures it).
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        uiScale: [ '1.0', '1.5' ]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - name: Window tests with Windows look and feel (uiScale ${{ matrix.uiScale }})
+        shell: bash
+        run: ./mvnw -B -pl swingpilot-agent -am test -Dtest.laf=com.sun.java.swing.plaf.windows.WindowsLookAndFeel -Dsurefire.jvmArgs=-Dsun.java2d.uiScale=${{ matrix.uiScale }} -Djacoco.skip=true
+      - name: Upload test reports and failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-windows-reports-${{ matrix.uiScale }}
+          path: |
+            **/target/surefire-reports/
+            **/target/ui-failure-screenshots/
+          if-no-files-found: ignore
+
   jdk-toolchain:
     # Maven runs on JDK 21 while the compiler uses a JDK 11 toolchain for the Java 7 agent and demo.
     runs-on: ubuntu-latest

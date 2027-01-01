@@ -24,7 +24,10 @@
 - The MCP server and its tests use Java 11 and JUnit 5.
 - The agent tests open real windows (`*UiTest`), so the build needs a display: the desktop on Windows,
   `xvfb-run ./mvnw verify` on Linux. Test windows appear for a few seconds. `-Pheadless` excludes the window
-  tests and uses the unit-test coverage gate instead.
+  tests and uses the unit-test coverage gate instead. CI runs the window tests on Windows with the Windows look
+  and feel at 100 % and 150 % display scaling (`sun.java2d.uiScale=1.5`); when a test fails, the Surefire
+  listener writes screenshots of the showing windows and the screen to
+  `swingpilot-agent/target/ui-failure-screenshots` (uploaded as a CI artifact), locally too.
 
 ## Contract tests
 
