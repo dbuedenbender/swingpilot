@@ -4,9 +4,9 @@ Endpoint (system property or environment variable):
 
 | Property | Environment | Meaning |
 |---|---|---|
-| `swingpilot.port` | `SWINGPILOT_PORT` | Port on 127.0.0.1; the endpoint stays off without it |
+| `swingpilot.port` | `SWINGPILOT_PORT` | Port on 127.0.0.1; `0` lets the system pick a free port; the endpoint stays off without it |
 | `swingpilot.token` | `SWINGPILOT_TOKEN` | Static token, `auto` (default) for a token file, or `none` to turn the check off |
-| `swingpilot.tokenDir` | `SWINGPILOT_TOKEN_DIR` | Directory of the token files |
+| `swingpilot.tokenDir` | `SWINGPILOT_TOKEN_DIR` | Directory of the token and process registry files |
 | `swingpilot.readonly` | `SWINGPILOT_READONLY` | `true` rejects every POST |
 | `swingpilot.dangerous` | `SWINGPILOT_DANGEROUS` | `true` enables dangerous operations (closing windows, file tools outside the working directory); default `false` |
 | `swingpilot.auditFile` | `SWINGPILOT_AUDIT_FILE` | Optional JSONL audit log for write requests; blank disables it |
@@ -26,6 +26,24 @@ may contain commas and are therefore set with `-Dswingpilot.deny=...` and `-Dswi
 An agent argument wins over the system property, which wins over the environment variable. `readonly` is the
 exception: `true` from any of them wins. At the start the endpoint prints the effective switches to stderr, and
 `swing_health` reports them.
+
+## Process registry
+
+Every running endpoint writes one registry file per process ID, `<pid>.json`, next to the token files
+(`%LOCALAPPDATA%\SwingPilot\ports` on Windows, `~/.swingpilot/ports` elsewhere). It contains the process ID,
+the bound port, the main class (or the `Main-Class` of the `-jar` archive), the Java version, the agent
+version, the start time and, when the endpoint requires a token, the token. Token and registry files are
+readable by the current user only (`rw-------` / a single-entry ACL on Windows). The historical
+`<port>.token` file for `token=auto` is still written, so existing clients and setups keep working.
+
+`port=0` works: the endpoint binds a free port and the registry names the actual port. The endpoint deletes its
+token and registry files on `stop()` and on JVM shutdown. At startup and whenever the MCP server reads the
+registry, corrupt files and files of processes that no longer exist are removed, so a leftover file after a
+crash does not lead to a wrong connection.
+
+When `SWINGPILOT_URL` is not set and a tool call has no `port` argument, the MCP server uses the only live
+registered application, so a single app started with `port=0` needs no port setting. With several running
+applications, pass the `port` of the application to address; the registry files list the ports.
 
 ## Deny list
 
@@ -49,7 +67,8 @@ contents are never written.
 
 ## MCP server
 
-`SWINGPILOT_URL` (default `http://127.0.0.1:8766`), `SWINGPILOT_TOKEN`,
+`SWINGPILOT_URL` (default `http://127.0.0.1:8766`, unless exactly one live application is registered and no
+URL was set), `SWINGPILOT_TOKEN`,
 `SWINGPILOT_TOOLS` (`core`, `standard` or `all`, default `standard`), `SWINGPILOT_DANGEROUS` (default
 `false`) and `SWINGPILOT_EXEC` (default `false`, enables `swing_exec`). The launchers read `SWINGPILOT_JAVA`
 (Java 11+ executable, default `java`); the SSH wrappers also read `SWINGPILOT_JAR` and `SWINGPILOT_WORKDIR`.

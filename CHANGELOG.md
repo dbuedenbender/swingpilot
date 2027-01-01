@@ -40,6 +40,10 @@
   process list. Values that the endpoint repeats appear as `${name}` in the replay output and the JUnit report.
 - `commit` and `typed` work on editable combo boxes.
 - Installers for Linux and macOS: `scripts/install-claude-code.sh` and `scripts/install-claude-desktop.sh`.
+- Per-process registry: every endpoint writes `<pid>.json` next to the token files with the bound port, main
+  class, Java version, agent version, start time and owner-only token. `port=0` picks a free port, stale files of
+  dead processes are removed, and a single running app is found by the MCP server without a port setting; the
+  existing `<port>.token` files keep working.
 
 ### Fixes
 
