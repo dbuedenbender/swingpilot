@@ -461,6 +461,41 @@ class DemoContractTest {
     // ---------------------------------------------------------------- deny list
 
     @Test
+    void deniedDragSourceAndTargetAreRejectedBeforeAnyEvent() throws Exception {
+        t.ok("/select", "selector=tabs&value=Security");
+        try {
+            t.ok("/select", "selector=securityFixtures&value=Drag");
+            String before = t.status();
+            assertEquals(1L, ((Number) ((Map<?, ?>) t.read("/node?selector=securityDragSource"))
+                    .get("rowCount")).longValue());
+            assertEquals(1L, ((Number) ((Map<?, ?>) t.read("/node?selector=deniedDragSource"))
+                    .get("rowCount")).longValue());
+
+            HttpResponse<String> deniedSource = t.post("/drag",
+                    "source=deniedDragSource&target=securityDragTarget&targetX=40&targetY=30&action=move");
+            assertError(deniedSource, 403, "NODE_DENIED");
+            assertTrue(deniedSource.body().contains("deniedDragSource"), deniedSource.body());
+            assertEquals("No drops",
+                    ((Map<?, ?>) t.read("/node?selector=securityDragResult")).get("text"));
+            assertEquals(before, t.status(), "a denied drag source must not run exportDone");
+            assertEquals(1L, ((Number) ((Map<?, ?>) t.read("/node?selector=deniedDragSource"))
+                    .get("rowCount")).longValue());
+
+            HttpResponse<String> deniedTarget = t.post("/drag",
+                    "source=securityDragSource&target=deniedDragTarget&targetX=30&targetY=30&action=move");
+            assertError(deniedTarget, 403, "NODE_DENIED");
+            assertTrue(deniedTarget.body().contains("deniedDragTarget"), deniedTarget.body());
+            assertEquals("No drops",
+                    ((Map<?, ?>) t.read("/node?selector=deniedDragResult")).get("text"));
+            assertEquals(before, t.status(), "a denied drag target must not run the source or target handler");
+            assertEquals(1L, ((Number) ((Map<?, ?>) t.read("/node?selector=securityDragSource"))
+                    .get("rowCount")).longValue());
+        } finally {
+            t.ok("/select", "selector=tabs&index=0");
+        }
+    }
+
+    @Test
     void theDeniedMenuEntryCannotBeFired() throws Exception {
         assertError(t.post("/menu", "path=" + q("File > Exit")), 403, "NODE_DENIED");
         assertError(t.post("/click", "selector=" + q("text=Exit")), 403, "NODE_DENIED");

@@ -62,7 +62,9 @@ final class AuditLog {
         putIfPresent(entry, "op", p.get("op"));
         putIfPresent(entry, "selector", p.get("selector"));
         putIfPresent(entry, "window", p.get("window"));
-        putIfPresent(entry, "action", p.get("action"));
+        putIfPresent(entry, "source", p.get("source"));
+        putIfPresent(entry, "target", p.get("target"));
+        putIfPresent(entry, "action", p.get("action") != null ? p.get("action") : p.get("dropAction"));
         append(entry);
     }
 

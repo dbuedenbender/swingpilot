@@ -31,6 +31,8 @@ import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.Transferable;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -156,7 +158,22 @@ public class TransferDragUiTest {
 
     @After
     public void stop() throws Exception {
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                DenyList.setDenyPatterns(Collections.<String>emptyList());
+            }
+        });
         SwingPilotServer.stop();
+    }
+
+    private static void setDeny(final String... patterns) throws Exception {
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                DenyList.setDenyPatterns(Arrays.asList(patterns));
+            }
+        });
     }
 
     private static void reset() throws Exception {
@@ -341,6 +358,51 @@ public class TransferDragUiTest {
         assertEquals(0, sourceHandler.exportCalls);
         assertEquals(0, targetHandler.canImportCalls);
         assertEquals(2, model.getSize());
+    }
+
+    @Test
+    public void deniedSourceTargetAndParentAreRejectedBeforeAnyHandlerRuns() throws Exception {
+        reset();
+        setDeny("transferSource");
+        RawHttp source = RawHttp.post("/drag",
+                "source=transferSource&target=transferTarget&targetX=30&targetY=30&action=move",
+                "X-SwingPilot-Client: test");
+        assertTrue(source.toString(), source.hasCode("NODE_DENIED"));
+        assertTrue(source.toString(), source.body.contains("transferSource"));
+        assertEquals(0, sourceHandler.createCalls);
+        assertEquals(0, sourceHandler.exportCalls);
+        assertEquals(0, targetHandler.canImportCalls);
+        assertEquals(0, targetHandler.importCalls);
+        assertEquals(2, model.getSize());
+        assertEquals("Alpha", model.get(0));
+
+        reset();
+        setDeny("transferTarget");
+        RawHttp target = RawHttp.post("/drag",
+                "source=transferSource&target=transferTarget&targetX=30&targetY=30&action=move",
+                "X-SwingPilot-Client: test");
+        assertTrue(target.toString(), target.hasCode("NODE_DENIED"));
+        assertTrue(target.toString(), target.body.contains("transferTarget"));
+        assertEquals(0, sourceHandler.createCalls);
+        assertEquals(0, sourceHandler.exportCalls);
+        assertEquals(0, targetHandler.canImportCalls);
+        assertEquals(0, targetHandler.importCalls);
+        assertEquals(2, model.getSize());
+        assertEquals("Alpha", model.get(0));
+
+        reset();
+        setDeny("transferRoot");
+        RawHttp parent = RawHttp.post("/drag",
+                "source=transferSource&target=transferTarget&targetX=30&targetY=30&action=move",
+                "X-SwingPilot-Client: test");
+        assertTrue(parent.toString(), parent.hasCode("NODE_DENIED"));
+        assertTrue(parent.toString(), parent.body.contains("transferRoot"));
+        assertEquals(0, sourceHandler.createCalls);
+        assertEquals(0, sourceHandler.exportCalls);
+        assertEquals(0, targetHandler.canImportCalls);
+        assertEquals(0, targetHandler.importCalls);
+        assertEquals(2, model.getSize());
+        assertEquals("Alpha", model.get(0));
     }
 
     @Test

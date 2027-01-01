@@ -66,10 +66,14 @@ Source and target accept the usual selectors, plus:
   and a `JSplitPane` at its divider. `dx`/`dy` (also `offsetX`/`offsetY`) move the target point by pixels; without
   `target` they offset the source point. `toX`/`toY` and `x1`/`y1`/`x2`/`y2` are also accepted.
 
-Before the first event the deny list is checked for the named source and target, the topmost components and actual
-mouse receivers at the start, end and every step point, and the drag is rejected with `NODE_DENIED` if any of them
-is locked. Covered and off-screen points answer `NODE_COVERED` and `NODE_OFFSCREEN`, and for slider, divider and
-column drags the focus moves to the dragged component as for a `mode=user` click.
+Before the first event the deny list is checked for the named source and target, all their parents, the
+`TransferHandler` source and resolved drop target (also for file drops), the topmost components and actual mouse
+receivers at the start, end and every step point. If any of them is locked the whole drag is rejected with
+`NODE_DENIED` and names the pattern: `createTransferable`, `exportDone`, `canImport` and `importData` do not run,
+so the source and target stay untouched and no event is sent. Covered and off-screen points answer `NODE_COVERED`
+and `NODE_OFFSCREEN`, and for slider, divider and column drags the focus moves to the dragged component as for a
+`mode=user` click. The audit log records the source, target and action of a drag without the transferred data,
+file list or drop contents.
 
 A source that is drag-enabled and has a `TransferHandler` (JTable, JList, JTree, JTextComponent or a custom
 component) uses the application's transfer code automatically, without the platform drag and drop and in the

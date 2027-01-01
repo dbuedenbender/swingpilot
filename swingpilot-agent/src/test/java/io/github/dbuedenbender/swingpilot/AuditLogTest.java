@@ -66,6 +66,35 @@ public class AuditLogTest {
     }
 
     @Test
+    public void writesDragMetadataWithoutTheTransferredData() throws Exception {
+        Path file = temp.newFile("drag-audit.jsonl").toPath();
+        AuditLog audit = new AuditLog(file.toString());
+        Map<String, String> params = new HashMap<>();
+        params.put("source", "dragSource");
+        params.put("target", "dragTarget");
+        params.put("action", "move");
+        params.put("sourceValue", "secret-alpha");
+        params.put("targetValue", "secret-beta");
+        params.put("text", "secret-text");
+        params.put("files", "[\"C:\\\\secret\\\\file.txt\"]");
+        audit.request("POST", "/drag", params);
+
+        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        assertEquals(1, lines.size());
+        Map<?, ?> request = (Map<?, ?>) Json.parse(lines.get(0));
+        assertEquals("request", request.get("event"));
+        assertEquals("/drag", request.get("path"));
+        assertEquals("dragSource", request.get("source"));
+        assertEquals("dragTarget", request.get("target"));
+        assertEquals("move", request.get("action"));
+        assertFalse(lines.get(0).contains("secret-alpha"));
+        assertFalse(lines.get(0).contains("secret-beta"));
+        assertFalse(lines.get(0).contains("secret-text"));
+        assertFalse(lines.get(0).contains("secret"));
+        assertFalse(lines.get(0).contains("file.txt"));
+    }
+
+    @Test
     public void blankPathDisablesTheLog() {
         AuditLog audit = new AuditLog("  ");
         assertFalse(audit.enabled());

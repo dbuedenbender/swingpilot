@@ -324,8 +324,9 @@ public final class DemoApp {
 
     /**
      * Fixtures for the deny list tests: a denied button beside a neighbour, a denied button under a visible glass
-     * pane and a denied button under a cover label in a higher layer. The contract runner adds shieldButton,
-     * glassButton and layerButton to its deny list.
+     * pane, a denied button under a cover label in a higher layer, and drag sources and targets for the drag deny
+     * tests. The contract runner adds shieldButton, glassButton, layerButton, deniedDragSource and
+     * deniedDragTarget to its deny list.
      */
     private static JPanel securityPanel(final JLabel status) {
         final JTabbedPane fixtures = new JTabbedPane();
@@ -372,11 +373,69 @@ public final class DemoApp {
         layers.add(cover, JLayeredPane.PALETTE_LAYER);
         layersHolder.add(layers);
         fixtures.addTab("Layers", layersHolder);
+        fixtures.addTab("Drag", securityDragPanel(status));
 
         JPanel panel = new JPanel(new BorderLayout());
         panel.setName("securityPanel");
         panel.add(fixtures, BorderLayout.CENTER);
         return panel;
+    }
+
+    /**
+     * Drag fixtures for the deny list contract tests: controlled and denied drag sources and drop targets.
+     * The denied ones are named in the contract runner's deny list, so neither a drag from them nor a drop on
+     * them may call their handlers.
+     */
+    private static JPanel securityDragPanel(final JLabel status) {
+        JPanel panel = new JPanel(null);
+        panel.setName("securityDragPanel");
+
+        final DefaultListModel<String> allowedModel = new DefaultListModel<>();
+        allowedModel.addElement("Alpha");
+        JList<String> allowedSource = dragList("securityDragSource", allowedModel, status);
+        allowedSource.setBounds(12, 12, 170, 70);
+        panel.add(scroll(allowedSource, "securityDragSourceScroll"));
+
+        final DefaultListModel<String> deniedModel = new DefaultListModel<>();
+        deniedModel.addElement("Alpha");
+        JList<String> deniedSource = dragList("deniedDragSource", deniedModel, status);
+        deniedSource.setBounds(12, 100, 170, 55);
+        panel.add(scroll(deniedSource, "deniedDragSourceScroll"));
+
+        panel.add(dragTarget("securityDragTarget", "securityDragResult", 220, 12, 180, 70));
+        panel.add(dragTarget("deniedDragTarget", "deniedDragResult", 220, 100, 180, 55));
+        return panel;
+    }
+
+    private static JList<String> dragList(String name, DefaultListModel<String> model, JLabel status) {
+        JList<String> list = new JList<>(model);
+        list.setName(name);
+        list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        list.setVisibleRowCount(2);
+        list.setDragEnabled(true);
+        list.setSelectedIndex(0);
+        list.setTransferHandler(new SourceListHandler(model, status));
+        return list;
+    }
+
+    private static JScrollPane scroll(JList<String> list, String name) {
+        JScrollPane pane = new JScrollPane(list);
+        pane.setName(name);
+        pane.setBounds(list.getBounds());
+        return pane;
+    }
+
+    private static JPanel dragTarget(String name, String resultName, int x, int y, int width, int height) {
+        JLabel result = new JLabel("No drops");
+        result.setName(resultName);
+        result.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+        JPanel target = new JPanel(new BorderLayout());
+        target.setName(name);
+        target.setBounds(x, y, width, height);
+        target.setBorder(BorderFactory.createTitledBorder("Drop here"));
+        target.add(result, BorderLayout.CENTER);
+        target.setTransferHandler(new DropTargetHandler(result));
+        return target;
     }
 
     private static JButton deniedButton(String name, final String result, final JLabel status) {
