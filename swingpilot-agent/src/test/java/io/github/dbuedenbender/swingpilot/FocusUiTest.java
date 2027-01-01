@@ -144,6 +144,7 @@ public class FocusUiTest {
                 status.setText("Ready");
                 verifiedField.setText("OK");
                 formattedField.setValue(null);
+                formattedField.setText("");
             }
         });
         synchronized (events) {
@@ -272,7 +273,10 @@ public class FocusUiTest {
             post("/setText", "selector=verifiedField&text=OK");
             post("/click", "selector=formattedField&mode=user");
             post("/type", "selector=formattedField&text=" + q("7.5"));
-            assertEquals("7.5", fieldText(formattedField));
+            // A real focus loss (the other window can take it back asynchronously on some desktops)
+            // commits the formatted field early to "7.50"; either way Save must see the formatted value.
+            String typed = fieldText(formattedField);
+            assertTrue("typed text: " + typed, "7.5".equals(typed) || "7.50".equals(typed));
             post("/click", "selector=saveButton&mode=user");
             assertEquals(1, clicks());
             assertEquals("Saved OK / 7.50", Edt.query(new Callable<String>() {
