@@ -32,7 +32,7 @@ bash scripts/build-release.sh
 
 This writes `dist/<version>/` and `dist/swingpilot-<version>.zip` with:
 
-- `swingpilot-agent.jar`, `swingpilot.jar`, `swing-demo.jar`
+- `swingpilot-agent.jar`, `swingpilot.jar`, `swingpilot-maven-plugin-<version>.jar`, `swing-demo.jar`
 - `README.md`, `CHANGELOG.md`, `LICENSE`, `NOTICE`
 - `docs/`, `plans/`, `scripts/`
 - `swingpilot-sbom.json`, `SHA256SUMS`
@@ -48,7 +48,8 @@ git push origin v0.3.0
 ```
 
 The workflow builds, tests, deploys to the Sonatype Central Portal (when the Central secrets are configured),
-signs the jars and SBOM with cosign, attests provenance and creates a **draft** GitHub release. The Central
+signs the jars (including `swingpilot-maven-plugin-<version>.jar` in the release package) and SBOM with cosign,
+attests provenance and creates a **draft** GitHub release. The Central
 deployment uses `autoPublish=false`, so it is validated but not published until you approve it in the Portal.
 
 Check the draft:
@@ -62,8 +63,9 @@ Check the draft:
 Check the Maven Central deployment:
 
 - [ ] The deployment appears in the Central Portal under "Deployments" and validation succeeded.
-- [ ] The bundle contains only the parent POM, `swingpilot-agent` and `swingpilot` (no demo or contract tests).
-- [ ] All three coordinates have POM, jar, sources jar, javadoc jar, `.asc` signatures and checksums.
+- [ ] The bundle contains only the parent POM, `swingpilot-agent`, `swingpilot` and `swingpilot-maven-plugin`
+      (no demo or contract tests).
+- [ ] All four coordinates have POM, jar, sources jar, javadoc jar, `.asc` signatures and checksums.
 - [ ] Publish the deployment in the Central Portal.
 - [ ] The release contains `swingpilot-<version>.mcpb`; the `mcp-registry` workflow publishes `server.json` after
       the GitHub release is published (or run it with `workflow_dispatch`).

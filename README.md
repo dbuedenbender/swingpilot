@@ -5,6 +5,7 @@
 [![build](https://github.com/dbuedenbender/swingpilot/actions/workflows/build.yml/badge.svg)](https://github.com/dbuedenbender/swingpilot/actions/workflows/build.yml)
 [![Maven Central: agent](https://img.shields.io/maven-central/v/io.github.dbuedenbender/swingpilot-agent?label=maven-central%20(agent))](https://central.sonatype.com/artifact/io.github.dbuedenbender/swingpilot-agent)
 [![Maven Central: MCP server](https://img.shields.io/maven-central/v/io.github.dbuedenbender/swingpilot?label=maven-central%20(MCP%20server))](https://central.sonatype.com/artifact/io.github.dbuedenbender/swingpilot)
+[![Maven Central: Maven plugin](https://img.shields.io/maven-central/v/io.github.dbuedenbender/swingpilot-maven-plugin?label=maven-central%20(Maven%20plugin))](https://central.sonatype.com/artifact/io.github.dbuedenbender/swingpilot-maven-plugin)
 
 <a href="https://cdn.jsdelivr.net/gh/dbuedenbender/swingpilot@main/docs/media/swingpilot-demo.mp4"><img src="docs/media/swingpilot-demo-preview.webp" alt="SwingPilot demo: an AI agent fills and saves a customer form and marks an order as shipped in a running Swing app on Java 7" width="880"></a>
 
@@ -116,6 +117,10 @@ Swing components
 The MCP server runs outside your application. If it or the AI client stops, the application keeps running, and
 the application itself gains no dependency on any AI vendor.
 
+Projects built with Maven can add one `swingpilot-maven-plugin` entry and run `mvn swingpilot:help`. The plugin
+is compiled for Java 8 and bundles the matching agent and MCP server versions; see
+[Maven plugin](docs/maven-plugin.md).
+
 ## Status
 
 0.3.0 (2026-12-29) addresses table rows by content, clicks into cells, opens lookup editors, diffs table rows,
@@ -135,7 +140,7 @@ Apache License 2.0, with no runtime dependencies in the agent.
 | [Use with Claude](docs/use-with-claude.md) | [Actions, dialogs and tables](docs/actions.md) | [JDK 11 toolchain](docs/build-toolchain.md) |
 | [Other MCP clients](docs/use-with-other-clients.md) | [Configuration](docs/configuration.md) | [Compatibility](docs/compatibility.md) |
 | [Remote access over SSH](docs/remote-access.md) | [HTTP API](docs/http-api.md) | [Versioning](docs/versioning.md) |
-| [Troubleshooting](docs/troubleshooting.md) | [Security](SECURITY.md) | [Release](docs/release.md), [Maven Central](docs/maven-central.md) |
+| [Troubleshooting](docs/troubleshooting.md) | [Security](SECURITY.md) | [Maven plugin](docs/maven-plugin.md), [Release](docs/release.md), [Maven Central](docs/maven-central.md) |
 
 Help: [Support](SUPPORT.md), [Code of Conduct](CODE_OF_CONDUCT.md), [Contributing](CONTRIBUTING.md).
 

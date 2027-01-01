@@ -24,7 +24,8 @@ out="$root/dist/$version"
 rm -rf "$out"
 mkdir -p "$out"
 
-for jar in swingpilot-agent/target/swingpilot-agent.jar swingpilot-mcp/target/swingpilot.jar examples/swing-demo/target/swing-demo.jar; do
+for jar in swingpilot-agent/target/swingpilot-agent.jar swingpilot-mcp/target/swingpilot.jar \
+    "swingpilot-maven-plugin/target/swingpilot-maven-plugin-$version.jar" examples/swing-demo/target/swing-demo.jar; do
   [ -f "$root/$jar" ] || { echo "Missing $root/$jar; run ./mvnw clean package first." >&2; exit 1; }
   cp "$root/$jar" "$out/"
 done

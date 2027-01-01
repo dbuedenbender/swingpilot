@@ -1,11 +1,12 @@
 # Maven Central publishing
 
-SwingPilot publishes three artifacts to Maven Central through the Sonatype Central Portal and the
+SwingPilot publishes four artifacts to Maven Central through the Sonatype Central Portal and the
 `central-publishing-maven-plugin`:
 
 - `io.github.dbuedenbender:swingpilot-parent:<version>` (parent POM)
 - `io.github.dbuedenbender:swingpilot-agent:<version>` (Java 7 agent and library)
 - `io.github.dbuedenbender:swingpilot:<version>` (MCP server and replay CLI)
+- `io.github.dbuedenbender:swingpilot-maven-plugin:<version>` (Maven plugin with goal prefix `swingpilot`)
 
 The demo and contract-test modules are excluded from the deployment. The release workflow
 (`.github/workflows/release.yml`) deploys on a tag `v<project.version>` when the Central secrets are configured.
@@ -100,13 +101,14 @@ version instead.
 
 ## 7. Verify the artifacts
 
-Check that all three coordinates are available under
+Check that all four coordinates are available under
 `https://repo1.maven.org/maven2/io/github/dbuedenbender/` with their POM, jar, sources jar, javadoc jar,
 GPG signatures and checksums. A quick consumer check:
 
 ```bash
 mvn dependency:get -Dartifact=io.github.dbuedenbender:swingpilot-agent:0.3.0
 mvn dependency:get -Dartifact=io.github.dbuedenbender:swingpilot:0.3.0
+mvn dependency:get -Dartifact=io.github.dbuedenbender:swingpilot-maven-plugin:0.3.0
 ```
 
 The GitHub release, the Claude Desktop `.mcpb` bundle and the launcher pin (`scripts/pin-release.ps1` / `.sh`) are

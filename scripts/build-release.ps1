@@ -16,6 +16,7 @@ New-Item -ItemType Directory -Force $out | Out-Null
 $jars = @(
     "swingpilot-agent\target\swingpilot-agent.jar",
     "swingpilot-mcp\target\swingpilot.jar",
+    "swingpilot-maven-plugin\target\swingpilot-maven-plugin-$Version.jar",
     "examples\swing-demo\target\swing-demo.jar"
 )
 foreach ($jar in $jars) {
