@@ -270,24 +270,46 @@ final class Edt {
         return new Resolved(c, all.size());
     }
 
+    /** How long an action waits for its target to exist, be visible, enabled and unobstructed by default. */
+    static final long TARGET_WAIT_MS = 2000;
+    static final long MAX_TARGET_WAIT_MS = 10000;
+    private static final long TARGET_POLL_MS = 50;
+    private static final String WAITING_KEY = "\u0000swingpilot-waiting";
+
     /**
      * Resolves the component, checks it (visible, enabled, ambiguity, deny list) and runs the action in one
      * step on the EDT, so the checks see the same components the action works on.
      */
     static Map<String, Object> action(final String selector, final String within, final String nth,
             final boolean requireVisible, final boolean requireEnabled, final Action action) {
-        return interact(new Callable<Map<String, Object>>() {
+        return action(selector, within, nth, requireVisible, requireEnabled, TARGET_WAIT_MS, action);
+    }
+
+    /**
+     * Like {@link #action(String, String, String, boolean, boolean, Action)}, waiting up to {@code waitMs} for
+     * the target to exist, be visible and enabled and for no modal dialog or busy glass pane to block it. The
+     * waiting happens on the calling (HTTP) thread; each attempt runs on the EDT in one step with the checks.
+     */
+    static Map<String, Object> action(final String selector, final String within, final String nth,
+            final boolean requireVisible, final boolean requireEnabled, final long waitMs, final Action action) {
+        return waitForTarget(waitMs, new Callable<Map<String, Object>>() {
             @Override
             public Map<String, Object> call() throws Exception {
-                Resolved resolved = resolve(selector, within, nth);
+                Resolved resolved;
+                try {
+                    resolved = resolve(selector, within, nth);
+                } catch (SwingPilotException e) {
+                    if (Codes.NODE_NOT_FOUND.equals(e.code)) {
+                        return waiting(Problem.of(e, "not-found"));
+                    }
+                    throw e;
+                }
                 Component c = resolved.component;
-                if (requireVisible && !c.isShowing()) {
-                    throw new SwingPilotException(409, Codes.NODE_HIDDEN, "Component '" + selector + "' is not on screen");
-                }
-                if (requireEnabled && !c.isEnabled()) {
-                    throw new SwingPilotException(409, Codes.NODE_DISABLED, "Component '" + selector + "' is disabled");
-                }
                 DenyList.checkDenied(selector, c);
+                Problem problem = readiness(c, selector);
+                if (problem != null) {
+                    return waiting(problem);
+                }
                 action.run(c);
                 Map<String, Object> result = new LinkedHashMap<>();
                 result.put("status", "done");
@@ -296,6 +318,107 @@ final class Edt {
                 return result;
             }
         });
+    }
+
+    /** Why a target was not ready to take input; retried until the wait limit. */
+    static final class Problem {
+        final int status;
+        final String code;
+        final String message;
+        final String reason;
+        final Map<String, Object> details;
+
+        Problem(int status, String code, String message, String reason, Map<String, Object> details) {
+            this.status = status;
+            this.code = code;
+            this.message = message;
+            this.reason = reason;
+            this.details = details;
+        }
+
+        static Problem of(SwingPilotException e, String reason) {
+            return new Problem(e.status, e.code, e.getMessage(), reason, e.details);
+        }
+
+        SwingPilotException failure(long waitMs, long waitedMs) {
+            Map<String, Object> d = new LinkedHashMap<>();
+            if (details != null) {
+                d.putAll(details);
+            }
+            d.put("executed", false);
+            d.put("reason", reason);
+            d.put("waitMs", waitMs);
+            d.put("waitedMs", waitedMs);
+            String suffix = waitedMs > 0 ? " (still not ready after " + waitedMs + " ms)" : "";
+            return new SwingPilotException(status, code, message + suffix, d);
+        }
+    }
+
+    /**
+     * Checks that a resolved target can take input now. Hidden, disabled, modal-dialog and glass-pane states are
+     * returned as problems so the caller can wait; the deny list of a blocking glass pane is still enforced.
+     */
+    static Problem readiness(Component c, String what) {
+        if (!c.isShowing()) {
+            return new Problem(409, Codes.NODE_HIDDEN, "Component '" + what + "' is not on screen", "hidden", null);
+        }
+        if (!c.isEnabled()) {
+            return new Problem(409, Codes.NODE_DISABLED, "Component '" + what + "' is disabled", "disabled", null);
+        }
+        Blockers.Blocker modal = Blockers.modal(c);
+        if (modal != null) {
+            return new Problem(409, Codes.NODE_COVERED, "Component '" + what + "' is blocked by modal dialog '"
+                    + modal.name + "'", "modal-dialog", modal.details());
+        }
+        Blockers.Blocker glass = Blockers.glassPane(c);
+        if (glass != null) {
+            DenyList.checkDenied("blocking glass pane", glass.component);
+            return new Problem(409, Codes.NODE_COVERED, "Component '" + what + "' is blocked by busy glass pane '"
+                    + glass.name + "'", "glass-pane", glass.details());
+        }
+        return null;
+    }
+
+    /** Wraps a not-ready problem in the marker map that {@link #waitForTarget} recognises. */
+    static Map<String, Object> waiting(Problem problem) {
+        Map<String, Object> marker = new LinkedHashMap<>();
+        marker.put(WAITING_KEY, problem);
+        return marker;
+    }
+
+    /**
+     * Runs an action attempt on the EDT through {@link #interact}. While the attempt answers not-ready, sleeps on
+     * the calling thread and retries until {@code waitMs}; the EDT is never blocked by the wait. The first answer
+     * that is not a marker is returned, including a pending answer of a running action.
+     */
+    static Map<String, Object> waitForTarget(long waitMs, Callable<Map<String, Object>> attempt) {
+        long start = System.nanoTime();
+        long deadline = start + Math.max(0, waitMs) * 1000000L;
+        while (true) {
+            Map<String, Object> answer = interact(attempt);
+            Object marker = answer.get(WAITING_KEY);
+            if (!(marker instanceof Problem)) {
+                return answer;
+            }
+            Problem last = (Problem) marker;
+            if (EventQueue.isDispatchThread()) {
+                throw last.failure(waitMs, 0);
+            }
+            long left = (deadline - System.nanoTime() + 999999L) / 1000000L;
+            if (left <= 0) {
+                long waited = Math.max(0, (System.nanoTime() - start) / 1000000L);
+                throw last.failure(waitMs, waited);
+            }
+            try {
+                Thread.sleep(Math.min(TARGET_POLL_MS, left));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                Map<String, Object> details = new LinkedHashMap<>();
+                details.put("executed", false);
+                details.put("hint", "Nothing was executed while waiting for the target; repeating the call is safe.");
+                throw new SwingPilotException(500, Codes.INTERRUPTED, "interrupted while waiting for the target", details);
+            }
+        }
     }
 
     /** Fixed when the endpoint starts, like the other switches; without an endpoint read from the configuration. */

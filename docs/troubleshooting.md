@@ -66,6 +66,14 @@ The listener did not return within the configured timeout (default 2 s). If `dia
 dialog first; otherwise ask `swing_action_status` with the `actionId` until the action is finished. Do not repeat it.
 Increase `swingpilot.actionTimeoutMs` for slow legacy listeners.
 
+## `NODE_HIDDEN`, `NODE_DISABLED` or `NODE_COVERED` after waiting
+
+An action waits up to `waitMs` (default 2 s) for its target to exist, be visible and enabled and not be blocked by a
+modal dialog or visible glass pane. With `details.executed=false` the action did not run; the message and
+`details.reason` give the last reason. The message names a blocking modal dialog (its title, or its name) or busy
+glass pane. Answer the dialog, hide the glass pane, wait for loading, or pass a larger `waitMs` (up to 10000).
+`swing_wait_for` is only needed for conditions beyond a ready target.
+
 ## `EDT_TIMEOUT` or `RESULT_UNKNOWN`
 
 `EDT_TIMEOUT` with `details.executed=false` means that the application was busy and the action was cancelled before

@@ -621,14 +621,30 @@ final class InputOps {
      * focused window), so ENTER, ESCAPE, accelerators and mnemonics behave as on the keyboard.
      */
     private static Map<String, Object> key(final Map<String, String> p, final KeyStroke ks) {
-        return Edt.interact(new Callable<Map<String, Object>>() {
+        final long waitMs = Params.waitMs(p);
+        return Edt.waitForTarget(waitMs, new Callable<Map<String, Object>>() {
             @Override
             public Map<String, Object> call() {
-                Edt.Resolved resolved = Params.has(p, "selector")
-                        ? Edt.resolve(p.get("selector"), p.get("within"), p.get("nth"))
-                        : new Edt.Resolved(focusTarget(Selectors.window(p.get("window"))), 0);
+                Edt.Resolved resolved;
+                if (Params.has(p, "selector")) {
+                    try {
+                        resolved = Edt.resolve(p.get("selector"), p.get("within"), p.get("nth"));
+                    } catch (SwingPilotException e) {
+                        if (Codes.NODE_NOT_FOUND.equals(e.code)) {
+                            return Edt.waiting(Edt.Problem.of(e, "not-found"));
+                        }
+                        throw e;
+                    }
+                } else {
+                    resolved = new Edt.Resolved(focusTarget(Selectors.window(p.get("window"))), 0);
+                }
                 Component target = resolved.component;
                 DenyList.checkKey(target, ks);
+                Edt.Problem problem = Edt.readiness(target,
+                        Params.has(p, "selector") ? p.get("selector") : "focus owner");
+                if (problem != null) {
+                    return Edt.waiting(problem);
+                }
                 if (Params.has(p, "selector")) {
                     target.requestFocusInWindow();
                 }

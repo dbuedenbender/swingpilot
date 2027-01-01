@@ -36,19 +36,22 @@ final class ToolSchemas {
         return m;
     }
 
-    /** Selector props plus the checks an action can make before it runs (it fails when they do not hold). */
+    /** Selector props plus how long an action waits for a ready target and for late dialogs. */
     static Map<String, Object> actionProps(String selectorDescription) {
         Map<String, Object> m = selectorProps(selectorDescription);
-        m.put("requireVisible", Map.of("type", "boolean"));
-        m.put("requireEnabled", Map.of("type", "boolean"));
+        m.put("waitMs", waitProp());
         m.put("settleMs", settleProp());
         return m;
     }
 
+    /** waitMs of actions: wait for the target to exist, be visible and enabled and unblocked. */
+    static Map<String, Object> waitProp() {
+        return prop("integer", "Ready wait ms (default 2000)");
+    }
+
     /** settleMs of write actions: wait for dialogs that the application opens later through invokeLater. */
     static Map<String, Object> settleProp() {
-        return prop("integer", "Wait up to this long (ms, max 10000) for late modal dialogs and report them; "
-                + "default 0");
+        return prop("integer", "Late-dialog wait ms (max 10000, default 0)");
     }
 
     /** A property that accepts either of two JSON types. */

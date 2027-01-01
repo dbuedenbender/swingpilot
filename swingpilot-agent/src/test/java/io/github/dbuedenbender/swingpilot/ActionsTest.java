@@ -558,7 +558,7 @@ public class ActionsTest {
     public void actionChecksVisibilityEnabledAmbiguityAndDenyList() {
         // headless: Selectors find nothing without windows, so Edt.action reports NODE_NOT_FOUND
         try {
-            Edt.action("saveButton", null, null, false, false, new Edt.Action() {
+            Edt.action("saveButton", null, null, false, false, 0, new Edt.Action() {
                 @Override
                 public void run(java.awt.Component c) {
                     fail("must not run");

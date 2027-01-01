@@ -51,7 +51,10 @@ final class EndpointClient {
     /** The longest swingpilot.actionTimeoutMs an endpoint accepts; assumed until /health names the real one. */
     private static final long MAX_ACTION_TIMEOUT_MS = 60_000;
     private static final long MAX_SETTLE_MS = 10_000;
-    /** What the endpoint may spend besides the action and settleMs: up to four EDT queries of 10 s each. */
+    /** The default and maximum target wait (waitMs) an endpoint accepts. */
+    private static final long DEFAULT_WAIT_MS = 2_000;
+    private static final long MAX_WAIT_MS = 10_000;
+    /** What the endpoint may spend besides wait, action and settleMs: up to four EDT queries of 10 s each. */
     private static final long WRITE_MARGIN_MS = 45_000;
     /** {@code actionTimeoutMs} per endpoint, as last reported by its /health. */
     private static final Map<String, Long> ACTION_TIMEOUTS = new ConcurrentHashMap<>();
@@ -278,7 +281,17 @@ final class EndpointClient {
                 // the endpoint rejects it
             }
         }
+        long waitMs = DEFAULT_WAIT_MS;
+        Object wait = a.get("waitMs");
+        if (wait != null) {
+            try {
+                waitMs = (long) Double.parseDouble(String.valueOf(wait).trim());
+            } catch (NumberFormatException ignored) {
+                // the endpoint rejects it
+            }
+        }
         return Duration.ofMillis(ACTION_TIMEOUTS.getOrDefault(base, MAX_ACTION_TIMEOUT_MS)
+                + Math.max(0, Math.min(MAX_WAIT_MS, waitMs))
                 + Math.max(0, Math.min(MAX_SETTLE_MS, settleMs)) + WRITE_MARGIN_MS);
     }
 

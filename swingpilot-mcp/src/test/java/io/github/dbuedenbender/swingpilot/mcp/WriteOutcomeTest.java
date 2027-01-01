@@ -62,6 +62,10 @@ class WriteOutcomeTest {
         return EndpointClient.request(path, args, post, app.base()).timeout().orElse(Duration.ZERO).getSeconds();
     }
 
+    private long millis(String path, Map<String, Object> args, boolean post) {
+        return EndpointClient.request(path, args, post, app.base()).timeout().orElse(Duration.ZERO).toMillis();
+    }
+
     @Test
     void writesOutlastTheLongestActionAnEndpointAllows() {
         assertTrue(seconds("/exec", Map.of(), true) > 60, "without an announced limit the action may wait 60 s");
@@ -69,6 +73,17 @@ class WriteOutcomeTest {
                 >= seconds("/exec", Map.of(), true) + 10, "settleMs comes on top");
         assertEquals(seconds("/exec", Map.of("settleMs", 10_000), true), seconds("/exec", Map.of("settleMs", "10000"), true));
         assertEquals(30, seconds("/view", Map.of("settleMs", 10_000), false), "reads stay short");
+    }
+
+    @Test
+    void theTargetWaitLimitIsAddedOnTopOfTheWriteTimeout() {
+        long none = millis("/exec", Map.of("waitMs", 0), true);
+        long full = millis("/exec", Map.of("waitMs", 10_000), true);
+        assertTrue(full - none >= 10_000, "waitMs=10000 adds ten seconds: " + (full - none));
+        long byDefault = millis("/exec", Map.of(), true);
+        assertTrue(byDefault - none >= 2_000,
+                "without waitMs the default 2000 ms is kept: " + (byDefault - none));
+        assertTrue(full > 10_000, "the client timeout outlasts the wait limit");
     }
 
     @Test

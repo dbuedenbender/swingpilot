@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JButton;
 
 import static org.junit.Assert.assertEquals;
@@ -46,6 +47,50 @@ public class EdtTest {
         } finally {
             System.clearProperty("swingpilot.actionTimeoutMs");
         }
+    }
+
+    @Test
+    public void targetWaitIsConfigurablePerCallAndClamped() {
+        Map<String, String> p = new HashMap<>();
+        assertEquals(Edt.TARGET_WAIT_MS, Params.waitMs(p));
+        p.put("waitMs", "0");
+        assertEquals(0, Params.waitMs(p));
+        p.put("waitMs", "-20");
+        assertEquals(0, Params.waitMs(p));
+        p.put("waitMs", "250");
+        assertEquals(250, Params.waitMs(p));
+        p.put("waitMs", "999999");
+        assertEquals(Edt.MAX_TARGET_WAIT_MS, Params.waitMs(p));
+        p.put("waitMs", "soon");
+        try {
+            Params.waitMs(p);
+            fail("malformed waitMs must be rejected");
+        } catch (NumberFormatException expected) {
+            // reported as INVALID_NUMBER by the endpoint
+        }
+    }
+
+    @Test
+    public void anActionWaitsForAMissingTargetAndReportsWhyNothingRan() {
+        final AtomicInteger runs = new AtomicInteger();
+        long start = System.nanoTime();
+        try {
+            Edt.action("missing", null, null, false, false, 150, new Edt.Action() {
+                @Override
+                public void run(Component c) {
+                    runs.incrementAndGet();
+                }
+            });
+            fail("the target never existed");
+        } catch (SwingPilotException e) {
+            assertEquals(404, e.status);
+            assertEquals("NODE_NOT_FOUND", e.code);
+            assertEquals(false, e.details.get("executed"));
+            assertEquals("not-found", e.details.get("reason"));
+        }
+        long tookMs = (System.nanoTime() - start) / 1000000;
+        assertTrue("waited " + tookMs + " ms", tookMs >= 100);
+        assertEquals(0, runs.get());
     }
 
     @Test

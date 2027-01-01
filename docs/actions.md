@@ -4,6 +4,15 @@ Actions go through the components' own API (`doClick`, `setSelectedIndex`, the t
 application's listeners and validation run as for a user. Key and mouse events are sent to the component
 directly and work while the window is in the background. Only the robot tools move the real mouse.
 
+Before an action runs, the endpoint waits until its target exists, is visible and enabled, and no modal dialog or
+visible glass pane covers it. The wait limit is per call: `waitMs` (default 2000, maximum 10000; `0` checks once and
+fails at once). The wait polls on the HTTP worker thread, never on the event dispatch thread. One call is enough
+while a screen is still loading; `swing_wait_for` is only needed for conditions beyond a ready target. If the limit
+is reached, nothing is executed: the answer is `NODE_NOT_FOUND`, `NODE_HIDDEN`, `NODE_DISABLED` or `NODE_COVERED`
+with the reason in the message and `details.executed=false`. A target behind a modal dialog names the dialog
+(title, or its name when it has no title) in the message and `details.blockedBy`; a busy glass pane is named the same
+way. While a dialog is open, actions on components of the dialog itself are not blocked.
+
 `swing_click` and `swing_hover` accept `mode=user`. The point is converted to window coordinates and the events
 (enter, move, press, release and click, in the order a real mouse produces them) are dispatched to the window, so AWT
 picks the receiver: a click on a label reaches a clickable panel behind it, a table cell reaches the table and a
@@ -44,6 +53,7 @@ and adds it as `dialogs` to the answer. It answers as soon as a dialog is open; 
 
 | Answer | Was it executed? | What to do |
 |---|---|---|
+| `NODE_NOT_FOUND`, `NODE_HIDDEN`, `NODE_DISABLED` or `NODE_COVERED` with `details.executed=false` | No. The target was not ready within `waitMs`; the message names the reason, a blocking modal dialog or a busy glass pane. | Answer or close the dialog, wait for loading to finish, or raise `waitMs`. |
 | `EDT_TIMEOUT` with `details.executed=false` | No. The action was still waiting for the event dispatch thread and has been cancelled. | Repeat it when the application responds again. |
 | `status: pending` with `dialogs` | It is running and waits for a modal dialog. | Read the dialog and answer it. Do not repeat the action. |
 | `status: pending` without `dialogs` | It is running in a slow listener. | Ask `swing_action_status` with the `actionId` until it is finished. Do not repeat the action. |

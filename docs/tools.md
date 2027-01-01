@@ -37,3 +37,7 @@
 | `swing_batch` | core | Several tool calls in one request |
 | `swing_retry` | standard | Repeats a tool call until it succeeds |
 | `swing_record_start`, `swing_record_stop`, `swing_replay` | standard | Record and replay plans |
+
+Action tools accept `waitMs` (default 2000, max 10000; `0` fails at once). They wait until the target exists, is
+visible and enabled and no modal dialog or visible glass pane blocks it. On timeout the action does not run and the
+error gives the reason (`details.executed=false`), naming a blocking dialog by its title or name.
