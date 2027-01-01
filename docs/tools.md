@@ -18,7 +18,7 @@
 | `swing_wait_for` | core | Waits until a component matches the same checks |
 | `swing_wait_for_window` | standard | Waits for a window whose title contains a text |
 | `swing_click` | core | Click; buttons and menu items via `doClick` (`mode=fire`), synthetic mouse events to the component (`mode=mouse`) or through the window at the point so AWT picks the receiver like a real mouse (`mode=user`, which moves the focus so `InputVerifier`s and focus listeners run first, rejects covered targets with `NODE_COVERED`, rejects a refused focus change with `FOCUS_REJECTED`, checks the actual receiver against the deny list and scrolls targets into view) |
-| `swing_set_text`, `swing_type` | core | Replace text, or type it as key events (`typed=true` on `swing_set_text` clears and types); `commit=enter` (or `true`), `tab` or `focus` hands the value to bindings that write on Enter, on a real focus change or on focus loss; `sensitive=true` keeps custom password values out of recordings |
+| `swing_set_text`, `swing_type` | core | Replace text, or type it as key events (`typed=true` on `swing_set_text` clears and types); `commit=enter` (or `true`), `tab` or `focus` hands the value to bindings that write on Enter, on a real focus change or on focus loss; `sensitive=true` keeps custom password values out of recordings and uncaught-exception reports |
 | `swing_press_key` | core | Key with modifiers to a component or the focus owner |
 | `swing_hotkey` | standard | Key combination such as `CTRL+S` |
 | `swing_select` | core | Item of a combo box, list, table, tree or tab, by visible text or index |

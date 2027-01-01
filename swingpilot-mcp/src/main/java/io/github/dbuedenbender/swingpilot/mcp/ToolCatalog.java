@@ -301,7 +301,7 @@ final class ToolCatalog {
         setText.put("commit", commitProp());
         setText.put("typed", prop("boolean", "Clear the field and type the text key by key, for fields that react only "
                 + "to typed input"));
-        setText.put("sensitive", prop("boolean", "Secret text; a recording stores ${password} instead"));
+        setText.put("sensitive", prop("boolean", "Secret text; a recording stores ${password} and exception reports mask it"));
         t.add(tool("swing_set_text", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("setText", a, base),
                 "Replace the text of a text component and send KEY_RELEASED, so key listeners that validate run. Use "
@@ -310,7 +310,7 @@ final class ToolCatalog {
         Map<String, Object> type = actionProps("Text component");
         type.put("text", prop("string", "Text to type"));
         type.put("commit", commitProp());
-        type.put("sensitive", prop("boolean", "Secret text; a recording stores ${password} instead"));
+        type.put("sensitive", prop("boolean", "Secret text; a recording stores ${password} and exception reports mask it"));
         t.add(tool("swing_type", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("type", a, base),
                 "Type text key by key at the end of a text component. Use commit for apps that take the value only on "

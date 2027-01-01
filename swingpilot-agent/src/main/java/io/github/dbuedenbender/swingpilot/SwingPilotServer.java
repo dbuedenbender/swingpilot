@@ -213,6 +213,7 @@ public final class SwingPilotServer {
             Policy.setDangerousAllowed(dangerous);
             Policy.setStrictSelectors(strict);
             instance.startAsDaemon();
+            UncaughtExceptions.install();
             final int bound = instance.server.getAddress().getPort();
             final String boundToken = instance.token;
             final boolean hasTokenFile = instance.tokenFile;
@@ -246,6 +247,7 @@ public final class SwingPilotServer {
                 instance.server.stop(0);
                 instance.executor.shutdownNow();
             }
+            UncaughtExceptions.uninstall();
             instance = null;
             Policy.setStrictSelectors(null);
             System.err.println("[swingpilot] could not start on port " + port + ": "
@@ -300,6 +302,7 @@ public final class SwingPilotServer {
             }
             instance.server.stop(0);
             instance.executor.shutdownNow();
+            UncaughtExceptions.uninstall();
             instance = null;
             Policy.setStrictSelectors(null);
             PendingActions.clear();
@@ -324,6 +327,7 @@ public final class SwingPilotServer {
     private void handle(HttpExchange ex) {
         requests.incrementAndGet();
         String requestPath = ex.getRequestURI().getPath();
+        boolean actionAnswer = ACTION_ROUTES.containsKey(requestPath);
         try {
             if (!fromLoopbackClient(ex) || !authorized(ex)) {
                 return;
@@ -433,6 +437,7 @@ public final class SwingPilotServer {
                 }
                 case "/exec": {
                     Operations.Operation op = Operations.get(Params.req(p, "op"));
+                    actionAnswer = true;
                     if (op.kind != Operations.Kind.READ) {
                         requirePost(ex);
                     }
@@ -455,16 +460,16 @@ public final class SwingPilotServer {
         } catch (SwingPilotException e) {
             lastErrorCode = e.code;
             audit.error(requestPath, e.code);
-            sendError(ex, e.status, e.code, e.getMessage(), e.details);
+            sendError(ex, e.status, e.code, e.getMessage(), e.details, actionAnswer);
         } catch (NumberFormatException e) {
             lastErrorCode = Codes.INVALID_NUMBER;
             audit.error(requestPath, Codes.INVALID_NUMBER);
-            sendError(ex, 400, Codes.INVALID_NUMBER, "invalid number: " + e.getMessage(), null);
+            sendError(ex, 400, Codes.INVALID_NUMBER, "invalid number: " + e.getMessage(), null, actionAnswer);
         } catch (Exception | LinkageError | StackOverflowError e) {
             // an Error would otherwise close the connection without any response
             lastErrorCode = Codes.INTERNAL_ERROR;
             audit.error(requestPath, Codes.INTERNAL_ERROR);
-            sendError(ex, 500, Codes.INTERNAL_ERROR, e.toString(), null);
+            sendError(ex, 500, Codes.INTERNAL_ERROR, e.toString(), null, actionAnswer);
         } finally {
             ex.close();
         }
@@ -578,9 +583,14 @@ public final class SwingPilotServer {
     }
 
     /** Sends an error response unless the headers were already sent (e.g. a screenshot failed while streaming). */
-    private static void sendError(HttpExchange ex, int status, String code, String message, Map<String, Object> details) {
+    private static void sendError(HttpExchange ex, int status, String code, String message, Map<String, Object> details,
+            boolean actionAnswer) {
         try {
-            sendJson(ex, status, error(code, message, details));
+            Map<String, Object> body = error(code, message, details);
+            if (actionAnswer) {
+                body = UncaughtExceptions.attach(body);
+            }
+            sendJson(ex, status, body);
         } catch (IOException | RuntimeException ignored) {
             // response already started, nothing left to report
         }

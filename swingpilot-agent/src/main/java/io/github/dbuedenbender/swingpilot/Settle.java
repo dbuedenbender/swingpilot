@@ -38,6 +38,11 @@ final class Settle {
     }
 
     static Map<String, Object> apply(Operations.Operation op, Map<String, String> p) {
+        rememberSensitive(p);
+        return UncaughtExceptions.attach(run(op, p));
+    }
+
+    private static Map<String, Object> run(Operations.Operation op, Map<String, String> p) {
         int settleMs = op.kind == Operations.Kind.WRITE ? Params.intParam(p, "settleMs", 0, 0, MAX_SETTLE_MS) : 0;
         if (settleMs == 0) {
             return op.handler.apply(p);
@@ -58,6 +63,15 @@ final class Settle {
                 return WindowInfo.modalDialogs(before);
             }
         });
+    }
+
+    /** Values marked sensitive in a request must not appear in an uncaught exception report later. */
+    private static void rememberSensitive(Map<String, String> p) {
+        String flag = p.get("sensitive");
+        if (flag != null && "true".equalsIgnoreCase(flag.trim())) {
+            UncaughtExceptions.rememberSensitive(p.get("text"));
+            UncaughtExceptions.rememberSensitive(p.get("value"));
+        }
     }
 
     static Map<String, Object> waitForDialogs(Map<String, Object> result, int settleMs,

@@ -37,6 +37,11 @@
 
 ### New
 
+- The endpoint wraps the JVM's default uncaught exception handler while it runs and passes every exception on to the
+  original handler, which is restored on `stop()`. Exceptions from listeners, `invokeLater` or worker threads are
+  reported in the next action answer as `uncaughtExceptions`, with type, message and a short stack trace (at most 20
+  exceptions, 8 stack frames each). Each exception appears once. Values passed with `sensitive=true` and text typed
+  into a `JPasswordField` are masked as `***` in the report.
 - Actions wait before they run until the target exists, is visible and enabled and no modal dialog or visible glass
   pane blocks it. `waitMs` per call (0 to 10000, default 2000) limits the wait, which runs on the HTTP worker thread
   and never blocks the event dispatch thread. On timeout the action has not run and the answer reports the reason

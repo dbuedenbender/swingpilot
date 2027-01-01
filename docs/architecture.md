@@ -31,7 +31,7 @@ filter copies only `internal/**` and leaves the endpoint out. If this contract g
 | Lifecycle / HTTP | `SwingPilotAgent`, `SwingPilotServer` |
 | Configuration | `Config`, `Params` |
 | Dispatch | `Operations` (single registry for `/exec` and direct endpoints) |
-| EDT | `Edt` (timeouts, pending answers), `EdtTask` (runs or is cancelled, never both), `PendingActions`, `Settle` |
+| EDT | `Edt` (timeouts, pending answers), `EdtTask` (runs or is cancelled, never both), `PendingActions`, `Settle`, `UncaughtExceptions` |
 | Selectors | `Selectors`, `VisibleText` (HTML captions), `InferredLabel`, `ComponentRegistry` (`uid`) |
 | Read model | `NodeInfo`, `TreeInfo`, `CellText`, `WindowInfo`, `Screenshots` |
 | Actions | `Actions`, `InputOps`, `MenuOps`, `TableOps`, `WindowOps` |
