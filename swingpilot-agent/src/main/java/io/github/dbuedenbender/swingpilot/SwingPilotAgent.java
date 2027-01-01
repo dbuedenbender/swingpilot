@@ -45,10 +45,12 @@ public final class SwingPilotAgent {
     }
 
     public static void premain(String args, Instrumentation inst) {
+        JdkAccess.install(inst);
         start(args);
     }
 
     public static void agentmain(String args, Instrumentation inst) {
+        JdkAccess.install(inst);
         start(args);
     }
 

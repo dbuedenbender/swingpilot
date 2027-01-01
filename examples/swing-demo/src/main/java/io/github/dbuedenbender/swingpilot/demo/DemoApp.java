@@ -16,9 +16,14 @@
 package io.github.dbuedenbender.swingpilot.demo;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Point;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.datatransfer.StringSelection;
+import java.awt.datatransfer.Transferable;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
@@ -26,6 +31,8 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 import javax.swing.BorderFactory;
+import javax.swing.DefaultListModel;
+import javax.swing.DropMode;
 import javax.swing.InputVerifier;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -35,6 +42,7 @@ import javax.swing.JFormattedTextField;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
+import javax.swing.JList;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
@@ -49,7 +57,9 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JTree;
 import javax.swing.KeyStroke;
+import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
+import javax.swing.TransferHandler;
 import javax.swing.text.NumberFormatter;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -91,6 +101,7 @@ public final class DemoApp {
         tabs.addTab("Posting", postingPanel(status));
         tabs.addTab("Focus", focusPanel(status));
         tabs.addTab("Security", securityPanel(status));
+        tabs.addTab("Drag", dragPanel(status));
 
         frame.setJMenuBar(menuBar(frame, status));
         frame.getContentPane().add(tabs, BorderLayout.CENTER);
@@ -373,5 +384,182 @@ public final class DemoApp {
             }
         });
         return button;
+    }
+
+    /**
+     * Fixtures for the TransferHandler drag tests: a drag-enabled list with a copy/move handler, a target that
+     * accepts text and shows the drop point and action, a target that rejects every drop, and a reset button.
+     */
+    private static JPanel dragPanel(final JLabel status) {
+        final DefaultListModel<String> sourceModel = new DefaultListModel<>();
+        sourceModel.addElement("Alpha");
+        sourceModel.addElement("Beta");
+        sourceModel.addElement("Gamma");
+        final JList<String> source = new JList<>(sourceModel);
+        source.setName("dragSource");
+        source.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        source.setVisibleRowCount(3);
+        source.setDragEnabled(true);
+        source.setDropMode(DropMode.ON);
+        source.setSelectedIndex(0);
+
+        final JLabel dropResult = new JLabel("No drops");
+        dropResult.setName("dragDropResult");
+        dropResult.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+        final JPanel target = new JPanel(new BorderLayout());
+        target.setName("dragDropTarget");
+        target.setBorder(BorderFactory.createTitledBorder("Drop here"));
+        target.setPreferredSize(new Dimension(190, 90));
+        target.add(dropResult, BorderLayout.NORTH);
+        target.setTransferHandler(new DropTargetHandler(dropResult));
+
+        final JLabel rejectResult = new JLabel("Reject target ready");
+        rejectResult.setName("dragRejectResult");
+        rejectResult.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+        final JPanel reject = new JPanel(new BorderLayout());
+        reject.setName("dragRejectTarget");
+        reject.setBorder(BorderFactory.createTitledBorder("Reject drops"));
+        reject.setPreferredSize(new Dimension(190, 70));
+        reject.add(rejectResult, BorderLayout.CENTER);
+        reject.setTransferHandler(new RejectTransferHandler());
+
+        source.setTransferHandler(new SourceListHandler(sourceModel, status));
+
+        JScrollPane sourceScroll = new JScrollPane(source);
+        sourceScroll.setPreferredSize(new Dimension(170, 100));
+
+        JButton reset = new JButton("Reset drag");
+        reset.setName("dragResetButton");
+        reset.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                sourceModel.clear();
+                sourceModel.addElement("Alpha");
+                sourceModel.addElement("Beta");
+                sourceModel.addElement("Gamma");
+                source.setSelectedIndex(0);
+                dropResult.setText("No drops");
+                rejectResult.setText("Reject target ready");
+                status.setText("Ready");
+            }
+        });
+
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setName("dragPanel");
+        GridBagConstraints c = new GridBagConstraints();
+        c.insets = new Insets(4, 8, 4, 8);
+        c.anchor = GridBagConstraints.NORTHWEST;
+        c.gridx = 0;
+        c.gridy = 0;
+        panel.add(sourceScroll, c);
+        c.gridx = 1;
+        panel.add(target, c);
+        c.gridx = 1;
+        c.gridy = 1;
+        panel.add(reject, c);
+        c.gridx = 0;
+        c.gridy = 2;
+        panel.add(reset, c);
+        c.gridx = 0;
+        c.gridy = 3;
+        c.gridwidth = 2;
+        panel.add(new JLabel("Drag Alpha to a target or the reject target."), c);
+        return panel;
+    }
+
+    private static String actionLabel(int action) {
+        switch (action) {
+            case TransferHandler.COPY:
+                return "COPY";
+            case TransferHandler.MOVE:
+                return "MOVE";
+            default:
+                return "NONE";
+        }
+    }
+
+    private static String transferredText(Transferable data) {
+        if (data == null) {
+            return null;
+        }
+        try {
+            if (data.isDataFlavorSupported(DataFlavor.stringFlavor)) {
+                return String.valueOf(data.getTransferData(DataFlavor.stringFlavor));
+            }
+        } catch (Exception e) {
+            return null;
+        }
+        return null;
+    }
+
+    private static final class SourceListHandler extends TransferHandler {
+        private static final long serialVersionUID = 1L;
+        private final DefaultListModel<String> model;
+        private final JLabel status;
+
+        SourceListHandler(DefaultListModel<String> model, JLabel status) {
+            this.model = model;
+            this.status = status;
+        }
+
+        @Override
+        public int getSourceActions(JComponent c) {
+            return COPY_OR_MOVE;
+        }
+
+        @Override
+        protected Transferable createTransferable(JComponent c) {
+            Object value = ((JList<?>) c).getSelectedValue();
+            return value == null ? null : new StringSelection(String.valueOf(value));
+        }
+
+        @Override
+        protected void exportDone(JComponent source, Transferable data, int action) {
+            String value = transferredText(data);
+            if (action == MOVE && value != null) {
+                model.removeElement(value);
+            }
+            status.setText("Export " + (value == null ? "-" : value) + " " + actionLabel(action));
+        }
+    }
+
+    private static final class DropTargetHandler extends TransferHandler {
+        private static final long serialVersionUID = 1L;
+        private final JLabel result;
+
+        DropTargetHandler(JLabel result) {
+            this.result = result;
+        }
+
+        @Override
+        public boolean canImport(TransferSupport support) {
+            return support.isDataFlavorSupported(DataFlavor.stringFlavor);
+        }
+
+        @Override
+        public boolean importData(TransferSupport support) {
+            if (!canImport(support)) {
+                return false;
+            }
+            try {
+                Object value = support.getTransferable().getTransferData(DataFlavor.stringFlavor);
+                TransferHandler.DropLocation location = support.getDropLocation();
+                Point point = location == null ? new Point(-1, -1) : location.getDropPoint();
+                result.setText(value + " @ " + point.x + "," + point.y + " ("
+                        + actionLabel(support.getDropAction()) + ")");
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+    }
+
+    private static final class RejectTransferHandler extends TransferHandler {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public boolean canImport(TransferSupport support) {
+            return false;
+        }
     }
 }

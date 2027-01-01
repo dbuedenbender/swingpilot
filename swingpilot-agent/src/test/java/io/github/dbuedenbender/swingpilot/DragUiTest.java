@@ -40,7 +40,6 @@ import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTree;
 import javax.swing.SwingConstants;
-import javax.swing.TransferHandler;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.tree.DefaultMutableTreeNode;
 
@@ -269,44 +268,6 @@ public class DragUiTest {
         assertEquals("done", node.get("status"));
         Map<?, ?> list = drag("source=dragTable&row=0&target=dragTable&targetRow=1&dx=4");
         assertEquals("done", list.get("status"));
-    }
-
-    @Test
-    public void dragEnabledSourceIsRejectedWithoutEvents() throws Exception {
-        final JFrame[] holder = new JFrame[1];
-        final JTable[] nativeTable = new JTable[1];
-        EventQueue.invokeAndWait(new Runnable() {
-            @Override
-            public void run() {
-                JFrame f = new JFrame("Native Drag Test");
-                JTable t = new JTable(new DefaultTableModel(
-                        new Object[][]{{"a", "1"}, {"b", "2"}}, new Object[]{"Name", "Value"}));
-                t.setName("nativeTable");
-                t.setDragEnabled(true);
-                t.setTransferHandler(new TransferHandler("text"));
-                f.getContentPane().add(new JScrollPane(t));
-                f.setSize(320, 180);
-                f.setVisible(true);
-                f.validate();
-                holder[0] = f;
-                nativeTable[0] = t;
-            }
-        });
-        try {
-            RawHttp r = RawHttp.post("/drag", "source=nativeTable&row=0&dx=30&waitMs=0",
-                    "X-SwingPilot-Client: test");
-            assertTrue(r.toString(), r.hasCode("NATIVE_DRAG"));
-            assertTrue(r.toString(), r.body.contains("native") || r.body.contains("NATIVE_DRAG"));
-            assertTrue(r.toString(), r.body.contains("\"executed\":false"));
-            assertEquals(-1, Edt.query(new Callable<Integer>() {
-                @Override
-                public Integer call() {
-                    return Integer.valueOf(nativeTable[0].getSelectedRow());
-                }
-            }).intValue());
-        } finally {
-            dispose(holder[0]);
-        }
     }
 
     @Test

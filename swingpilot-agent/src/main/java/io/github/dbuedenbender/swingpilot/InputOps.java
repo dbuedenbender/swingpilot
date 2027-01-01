@@ -700,9 +700,10 @@ final class InputOps {
      * Drags inside the JVM: press, several drag steps and release are dispatched to the window, so AWT picks the
      * receivers like a real mouse and the drag works while the window is in the background. Source and target can
      * be selectors, with optional row, tree node, column header or pixel offsets. The answer reports the state
-     * before and after (slider value, divider location, table column widths and order). Exception: drag-enabled
-     * sources with a {@code TransferHandler} start the platform drag and drop, which needs the real mouse; they
-     * are rejected with {@code NATIVE_DRAG}.
+     * before and after (slider value, divider location, table column widths and order). Drag-enabled sources with
+     * a {@code TransferHandler} use their transfer code automatically: the source creates the data, the target's
+     * drop target receives enter, over and drop events at the real position, and {@code exportDone} runs with
+     * the performed action or {@code NONE} after a rejected drop.
      */
     static Map<String, Object> drag(final Map<String, String> p) {
         final String sourceSel = firstParam(p, "source", "selector");
@@ -717,6 +718,10 @@ final class InputOps {
         final String mode = p.get("mode") == null ? "user" : p.get("mode").trim().toLowerCase(Locale.ROOT);
         if (!mode.equals("user") && !mode.equals("window")) {
             throw new SwingPilotException(400, Codes.INVALID_VALUE, "drag mode must be user");
+        }
+        final String actionRaw = firstParam(p, "action", "dropAction");
+        if (!Config.isBlank(actionRaw)) {
+            TransferDrag.parseAction(actionRaw);
         }
         final int button = button(p.get("button"));
         final int modifiers = modifiers(p.get("modifiers"));
@@ -761,7 +766,6 @@ final class InputOps {
                 DragPoint from = dragPoint(source.component, p, true);
                 Point start = userPoint(from.anchor, from.x, from.y, w);
                 Component sourceTop = SwingUtilities.getDeepestComponentAt(w, start.x, start.y);
-                checkNativeDrag(sourceTop, sourceSel);
 
                 Point end;
                 if (target != null) {
@@ -803,26 +807,34 @@ final class InputOps {
                     DenyList.checkDenied("drag point " + x + "," + y, SwingUtilities.getDeepestComponentAt(w, x, y));
                     DenyList.checkDenied("drag point " + x + "," + y, DenyList.mouseReceiver(w, x, y));
                 }
-                moveFocus(from.anchor, sourceTop, w);
-                leavePreviousWindow(w);
+                Component transferSource = findTransferSource(sourceTop);
                 Map<String, Object> before = dragState(source.component);
-                int mask = modifiers | buttonMask(button);
-                long now = System.currentTimeMillis();
-                dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_ENTERED, now, modifiers, start.x, start.y, 0,
-                        false, MouseEvent.NOBUTTON));
-                dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_MOVED, now, modifiers, start.x, start.y, 0,
-                        false, MouseEvent.NOBUTTON));
-                dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_PRESSED, now, mask, start.x, start.y, 1, false,
-                        button));
-                for (int i = 1; i <= steps; i++) {
-                    int x = (int) Math.round(start.x + (end.x - start.x) * (double) i / steps);
-                    int y = (int) Math.round(start.y + (end.y - start.y) * (double) i / steps);
-                    dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_DRAGGED, now + i, mask, x, y, 0, false,
-                            MouseEvent.NOBUTTON));
+                Map<String, Object> transfer = null;
+                if (transferSource != null) {
+                    transfer = TransferDrag.drag(p, source.component,
+                            target == null ? null : target.component, (JComponent) transferSource, w, start,
+                            end, steps);
+                } else {
+                    moveFocus(from.anchor, sourceTop, w);
+                    leavePreviousWindow(w);
+                    int mask = modifiers | buttonMask(button);
+                    long now = System.currentTimeMillis();
+                    dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_ENTERED, now, modifiers, start.x, start.y, 0,
+                            false, MouseEvent.NOBUTTON));
+                    dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_MOVED, now, modifiers, start.x, start.y, 0,
+                            false, MouseEvent.NOBUTTON));
+                    dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_PRESSED, now, mask, start.x, start.y, 1,
+                            false, button));
+                    for (int i = 1; i <= steps; i++) {
+                        int x = (int) Math.round(start.x + (end.x - start.x) * (double) i / steps);
+                        int y = (int) Math.round(start.y + (end.y - start.y) * (double) i / steps);
+                        dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_DRAGGED, now + i, mask, x, y, 0, false,
+                                MouseEvent.NOBUTTON));
+                    }
+                    dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_RELEASED, now + steps + 1, modifiers, end.x,
+                            end.y, 1, false, button));
+                    rememberUserMouse(w, end);
                 }
-                dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_RELEASED, now + steps + 1, modifiers, end.x,
-                        end.y, 1, false, button));
-                rememberUserMouse(w, end);
                 Map<String, Object> after = dragState(source.component);
                 Map<String, Object> result = new LinkedHashMap<>();
                 result.put("status", "done");
@@ -841,6 +853,9 @@ final class InputOps {
                 result.put("steps", steps);
                 result.put("from", pointInfo(start));
                 result.put("to", pointInfo(end));
+                if (transfer != null) {
+                    result.putAll(transfer);
+                }
                 source.warn(result);
                 return result;
             }
@@ -854,24 +869,18 @@ final class InputOps {
         return m;
     }
 
-    /** Rejects a source that Swing would turn into a native drag and drop, which cannot run in the background. */
-    private static void checkNativeDrag(Component top, String sourceSelector) {
+    /** The drag-enabled component under the press with a TransferHandler, or null for the mouse drag path. */
+    private static Component findTransferSource(Component top) {
         for (Component n = top; n != null; n = n.getParent()) {
             if (!(n instanceof JComponent)) {
                 continue;
             }
             JComponent jc = (JComponent) n;
             if (dragEnabled(jc) && jc.getTransferHandler() != null) {
-                Map<String, Object> details = new LinkedHashMap<>();
-                details.put("executed", false);
-                details.put("hint", "swing_drag only sends mouse events inside the JVM. A drag-enabled source starts "
-                        + "the platform drag and drop, which needs the real mouse; use swing_robot_drag for it.");
-                throw new SwingPilotException(409, Codes.NATIVE_DRAG,
-                        "Source '" + sourceSelector + "' is drag-enabled and would start a native drag and drop ("
-                                + Selectors.typeName(jc) + "). Use swing_robot_drag for native drag and drop.",
-                        details);
+                return jc;
             }
         }
+        return null;
     }
 
     /** JVM's getDragEnabled is on JTable, JList, JTree and JTextComponent, not on JComponent; ask by reflection. */
@@ -1123,6 +1132,15 @@ final class InputOps {
             m.put("value", bar.getValue());
             m.put("min", bar.getMinimum());
             m.put("max", bar.getMaximum());
+        } else if (target instanceof JList) {
+            JList<?> list = (JList<?>) target;
+            List<String> items = new ArrayList<>();
+            for (int i = 0; i < list.getModel().getSize(); i++) {
+                items.add(CellText.listText(list, i));
+            }
+            m.put("items", items);
+            m.put("rowCount", list.getModel().getSize());
+            m.put("selectedIndex", list.getSelectedIndex());
         } else {
             Object value = NodeInfo.value(target);
             if (value != null) {

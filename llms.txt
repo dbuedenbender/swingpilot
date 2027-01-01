@@ -51,7 +51,8 @@ they move the focus first so `InputVerifier`s and focus listeners run before the
 into view, and check the deny list against the actual receiver (including parents, popups, glass panes and layered
 panes), as do robot clicks and drag points. `swing_drag` drags in-JVM without the real mouse (slider, split pane
 divider or table column header, source/target selectors plus row, tree node, column header or pixel offset), works
-in a background window, reports before/after values and rejects drag-enabled sources with `NATIVE_DRAG`.
+in a background window, reports before/after values, and runs drag-enabled sources through their TransferHandler
+(`action=copy` or `move`, real drop position, accepted/rejected result and exportDone).
 
 ## Docs
 
