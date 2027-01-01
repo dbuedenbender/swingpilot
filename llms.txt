@@ -55,6 +55,8 @@ in a background window, reports before/after values, and runs drag-enabled sourc
 (`action=copy` or `move`, real drop position, accepted/rejected result and exportDone). Lists, tables and trees are
 drop targets addressed by content (`sourceValue`/`targetValue`, `targetRow=Column=Value`, `targetNode=Root > Folder`)
 with `targetPosition=on`, `before`, `after` or `between`; the target position is scrolled into view before the drop.
+`files` (a list of local paths) drops files as `javaFileListFlavor`; missing files are rejected before the drop and
+paths outside the application working directory (also through symbolic links) require `dangerous=true`.
 
 ## Docs
 

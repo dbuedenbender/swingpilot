@@ -27,8 +27,10 @@ import java.awt.datatransfer.Transferable;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
+import java.io.File;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.util.List;
 import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
@@ -104,6 +106,7 @@ public final class DemoApp {
         tabs.addTab("Security", securityPanel(status));
         tabs.addTab("Drag", dragPanel(status));
         tabs.addTab("Drop targets", dropTargetPanel(status));
+        tabs.addTab("File drop", fileDropPanel(status));
 
         frame.setJMenuBar(menuBar(frame, status));
         frame.getContentPane().add(tabs, BorderLayout.CENTER);
@@ -590,6 +593,43 @@ public final class DemoApp {
         return panel;
     }
 
+    /** A drop target that accepts local files as javaFileListFlavor for the file drop tests. */
+    private static JPanel fileDropPanel(final JLabel status) {
+        final JLabel dropResult = new JLabel("No files");
+        dropResult.setName("fileDropResult");
+        dropResult.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+        JPanel target = new JPanel(new BorderLayout());
+        target.setName("fileDropTarget");
+        target.setBorder(BorderFactory.createTitledBorder("Drop files here"));
+        target.setPreferredSize(new Dimension(300, 100));
+        target.add(dropResult, BorderLayout.CENTER);
+        target.setTransferHandler(new FileDropHandler(dropResult, status));
+
+        JButton reset = new JButton("Reset files");
+        reset.setName("fileDropResetButton");
+        reset.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                dropResult.setText("No files");
+                status.setText("Ready");
+            }
+        });
+
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setName("fileDropPanel");
+        GridBagConstraints c = new GridBagConstraints();
+        c.insets = new Insets(4, 8, 4, 8);
+        c.anchor = GridBagConstraints.NORTHWEST;
+        c.gridx = 0;
+        c.gridy = 0;
+        panel.add(target, c);
+        c.gridy = 1;
+        panel.add(reset, c);
+        c.gridy = 2;
+        panel.add(new JLabel("Drop one or several files from the source list on the target."), c);
+        return panel;
+    }
+
     private static String actionLabel(int action) {
         switch (action) {
             case TransferHandler.COPY:
@@ -613,6 +653,55 @@ public final class DemoApp {
             return null;
         }
         return null;
+    }
+
+    private static final class FileDropHandler extends TransferHandler {
+        private static final long serialVersionUID = 1L;
+        private final JLabel result;
+        private final JLabel status;
+
+        FileDropHandler(JLabel result, JLabel status) {
+            this.result = result;
+            this.status = status;
+        }
+
+        @Override
+        public boolean canImport(TransferSupport support) {
+            return support.isDataFlavorSupported(DataFlavor.javaFileListFlavor);
+        }
+
+        @Override
+        public boolean importData(TransferSupport support) {
+            if (!canImport(support)) {
+                return false;
+            }
+            try {
+                Object data = support.getTransferable().getTransferData(DataFlavor.javaFileListFlavor);
+                if (!(data instanceof List)) {
+                    return false;
+                }
+                StringBuilder names = new StringBuilder();
+                int count = 0;
+                for (Object item : (List<?>) data) {
+                    if (!(item instanceof File)) {
+                        continue;
+                    }
+                    if (count > 0) {
+                        names.append(", ");
+                    }
+                    names.append(((File) item).getName());
+                    count++;
+                }
+                if (count == 0) {
+                    return false;
+                }
+                result.setText(count + " file(s): " + names);
+                status.setText("Dropped " + count + " file(s)");
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
     }
 
     private static final class SourceListHandler extends TransferHandler {

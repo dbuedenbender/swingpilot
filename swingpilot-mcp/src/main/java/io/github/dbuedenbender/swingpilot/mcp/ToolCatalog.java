@@ -311,13 +311,17 @@ final class ToolCatalog {
                 "dx", "integer", "Offset X",
                 "dy", "integer", "Offset Y",
                 "steps", "integer", "Steps");
+        Map<String, Object> files = new LinkedHashMap<>();
+        files.put("type", "array");
+        files.put("items", Map.of("type", "string"));
+        files.put("description", "Drop files (javaFileListFlavor)");
+        drag.put("files", files);
         drag.put("action", prop("string", "copy (default)/move"));
         drag.put("waitMs", waitProp());
         t.add(tool("swing_drag", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("drag", a, base),
-                "Drag in-JVM (background): slider, divider, column; TransferHandler copy/move; list/table/tree drop "
-                + "targets by content, on or between.",
-                drag, "source"));
+                "Drag in-JVM: slider, divider; TransferHandler copy/move; list/table/tree drops; files=paths.",
+                drag));
 
         Map<String, Object> setText = actionProps("Text field, text area, password field or editable combo box");
         setText.put("text", prop("string", "New text"));

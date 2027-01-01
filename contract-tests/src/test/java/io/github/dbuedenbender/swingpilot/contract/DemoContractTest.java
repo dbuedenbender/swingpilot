@@ -20,6 +20,11 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -377,6 +382,80 @@ class DemoContractTest {
         }
         assertTrue(firstIndex >= 0 && secondIndex >= 0 && firstIndex < secondIndex,
                 "tree " + items + " should have " + first + " before " + second);
+    }
+
+    // ---------------------------------------------------------------- file drop
+
+    @Test
+    void fileDropAcceptsFilesInTheWorkingDirectoryAndRejectsOthers() throws Exception {
+        t.ok("/select", "selector=tabs&value=" + q("File drop"));
+        List<Path> cleanup = new ArrayList<>();
+        try {
+            t.ok("/click", "selector=fileDropResetButton");
+            Path dir = Files.createTempDirectory(Paths.get("").toAbsolutePath(), "swingpilot-file-drop-");
+            cleanup.add(dir);
+            Path one = dir.resolve("one.txt");
+            Path two = dir.resolve("two.txt");
+            Files.write(one, "one".getBytes(StandardCharsets.UTF_8));
+            Files.write(two, "two".getBytes(StandardCharsets.UTF_8));
+            cleanup.add(one);
+            cleanup.add(two);
+
+            String singleForm = "files=" + q(Json.write(List.of(one.toString()))) + "&target=fileDropTarget";
+            Map<?, ?> single = t.ok("/drag", singleForm);
+            assertEquals(Boolean.TRUE, single.get("transfer"));
+            assertEquals(Boolean.TRUE, single.get("accepted"));
+            assertEquals("copy", single.get("action"));
+            assertEquals(1, ((List<?>) single.get("files")).size());
+            assertEquals("1 file(s): one.txt",
+                    ((Map<?, ?>) t.read("/node?selector=fileDropResult")).get("text"));
+
+            Map<?, ?> several = t.ok("/drag", "files=" + q(Json.write(List.of(one.toString(), two.toString())))
+                    + "&target=fileDropTarget");
+            assertEquals(Boolean.TRUE, several.get("accepted"));
+            assertEquals(2, ((List<?>) several.get("files")).size());
+            assertEquals("2 file(s): one.txt, two.txt",
+                    ((Map<?, ?>) t.read("/node?selector=fileDropResult")).get("text"));
+            assertEquals("Dropped 2 file(s)", t.status());
+
+            Path missing = dir.resolve("missing.txt");
+            HttpResponse<String> notFound = t.post("/drag",
+                    "files=" + q(Json.write(List.of(missing.toString()))) + "&target=fileDropTarget");
+            assertError(notFound, 404, "FILE_NOT_FOUND");
+            assertEquals("2 file(s): one.txt, two.txt",
+                    ((Map<?, ?>) t.read("/node?selector=fileDropResult")).get("text"));
+
+            Path outsideDir = Files.createTempDirectory("swingpilot-contract-outside-");
+            cleanup.add(outsideDir);
+            Path outside = outsideDir.resolve("outside.txt");
+            Files.write(outside, "outside".getBytes(StandardCharsets.UTF_8));
+            cleanup.add(outside);
+            HttpResponse<String> blocked = t.post("/drag",
+                    "files=" + q(Json.write(List.of(outside.toString()))) + "&target=fileDropTarget");
+            assertError(blocked, 403, "DANGEROUS_DISABLED");
+
+            Path link = dir.resolve("link.txt");
+            try {
+                Files.createSymbolicLink(link, outside);
+                cleanup.add(link);
+                HttpResponse<String> viaLink = t.post("/drag",
+                        "files=" + q(Json.write(List.of(link.toString()))) + "&target=fileDropTarget");
+                assertError(viaLink, 403, "DANGEROUS_DISABLED");
+            } catch (UnsupportedOperationException | java.io.IOException | SecurityException ignored) {
+                // Windows without symlink privilege; the Linux contract job checks the link
+            }
+            assertEquals("2 file(s): one.txt, two.txt",
+                    ((Map<?, ?>) t.read("/node?selector=fileDropResult")).get("text"));
+        } finally {
+            for (int i = cleanup.size() - 1; i >= 0; i--) {
+                try {
+                    Files.deleteIfExists(cleanup.get(i));
+                } catch (java.io.IOException ignored) {
+                    // best effort cleanup of test files
+                }
+            }
+            t.ok("/select", "selector=tabs&index=0");
+        }
     }
 
     // ---------------------------------------------------------------- deny list
