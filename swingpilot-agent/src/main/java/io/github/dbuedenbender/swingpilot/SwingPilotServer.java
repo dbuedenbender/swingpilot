@@ -86,6 +86,7 @@ public final class SwingPilotServer {
     static {
         ACTION_ROUTES.put("/click", "click");
         ACTION_ROUTES.put("/hover", "hover");
+        ACTION_ROUTES.put("/drag", "drag");
         ACTION_ROUTES.put("/setText", "setText");
         ACTION_ROUTES.put("/type", "type");
         ACTION_ROUTES.put("/key", "pressKey");

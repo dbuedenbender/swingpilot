@@ -49,7 +49,9 @@ is opt-in with `SWINGPILOT_EXEC=true`. Table rows can be addressed by content (`
 they move the focus first so `InputVerifier`s and focus listeners run before the action (a refused focus change is
 `FOCUS_REJECTED` and names the field keeping the focus), reject covered targets (`NODE_COVERED`), scroll targets
 into view, and check the deny list against the actual receiver (including parents, popups, glass panes and layered
-panes), as do robot clicks and drag points.
+panes), as do robot clicks and drag points. `swing_drag` drags in-JVM without the real mouse (slider, split pane
+divider or table column header, source/target selectors plus row, tree node, column header or pixel offset), works
+in a background window, reports before/after values and rejects drag-enabled sources with `NATIVE_DRAG`.
 
 ## Docs
 

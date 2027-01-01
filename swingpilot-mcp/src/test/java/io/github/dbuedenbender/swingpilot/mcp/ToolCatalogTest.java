@@ -65,7 +65,7 @@ class ToolCatalogTest {
             assertEquals(e.kind == Kind.READ, annotations.get("readOnlyHint"), e.name);
             assertEquals(false, annotations.get("openWorldHint"));
         }
-        assertEquals(43, ToolCatalog.entries().size(), "tool count changed; update README and the profiles");
+        assertEquals(44, ToolCatalog.entries().size(), "tool count changed; update README and the profiles");
     }
 
     @Test
@@ -139,7 +139,7 @@ class ToolCatalogTest {
         assertTrue(names.containsAll(Set.of("swing_health", "swing_list_apps", "swing_connect_app", "swing_launch_app", "swing_stop_app", "swing_list_windows", "swing_wait_for_window", "swing_batch",
                 "swing_record_start", "swing_record_stop", "swing_replay", "swing_retry", "swing_get_view",
                 "swing_get_tree", "swing_get_node", "swing_find", "swing_screenshot", "swing_screenshot_diff",
-                "swing_assert", "swing_wait_for")),
+                "swing_assert", "swing_wait_for", "swing_drag")),
                 "default profile is missing everyday tools: " + names);
     }
 
@@ -209,7 +209,7 @@ class ToolCatalogTest {
 
     @Test
     void mutatingToolsAreRecorded() {
-        for (String tool : new String[]{"swing_click", "swing_set_text", "swing_type", "swing_select", "swing_set_value",
+        for (String tool : new String[]{"swing_click", "swing_drag", "swing_set_text", "swing_type", "swing_select", "swing_set_value",
                 "swing_set_checked", "swing_press_key", "swing_click_menu", "swing_context_menu", "swing_table",
                 "swing_window", "swing_exec"}) {
             assertTrue(ToolCatalog.isRecorded(tool), tool);

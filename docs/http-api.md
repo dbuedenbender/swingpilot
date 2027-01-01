@@ -23,7 +23,7 @@ then need `X-SwingPilot-Client: swingpilot-mcp`.
 
 Direct endpoints are aliases of `/exec`. They exist for clients that do not want to build an operation `op`:
 
-`/click`, `/hover`, `/setText`, `/type`, `/key`, `/select`, `/value`, `/expand`, `/check`, `/menu`,
+`/click`, `/drag`, `/hover`, `/setText`, `/type`, `/key`, `/select`, `/value`, `/expand`, `/check`, `/menu`,
 `/robotClick`, `/robotDrag`, plus the extended operations:
 
 ```
@@ -80,7 +80,7 @@ repeating it is safe. Without `executed: false`, assume that an action may have 
 ready after `waitMs` also answers with `executed: false` and the reason in `details.reason`.
 
 Codes are stable; see `Codes.java`. Common ones: `BAD_REQUEST`, `INVALID_SELECTOR`, `NODE_NOT_FOUND`,
-`NODE_AMBIGUOUS`, `STALE_UID`, `NODE_DENIED`, `NODE_COVERED`, `NODE_OFFSCREEN`, `READ_ONLY`,
+`NODE_AMBIGUOUS`, `STALE_UID`, `NODE_DENIED`, `NODE_COVERED`, `NODE_OFFSCREEN`, `NATIVE_DRAG`, `READ_ONLY`,
 `DANGEROUS_DISABLED`, `UNAUTHORIZED`, `EDT_TIMEOUT`, `ACTION_NOT_FOUND`, `HOST_REJECTED`, `ORIGIN_REJECTED`,
 `BODY_TOO_LARGE`, `UNKNOWN_ENDPOINT`, `INTERNAL_ERROR`.
 

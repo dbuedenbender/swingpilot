@@ -47,6 +47,12 @@
   and never blocks the event dispatch thread. On timeout the action has not run and the answer reports the reason
   with `details.executed=false`, naming a blocking modal dialog by its title or name. The MCP client includes
   `waitMs` in its write timeout so the answer is not lost. `swing_wait_for` is still available for other conditions.
+- `swing_drag` (operation `drag`, direct endpoint `/drag`) drags inside the JVM while the window is in the
+  background. Source and target are selectors (with row, tree node, column header or pixel offsets), and press,
+  several drag steps and release go through the window so AWT picks the receivers like a real mouse. It works on
+  sliders, split pane dividers and table column headers, checks coverage and the deny list on every drag point
+  before the first event, reports the state before and after (`value`, `dividerLocation`, column widths and order)
+  and rejects drag-enabled sources with `NATIVE_DRAG`; recorded plans keep the selectors and offsets.
 - `swing_click` and `swing_hover` accept `mode=user`: the events are dispatched to the window at the component's
   point, in the order a real mouse produces them (enter, move, press, release, click), so AWT picks the receiver.
   A click on a label reaches a clickable parent panel, table cells and spinner arrows get their events, and the
