@@ -36,7 +36,10 @@ application; see [Connecting your own application](#connect-your-own-application
 
 ## Connect your own application
 
-Both ways use the same `swingpilot-agent.jar` from the release package.
+Both ways use the same `swingpilot-agent.jar` from the release package. Loading the agent into an already running
+JVM through the Attach API is also tested for Java 7, 8 and 21; see
+[Attaching to a running JVM](compatibility.md#attaching-to-a-running-jvm) for the caveats and the OpenWebStart
+limit.
 
 **No code changes: Java agent.** Add the agent to the JVM options of the application; nothing else changes:
 

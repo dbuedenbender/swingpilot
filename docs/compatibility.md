@@ -11,6 +11,88 @@ supported but not continuously verified.
 | MCP server | 11+ | Uses `java.net.http` and `java.nio.file` |
 | Build | 11–19 | Enforced by `maven-enforcer-plugin`; JDK 20+ cannot compile for 7. With `-Pjdk11-toolchain` Maven may run on 20+ while the compiler uses a JDK 11 toolchain; see [Build with a JDK 11 toolchain](build-toolchain.md) |
 
+## Attaching to a running JVM
+
+The agent can be loaded into an application that was started without `-javaagent` through the JDK Attach API
+(`SwingPilotAgent.agentmain`). The matrix below was tested with `attach-tests/AttachAgent.java` (Java 11+
+single-file source) and the runners `attach-tests/run.ps1` / `attach-tests/run.sh`. Every cell started the demo
+without an agent, loaded `swingpilot-agent.jar` with `port=<free>,token=probe` and checked that `/health`
+answered `status: ok` and listed the `SwingPilot Demo` window.
+
+Tested on 2027-01-01:
+
+- Windows 11: attach clients Zulu JDK 11/21, Temurin JDK 17; target JVMs Zulu Java 7/8/21, Temurin Java 17
+  (sanity check).
+- Linux (CI): attach clients Temurin JDK 11/17/21; target JVMs Zulu Java 7/8 and Temurin Java 21.
+
+| Attach client | Target Java 7 | Target Java 8 | Target Java 21 |
+|---|---|---|---|
+| JDK 11 | works ¹ | works ¹ | works ² |
+| JDK 17 | works ¹ | works ¹ | works ² |
+| JDK 21 | works ¹ | works ¹ | works ² |
+
+All nine combinations are supported, with two caveats:
+
+1. **Java 7/8 targets:** the agent loads and the endpoint answers, but the Attach API call still throws. Java 7/8
+   answer a successful load with `0`, while JDK 9+ clients expect `return code: 0`, so `loadAgent` throws
+   `AgentLoadException: 0` (JDK 11/17) or `AgentLoadException: Failed to load agent library: 0` (JDK 21). Treat
+   only that exact message as success, and only after `/health` and `/windows` respond; every other exception is a
+   real failure. `attach-tests/AttachAgent.java` does this and prints a `NOTE`. Use `-javaagent` when a caller
+   cannot verify the endpoint.
+2. **Java 21 targets:** dynamic agent loading prints four `WARNING` lines on the target's stderr ("A Java agent has
+   been loaded dynamically ...", "Dynamic loading of agents will be disallowed by default in a future release").
+   It works; start the target with `-XX:+EnableDynamicAgentLoading` to suppress the warning and allow dynamic
+   loading explicitly. Without that option a future JDK may refuse dynamic agents by default (JEP 451). Use
+   `-javaagent` as the fallback. Tested with the option: no warnings.
+
+No JVM option is required for Java 7/8 targets, and none removes the Attach API exception described in ¹. In
+tests, pass the probe agent arguments as `port=8766,token=probe`; platform-specific `AttachProvider` warnings were
+not observed.
+
+### OpenWebStart
+
+Not supported. Tested on 2027-01-01 with OpenWebStart 1.15.0 on Windows 11 (JNLP, demo jar signed, acceptable
+JVM found through `ows.jvm.manager.customSearchLocation`, JNLP with `<security><all-permissions/></security>`),
+with target Java 8 and Java 21: OpenWebStart installs `JNLPSecurityManager`, which denies the attached agent's own
+code access to `swingpilot.readonly` (`AccessControlException: access denied ("java.util.PropertyPermission"
+"swingpilot.readonly" "read")`). The attach call therefore fails with `AgentLoadException: 102` on Java 8 and
+`AgentInitializationException: Agent JAR loaded but agent failed to initialize` on Java 21. Sandboxed JNLPs (no
+`<security>`) and signed all-permissions JNLPs behave the same; granting all permissions to the application does
+not grant them to the agent JAR. Passing `-javaagent` through `ows.jvmargs.for.<jnlp>` starts the endpoint before
+the security manager, but `/health` connections are reset once `JNLPSecurityManager` is active.
+
+Alternative for applications normally started through OpenWebStart: start the application JVM directly with
+`-javaagent:swingpilot-agent.jar=port=8766` (outside OpenWebStart), or use library mode in the application. See
+[Connect your own application](getting-started.md#connect-your-own-application).
+
+### Repeating the tests
+
+Needs a desktop session (or `xvfb-run` on Linux), JDK 11, 17 and 21 as attach clients, and Java 7, 8 and 21 as
+target JVMs. The runners build the jars unless skipped, start the demo without an agent, attach from each client,
+verify `/health` and clean up. They print a Markdown result table and exit non-zero if a combination fails.
+
+Windows:
+
+```powershell
+powershell -File attach-tests\run.ps1 `
+    -Attach "11=C:\jdk-11;17=C:\jdk-17;21=C:\jdk-21" `
+    -Target "7=C:\zulu7;8=C:\zulu8;21=C:\zulu21"
+```
+
+Linux (or Git Bash/macOS with a display):
+
+```sh
+bash attach-tests/run.sh \
+    --attach 11=/opt/jdk-11 --attach 17=/opt/jdk-17 --attach 21=/opt/jdk-21 \
+    --target 7=/opt/zulu7 --target 8=/opt/zulu8 --target 21=/opt/zulu21
+```
+
+Without explicit entries the runners read `JDK11_HOME`, `JDK17_HOME`, `JDK21_HOME` and `JAVA7_HOME`,
+`JAVA8_HOME`, `JAVA21_HOME` from the environment. Add `-TargetJvmArgs "-XX:+EnableDynamicAgentLoading"` (or
+`--target-jvm-args` on Linux) to check the Java 21 warning suppression; in Windows PowerShell call the script with
+`& attach-tests\run.ps1 -TargetJvmArgs "-XX:+EnableDynamicAgentLoading"` so the leading `-` stays a value. CI runs
+the same matrices in the `attach` job of `.github/workflows/build.yml` on Linux and Windows.
+
 ## Operating systems
 
 - Windows: tested. CI runs the unit tests without a display; the window tests need a desktop session and run

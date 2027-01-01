@@ -120,6 +120,114 @@ jobs:
           java -version
           xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B -Pjdk11-toolchain verify
 
+  attach:
+    # Attach API compatibility matrix (docs/compatibility.md): JDK 11/17/21 load the agent into the demo running
+    # without an agent on Java 7/8/21. Linux runs under xvfb-run; Windows uses the PowerShell runner.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: jdk11
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - id: jdk17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - id: jdk21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - id: java7
+        name: Install Java 7
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            URL="https://cdn.azul.com/zulu/bin/zulu7.56.0.11-ca-jdk7.0.352-win_x64.zip"
+            SHA256="a0255d1e29d4ab9d685b698217d9adca6a29b2e493608d4e73feda84e7759085"
+            ARCHIVE="$RUNNER_TEMP/java7.zip"
+            curl -fsSL -o "$ARCHIVE" "$URL"
+            echo "$SHA256  $ARCHIVE" | sha256sum -c -
+            mkdir -p "$RUNNER_TEMP/java7"
+            unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/java7"
+            JAVA="$(find "$RUNNER_TEMP/java7" -name java.exe | head -n 1)"
+            HOME_DIR="${JAVA%/bin/java.exe}"
+            echo "home=$(cygpath -w "$HOME_DIR")" >> "$GITHUB_OUTPUT"
+          else
+            URL="https://cdn.azul.com/zulu/bin/zulu7.56.0.11-ca-jdk7.0.352-linux_x64.tar.gz"
+            SHA256="8a7387c1ed151474301b6553c6046f865dc6c1e1890bcf106acc2780c55727c8"
+            ARCHIVE="$RUNNER_TEMP/java7.tar.gz"
+            curl -fsSL -o "$ARCHIVE" "$URL"
+            echo "$SHA256  $ARCHIVE" | sha256sum -c -
+            mkdir -p "$RUNNER_TEMP/java7"
+            tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP/java7"
+            JAVA="$(find "$RUNNER_TEMP/java7" -type f -name java | head -n 1)"
+            echo "home=${JAVA%/bin/java}" >> "$GITHUB_OUTPUT"
+          fi
+      - id: java8
+        name: Install Java 8
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            URL="https://cdn.azul.com/zulu/bin/zulu8.98.0.201-ca-jdk8.0.514-win_x64.zip"
+            SHA256="ab833a2af66a80e003dacc97c598eaa8fa1a54c2be441e661ef80214eba99a97"
+            ARCHIVE="$RUNNER_TEMP/java8.zip"
+            curl -fsSL -o "$ARCHIVE" "$URL"
+            echo "$SHA256  $ARCHIVE" | sha256sum -c -
+            mkdir -p "$RUNNER_TEMP/java8"
+            unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/java8"
+            JAVA="$(find "$RUNNER_TEMP/java8" -name java.exe | head -n 1)"
+            HOME_DIR="${JAVA%/bin/java.exe}"
+            echo "home=$(cygpath -w "$HOME_DIR")" >> "$GITHUB_OUTPUT"
+          else
+            URL="https://cdn.azul.com/zulu/bin/zulu8.98.0.201-ca-jdk8.0.514-linux_x64.tar.gz"
+            SHA256="16a4c55c3061ee41e94edb109f5aea1c55a2952d37e25e215d478b8347350860"
+            ARCHIVE="$RUNNER_TEMP/java8.tar.gz"
+            curl -fsSL -o "$ARCHIVE" "$URL"
+            echo "$SHA256  $ARCHIVE" | sha256sum -c -
+            mkdir -p "$RUNNER_TEMP/java8"
+            tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP/java8"
+            JAVA="$(find "$RUNNER_TEMP/java8" -type f -name java | head -n 1)"
+            echo "home=${JAVA%/bin/java}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build jars
+        shell: bash
+        env:
+          JAVA_HOME: ${{ steps.jdk11.outputs.path }}
+        run: |
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./mvnw -B -q -DskipTests package
+      - name: Attach matrix (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          JDK11_HOME: ${{ steps.jdk11.outputs.path }}
+          JDK17_HOME: ${{ steps.jdk17.outputs.path }}
+          JDK21_HOME: ${{ steps.jdk21.outputs.path }}
+          JAVA7_HOME: ${{ steps.java7.outputs.home }}
+          JAVA8_HOME: ${{ steps.java8.outputs.home }}
+          JAVA21_HOME: ${{ steps.jdk21.outputs.path }}
+        run: xvfb-run -a bash attach-tests/run.sh --skip-build
+      - name: Attach matrix (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          JDK11_HOME: ${{ steps.jdk11.outputs.path }}
+          JDK17_HOME: ${{ steps.jdk17.outputs.path }}
+          JDK21_HOME: ${{ steps.jdk21.outputs.path }}
+          JAVA7_HOME: ${{ steps.java7.outputs.home }}
+          JAVA8_HOME: ${{ steps.java8.outputs.home }}
+          JAVA21_HOME: ${{ steps.jdk21.outputs.path }}
+        run: ./attach-tests/run.ps1 -SkipBuild
+
   contract:
     # The demo runs on a real Java 7 JVM with the agent; the contract tests and the plan replays run from JDK 11.
     # actions/setup-java no longer serves Zulu 7, so the pinned Azul tarball is downloaded and checksum-verified.

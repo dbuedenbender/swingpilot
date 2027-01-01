@@ -59,6 +59,10 @@
 ### Documentation
 
 - The README covers the first safe start. The references moved to `docs/`.
+- Added an Attach API compatibility matrix and repeatable runners for JDK 11/17/21 attaching to the demo on Java
+  7/8/21 (`attach-tests/`, `docs/compatibility.md#attaching-to-a-running-jvm`), plus a Linux/Windows CI job. Java
+  7/8 targets report `AgentLoadException: 0` after a successful load, Java 21 warns unless started with
+  `-XX:+EnableDynamicAgentLoading`, and OpenWebStart's JNLP security manager blocks attached agents.
 
 ## 0.3.0 (2026-12-29)
 
