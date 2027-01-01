@@ -76,6 +76,7 @@ class DemoContractTest {
 
     @Test
     void passwordFieldsNeverShowTheirContent() throws Exception {
+        t.ok("/select", "selector=tabs&index=0");
         t.ok("/setText", "selector=" + q("label=Password") + "&text=" + q("s3cret!"));
         Map<?, ?> node = (Map<?, ?>) t.read("/node?selector=" + q("label=Password"));
         assertEquals("***", node.get("text"));
@@ -90,6 +91,7 @@ class DemoContractTest {
 
     @Test
     void ambiguousSelectorsAreResolvedWithNthAndWithin() throws Exception {
+        t.ok("/select", "selector=tabs&index=0");
         Map<?, ?> matches = (Map<?, ?>) t.read("/matches?selector=" + q("text=Save"));
         assertEquals(2L, matches.get("count"), "the Save button and the Save menu item");
         assertEquals("JButton", ((Map<?, ?>) t.read("/node?selector=" + q("text=Save"))).get("type"));
@@ -111,6 +113,7 @@ class DemoContractTest {
 
     @Test
     void errorsCarryStableCodes() throws Exception {
+        t.ok("/select", "selector=tabs&index=0");
         assertError(t.get("/node?selector=missing"), 404, "NODE_NOT_FOUND");
         assertError(t.get("/node?selector=" + q("#css")), 400, "INVALID_SELECTOR");
         assertError(t.get("/node"), 400, "INVALID_SELECTOR");
@@ -125,10 +128,25 @@ class DemoContractTest {
         assertError(t.post("/check", "selector=saveButton&checked=true"), 400, "UNSUPPORTED_NODE");
     }
 
+    @Test
+    void hiddenTargetsAreNotDrivenUntilTheTabIsSelected() throws Exception {
+        t.ok("/select", "selector=tabs&value=Orders");
+        try {
+            HttpResponse<String> hidden = t.post("/click", "selector=saveButton&waitMs=150");
+            assertError(hidden, 409, "NODE_HIDDEN");
+            assertTrue(hidden.body().contains("\"executed\":false"), hidden.body());
+            t.ok("/select", "selector=tabs&index=0");
+            t.ok("/click", "selector=saveButton");
+        } finally {
+            t.ok("/select", "selector=tabs&index=0");
+        }
+    }
+
     // ---------------------------------------------------------------- actions
 
     @Test
     void fillTheFormAndSave() throws Exception {
+        t.ok("/select", "selector=tabs&index=0");
         t.ok("/setText", "selector=nameField&text=Ada");
         t.ok("/select", "selector=countryCombo&value=Switzerland");
         t.ok("/check", "selector=newsletterCheck&checked=false");
@@ -142,6 +160,7 @@ class DemoContractTest {
 
     @Test
     void menuAndAccelerator() throws Exception {
+        t.ok("/select", "selector=tabs&index=0");
         t.ok("/menu", "path=" + q("File > Save"));
         assertEquals("Saved", t.status());
         t.ok("/setText", "selector=nameField&text=x");
@@ -164,18 +183,23 @@ class DemoContractTest {
 
     @Test
     void aPendingActionCanBeFollowedToItsEnd() throws Exception {
-        Map<?, ?> pending = t.ok("/click", "selector=openDialogButton");
-        assertEquals("pending", pending.get("status"));
-        String path = "/exec?op=actionStatus&id=" + q(String.valueOf(pending.get("actionId")));
-        assertEquals("RUNNING", ((Map<?, ?>) t.read(path)).get("state"));
-        Object window = ((Map<?, ?>) ((List<?>) pending.get("dialogs")).get(0)).get("window");
-        t.ok("/exec", "op=window&action=accept&window=" + window);
-        for (int i = 0; i < 100 && !"Dialog closed".equals(t.status()); i++) {
-            Thread.sleep(50);
+        t.ok("/select", "selector=tabs&value=Nested");
+        try {
+            Map<?, ?> pending = t.ok("/click", "selector=openDialogButton");
+            assertEquals("pending", pending.get("status"));
+            String path = "/exec?op=actionStatus&id=" + q(String.valueOf(pending.get("actionId")));
+            assertEquals("RUNNING", ((Map<?, ?>) t.read(path)).get("state"));
+            Object window = ((Map<?, ?>) ((List<?>) pending.get("dialogs")).get(0)).get("window");
+            t.ok("/exec", "op=window&action=accept&window=" + window);
+            for (int i = 0; i < 100 && !"Dialog closed".equals(t.status()); i++) {
+                Thread.sleep(50);
+            }
+            assertEquals("Dialog closed", t.status());
+            assertEquals("DONE", ((Map<?, ?>) t.read(path)).get("state"));
+            assertError(t.get("/exec?op=actionStatus&id=unknown"), 404, "ACTION_NOT_FOUND");
+        } finally {
+            t.ok("/select", "selector=tabs&index=0");
         }
-        assertEquals("Dialog closed", t.status());
-        assertEquals("DONE", ((Map<?, ?>) t.read(path)).get("state"));
-        assertError(t.get("/exec?op=actionStatus&id=unknown"), 404, "ACTION_NOT_FOUND");
     }
 
     // ---------------------------------------------------------------- focus before click
