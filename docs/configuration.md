@@ -57,8 +57,10 @@ The deny list takes names, types and the selectors `text=`, `tooltip=`, `title=`
 example `-Dswingpilot.deny=printButton,text=Delete all`. A denied component cannot be driven directly or through a
 child, its menu, the component that opens its context menu, its tab, its accelerator or mnemonic, ENTER on a
 denied default button, a mouse event in `mode=user` that reaches it through coordinates, a parent panel, a
-neighbouring component, a popup, a glass pane or a layered pane, a `swing_drag` source, target or drag point, or a
-robot click or drag point at its position (including points a drag passes over). This also covers keys that `swing_type` and the `commit`
+neighbouring component, a popup, a glass pane or a layered pane, a `swing_drag` source, target or drag point
+(and their parents, the resolved `TransferHandler` source and drop target, and the target of a file drop), or a
+robot click or drag point at its position (including points a drag passes over). A denied drag source or target
+rejects the whole drag with `NODE_DENIED` before any handler or event runs. This also covers keys that `swing_type` and the `commit`
 and `typed` options of `swing_set_text` send. `ref=` and `uid=` name a position or a component of the current run
 and are rejected, as are patterns without a value; an invalid pattern keeps the endpoint from starting.
 
@@ -70,8 +72,9 @@ when a visible field has two possible labels.
 ## Audit log
 
 `swingpilot.auditFile` is optional: it appends one JSONL line per write request with time, path, operation,
-selector, window and action, plus an error line with the stable code. Tokens, request bodies and text field
-contents are never written.
+selector, window, drag source and target and action, plus an error line with the stable code. Tokens, request
+bodies, text field contents, the data transferred by a drag, dropped file lists and drop contents are never
+written.
 
 ## Attaching
 

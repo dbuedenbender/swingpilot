@@ -34,6 +34,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import javax.swing.JComponent;
@@ -105,6 +106,12 @@ public class FileDropUiTest {
 
     @After
     public void stop() throws Exception {
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                DenyList.setDenyPatterns(Collections.<String>emptyList());
+            }
+        });
         SwingPilotServer.stop();
         Policy.setDangerousAllowed(false);
         for (int i = cleanup.size() - 1; i >= 0; i--) {
@@ -260,6 +267,38 @@ public class FileDropUiTest {
                 "X-SwingPilot-Client: test");
         assertTrue(move.toString(), move.hasCode("UNSUPPORTED_ACTION"));
         assertEquals(0, target.canImportCalls);
+    }
+
+    private static void setDeny(final String... patterns) throws Exception {
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                DenyList.setDenyPatterns(Arrays.asList(patterns));
+            }
+        });
+    }
+
+    @Test
+    public void deniedTargetAndParentAreRejectedBeforeAnyDropEvent() throws Exception {
+        Path dir = insideDir();
+        Path one = file(dir, "one.txt");
+        String form = "files=" + q(Json.write(Arrays.asList(one))) + "&target=fileDropTarget";
+
+        setDeny("fileDropTarget");
+        RawHttp denied = RawHttp.post("/drag", form, "X-SwingPilot-Client: test");
+        assertTrue(denied.toString(), denied.hasCode("NODE_DENIED"));
+        assertTrue(denied.toString(), denied.body.contains("fileDropTarget"));
+        assertEquals(0, target.canImportCalls);
+        assertEquals(0, target.importCalls);
+        assertTrue(target.events.isEmpty());
+
+        setDeny("fileDropRoot");
+        RawHttp parent = RawHttp.post("/drag", form, "X-SwingPilot-Client: test");
+        assertTrue(parent.toString(), parent.hasCode("NODE_DENIED"));
+        assertTrue(parent.toString(), parent.body.contains("fileDropRoot"));
+        assertEquals(0, target.canImportCalls);
+        assertEquals(0, target.importCalls);
+        assertTrue(target.events.isEmpty());
     }
 
     @Test

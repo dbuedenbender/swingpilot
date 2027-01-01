@@ -234,6 +234,34 @@ public class SwingPilotServerTest {
     }
 
     @Test
+    public void auditLogRecordsDragSourceTargetAndActionWithoutTransferredData() throws Exception {
+        Path file = temp.newFile("drag-audit.jsonl").toPath();
+        System.setProperty("swingpilot.auditFile", file.toString());
+        try {
+            SwingPilotServer.start(0, "none");
+            RawHttp.post("/drag",
+                    "source=dragSource&target=dragTarget&action=move&sourceValue=secret-alpha"
+                            + "&targetValue=secret-beta&text=secret-text&waitMs=0",
+                    "X-SwingPilot-Client: test");
+        } finally {
+            System.clearProperty("swingpilot.auditFile");
+        }
+        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        assertTrue(lines.toString(), lines.size() >= 2);
+        Map<?, ?> request = (Map<?, ?>) Json.parse(lines.get(0));
+        assertEquals("request", request.get("event"));
+        assertEquals("/drag", request.get("path"));
+        assertEquals("dragSource", request.get("source"));
+        assertEquals("dragTarget", request.get("target"));
+        assertEquals("move", request.get("action"));
+        for (String line : lines) {
+            assertFalse(line, line.contains("secret-alpha"));
+            assertFalse(line, line.contains("secret-beta"));
+            assertFalse(line, line.contains("secret-text"));
+        }
+    }
+
+    @Test
     public void notesCanComeFromTheSystemProperty() throws Exception {
         System.setProperty("swingpilot.notes", "from property");
         try {

@@ -40,7 +40,7 @@ $demos = @()
 $failed = $false
 try {
     $demos += Start-Process -FilePath $java7 -PassThru -ArgumentList @(
-        "-Dswingpilot.tokenDir=`"$tokenDir`"", "-Dswingpilot.deny=text=Exit,postButton,shieldButton,glassButton,layerButton",
+        "-Dswingpilot.tokenDir=`"$tokenDir`"", "-Dswingpilot.deny=text=Exit,postButton,shieldButton,glassButton,layerButton,deniedDragSource,deniedDragTarget",
         "-javaagent:`"$agent`"=port=$Port,token=auto", "-jar", "`"$demo`"")
     $demos += Start-Process -FilePath $java7 -PassThru -ArgumentList @(
         "-javaagent:`"$agent`"=port=$ReadOnlyPort,token=none,readonly=true", "-jar", "`"$demo`"")

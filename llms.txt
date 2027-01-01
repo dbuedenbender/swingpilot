@@ -56,7 +56,11 @@ in a background window, reports before/after values, and runs drag-enabled sourc
 drop targets addressed by content (`sourceValue`/`targetValue`, `targetRow=Column=Value`, `targetNode=Root > Folder`)
 with `targetPosition=on`, `before`, `after` or `between`; the target position is scrolled into view before the drop.
 `files` (a list of local paths) drops files as `javaFileListFlavor`; missing files are rejected before the drop and
-paths outside the application working directory (also through symbolic links) require `dangerous=true`.
+paths outside the application working directory (also through symbolic links) require `dangerous=true`. Before the
+first event `swing_drag` checks the deny list for the source, target, their parents, the hit components at every drag
+point and the resolved TransferHandler source and drop target (also for file drops); `NODE_DENIED` leaves the
+application and handlers untouched. The audit log records drag source, target and action without the transferred
+data or dropped file lists.
 
 ## Docs
 

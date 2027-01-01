@@ -16,12 +16,12 @@ endpoint can do what a user at the keyboard can do. It therefore:
 - rejects request bodies over 1 MiB and handles at most 8 requests in parallel;
 - with `swingpilot.readonly=true`, rejects every POST;
 - with `swingpilot.deny`, refuses to drive the listed components, also through menus, keys (including those sent by
-  text input) and the robot;
+  text input), the robot and drag and drop sources, targets and their parents (before any handler or event runs);
 - stays off when a switch, an agent argument or a deny pattern is invalid, so a typo cannot lift a restriction;
 - with `swingpilot.dangerous=false` (the default), refuses to close windows and confines file tools to the
   working directory; `dangerous=true` is an explicit opt-in;
 - with `swingpilot.auditFile`, appends a JSONL line for every write request and error, without tokens, request
-  bodies or text field contents;
+  bodies, text field contents, the data transferred by a drag or dropped file lists;
 - never returns the content of password fields and keeps it out of recorded plans.
 
 Profiles (`SWINGPILOT_TOOLS=core|standard|all`) only decide which tools `tools/list` shows. They are **not** a

@@ -4,6 +4,12 @@
 
 ### Security
 
+- The deny list now applies to drag and drop. `swing_drag` checks the named source and target, all their parents,
+  the components actually hit at the start, end and every step point, and the resolved `TransferHandler` source
+  and drop target before the first event, also for file drops. A denied source or target rejects the whole drag
+  with `NODE_DENIED`; `createTransferable`, `exportDone`, `canImport` and `importData` do not run and the
+  application stays unchanged. The audit log records the drag source, target and action without the transferred
+  data, file list or drop contents.
 - The deny list now checks the actual mouse receiver at the point of a `mode=user` click or hover and of a robot
   click or drag, together with the named component and all their parents, in the same event-thread step as the
   action. A denied button can no longer be triggered by coordinates on a parent panel or neighbouring component,

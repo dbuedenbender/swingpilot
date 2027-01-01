@@ -64,6 +64,10 @@ final class TransferDrag {
 
     static Map<String, Object> drag(Map<String, String> p, Component sourceComponent, Component targetAnchor,
             JComponent sourceHandlerComponent, Window window, Point start, Point end, int steps) {
+        DenyList.checkDenied("drag source", sourceComponent);
+        DenyList.checkDenied("drag source", sourceHandlerComponent);
+        DenyList.checkDenied("drag target", targetAnchor);
+        DenyList.checkDenied("drag target", findDropComponent(targetAnchor, window, end));
         TransferHandler handler = sourceHandlerComponent.getTransferHandler();
         int sourceActions = handler.getSourceActions(sourceHandlerComponent) & (DnDConstants.ACTION_COPY_OR_MOVE
                 | DnDConstants.ACTION_LINK);
@@ -150,6 +154,8 @@ final class TransferDrag {
      */
     static Map<String, Object> dragFiles(List<File> files, Map<String, String> p, Component targetAnchor,
             Window window, Point end) {
+        DenyList.checkDenied("drop target", targetAnchor);
+        DenyList.checkDenied("drop target", findDropComponent(targetAnchor, window, end));
         int sourceActions = DnDConstants.ACTION_COPY;
         String raw = first(p, "action", "dropAction");
         int requestedAction = Config.isBlank(raw) ? DnDConstants.ACTION_COPY : parseAction(raw);
