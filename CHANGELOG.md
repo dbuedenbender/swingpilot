@@ -52,7 +52,17 @@
   several drag steps and release go through the window so AWT picks the receivers like a real mouse. It works on
   sliders, split pane dividers and table column headers, checks coverage and the deny list on every drag point
   before the first event, reports the state before and after (`value`, `dividerLocation`, column widths and order)
-  and rejects drag-enabled sources with `NATIVE_DRAG`; recorded plans keep the selectors and offsets.
+  and records the selectors and offsets in plans.
+- Drag-enabled sources with a `TransferHandler` now run through the application's own transfer code instead of
+  the native platform drag. The source's `createTransferable` creates the data; the target's drop target receives
+  `dragEnter`, `dragOver` and `drop` events at the real component position, so `canImport` and `importData` see the
+  correct drop point; and `exportDone` runs with `COPY`, `MOVE` or `NONE`. `action=copy` (default) and
+  `action=move` are supported. The answer reports `transfer`, `accepted`/`rejected`, `requestedAction`, `action`,
+  `exportDone`, `dropPoint`, `target` and `events`, and a rejected drop leaves source and target unchanged with a
+  `reason`. The demo has a `Drag` tab with a copy/move list source, an accepting target that shows the drop point
+  and action, and a rejecting target. Works on Java 7, 8 and 21 without internal JDK APIs; on Java 16+ library
+  mode without `-javaagent`, `--add-opens` for `javax.swing` and `java.awt.dnd` is required (the agent opens them
+  itself).
 - `swing_click` and `swing_hover` accept `mode=user`: the events are dispatched to the window at the component's
   point, in the order a real mouse produces them (enter, move, press, release, click), so AWT picks the receiver.
   A click on a label reaches a clickable parent panel, table cells and spinner arrows get their events, and the

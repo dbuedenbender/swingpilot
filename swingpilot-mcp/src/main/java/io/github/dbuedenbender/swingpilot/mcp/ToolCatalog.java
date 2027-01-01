@@ -307,11 +307,12 @@ final class ToolCatalog {
                 "dx", "integer", "Offset X",
                 "dy", "integer", "Offset Y",
                 "steps", "integer", "Steps (default 10)");
+        drag.put("action", prop("string", "copy (default) or move"));
         drag.put("waitMs", waitProp());
         t.add(tool("swing_drag", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("drag", a, base),
-                "Drag in-JVM (works in background): slider, split divider, table column header. Rejects drag-enabled "
-                + "sources (NATIVE_DRAG; use swing_robot_drag). Reports before/after value.",
+                "Drag in-JVM (background): slider, split divider, table column; TransferHandler sources use "
+                + "action=copy/move and report accepted, rejected and drop point.",
                 drag, "source"));
 
         Map<String, Object> setText = actionProps("Text field, text area, password field or editable combo box");

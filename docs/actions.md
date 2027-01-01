@@ -59,14 +59,24 @@ Source and target accept the usual selectors, plus:
 
 Before the first event the deny list is checked for the named source and target, the topmost components and actual
 mouse receivers at the start, end and every step point, and the drag is rejected with `NODE_DENIED` if any of them
-is locked. Covered and off-screen points answer `NODE_COVERED` and `NODE_OFFSCREEN`, and the focus moves to the
-dragged component as for a `mode=user` click. A source that is drag-enabled and has a `TransferHandler` (JTable,
-JList, JTree, JTextComponent or a custom component) would start the platform drag and drop, which needs the real
-mouse; `swing_drag` refuses it with `NATIVE_DRAG` and tells you to use `swing_robot_drag`.
+is locked. Covered and off-screen points answer `NODE_COVERED` and `NODE_OFFSCREEN`, and for slider, divider and
+column drags the focus moves to the dragged component as for a `mode=user` click.
+
+A source that is drag-enabled and has a `TransferHandler` (JTable, JList, JTree, JTextComponent or a custom
+component) uses the application's transfer code automatically, without the platform drag and drop and in the
+background. The source's `TransferHandler.createTransferable` creates the data. The target's drop target receives
+`dragEnter`, several `dragOver` events along the path and `drop` at the real component position, so its
+`canImport` and `importData` see the correct drop point. `action=copy` (default) or `action=move` chooses the drop
+action; the source must allow it, otherwise the call answers `UNSUPPORTED_ACTION` before any handler runs. The
+answer reports `transfer: true`, `accepted`/`rejected`, `requestedAction`, `action`, `exportDone`, `dropPoint`
+(component coordinates), `target`, `events` and a `reason` after a rejected drop. A rejected drop (canImport or
+importData returns false, or no drop target is reached) leaves source and target unchanged, and the source's
+`exportDone` still runs with `NONE`; after an accepted drop it runs with `COPY` or `MOVE`.
 
 The answer reports `before` and `after` state, `changed`, and `beforeValue`/`afterValue` where there is one value:
-`value` with `min`/`max` for a slider or scroll bar, `dividerLocation` and `orientation` for a split pane, and
-`columns`, `columnOrder` and `columnWidths` for a table. `from` and `to` are the window points that were used.
+`value` with `min`/`max` for a slider or scroll bar, `dividerLocation` and `orientation` for a split pane,
+`columns`, `columnOrder` and `columnWidths` for a table, and `items`, `rowCount` and `selectedIndex` for a list.
+`from` and `to` are the window points that were used.
 
 A listener that opens a modal dialog does not return until the dialog closes. The action then answers
 `status: pending` after the configured timeout (default two seconds). Reading still works while the dialog is open, so the agent can list the

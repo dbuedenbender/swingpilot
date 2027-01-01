@@ -11,6 +11,11 @@ supported but not continuously verified.
 | MCP server | 11+ | Uses `java.net.http` and `java.nio.file` |
 | Build | 11–19 | Enforced by `maven-enforcer-plugin`; JDK 20+ cannot compile for 7. With `-Pjdk11-toolchain` Maven may run on 20+ while the compiler uses a JDK 11 toolchain; see [Build with a JDK 11 toolchain](build-toolchain.md) |
 
+`swing_drag` on drag-enabled `TransferHandler` sources works on Java 7 and 8 through reflection. On Java 9+ the
+agent opens the needed `java.desktop` packages with `Instrumentation.redefineModule`. When the endpoint is started
+as a library without `-javaagent` on Java 16+, pass
+`--add-opens java.desktop/javax.swing=ALL-UNNAMED --add-opens java.desktop/java.awt.dnd=ALL-UNNAMED`.
+
 ## Attaching to a running JVM
 
 The agent can be loaded into an application that was started without `-javaagent` through the JDK Attach API

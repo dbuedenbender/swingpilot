@@ -228,6 +228,75 @@ class DemoContractTest {
         assertEquals("2.50", ((Map<?, ?>) t.read("/node?selector=formattedField")).get("text"));
     }
 
+    // ---------------------------------------------------------------- TransferHandler drag
+
+    @Test
+    void dragTransfersThroughTheApplicationTransferHandlers() throws Exception {
+        t.ok("/select", "selector=tabs&value=Drag");
+        try {
+            t.ok("/click", "selector=dragResetButton");
+            t.ok("/select", "selector=dragSource&value=Alpha");
+            Map<?, ?> copy = t.ok("/drag",
+                    "source=dragSource&target=dragDropTarget&targetX=30&targetY=40&action=copy");
+            assertEquals(Boolean.TRUE, copy.get("transfer"));
+            assertEquals(Boolean.TRUE, copy.get("accepted"));
+            assertEquals(Boolean.FALSE, copy.get("rejected"));
+            assertEquals("copy", copy.get("requestedAction"));
+            assertEquals("copy", copy.get("action"));
+            assertEquals("copy", copy.get("exportDone"));
+            assertEquals("dragDropTarget", ((Map<?, ?>) copy.get("target")).get("name"));
+            Map<?, ?> point = (Map<?, ?>) copy.get("dropPoint");
+            assertEquals(30L, ((Number) point.get("x")).longValue());
+            assertEquals(40L, ((Number) point.get("y")).longValue());
+            assertTrue(((List<?>) copy.get("events")).contains("dragEnter"));
+            assertTrue(((List<?>) copy.get("events")).contains("dragOver"));
+            assertTrue(((List<?>) copy.get("events")).contains("drop"));
+            assertEquals("Alpha @ 30,40 (COPY)",
+                    ((Map<?, ?>) t.read("/node?selector=dragDropResult")).get("text"));
+            assertEquals("Export Alpha COPY", t.status());
+            Map<?, ?> source = (Map<?, ?>) t.read("/node?selector=dragSource");
+            assertEquals(3L, source.get("rowCount"));
+            assertTrue(((List<?>) source.get("items")).contains("Alpha"));
+
+            t.ok("/click", "selector=dragResetButton");
+            t.ok("/select", "selector=dragSource&value=Alpha");
+            Map<?, ?> move = t.ok("/drag",
+                    "source=dragSource&target=dragDropTarget&targetX=20&targetY=25&action=move");
+            assertEquals(Boolean.TRUE, move.get("accepted"));
+            assertEquals("move", move.get("requestedAction"));
+            assertEquals("move", move.get("action"));
+            assertEquals("move", move.get("exportDone"));
+            assertEquals("Alpha @ 20,25 (MOVE)",
+                    ((Map<?, ?>) t.read("/node?selector=dragDropResult")).get("text"));
+            assertEquals("Export Alpha MOVE", t.status());
+            Map<?, ?> moved = (Map<?, ?>) t.read("/node?selector=dragSource");
+            assertEquals(2L, moved.get("rowCount"));
+            assertFalse(((List<?>) moved.get("items")).contains("Alpha"));
+            assertEquals("Beta", ((List<?>) moved.get("items")).get(0));
+
+            t.ok("/click", "selector=dragResetButton");
+            t.ok("/select", "selector=dragSource&value=Alpha");
+            Map<?, ?> rejected = t.ok("/drag",
+                    "source=dragSource&target=dragRejectTarget&targetX=15&targetY=20&action=move");
+            assertEquals(Boolean.TRUE, rejected.get("transfer"));
+            assertEquals(Boolean.FALSE, rejected.get("accepted"));
+            assertEquals(Boolean.TRUE, rejected.get("rejected"));
+            assertEquals("none", rejected.get("action"));
+            assertEquals("none", rejected.get("exportDone"));
+            assertTrue(String.valueOf(rejected.get("reason")).length() > 0);
+            assertEquals("Export Alpha NONE", t.status());
+            assertEquals("No drops",
+                    ((Map<?, ?>) t.read("/node?selector=dragDropResult")).get("text"));
+            assertEquals("Reject target ready",
+                    ((Map<?, ?>) t.read("/node?selector=dragRejectResult")).get("text"));
+            Map<?, ?> unchanged = (Map<?, ?>) t.read("/node?selector=dragSource");
+            assertEquals(3L, unchanged.get("rowCount"));
+            assertTrue(((List<?>) unchanged.get("items")).contains("Alpha"));
+        } finally {
+            t.ok("/select", "selector=tabs&index=0");
+        }
+    }
+
     // ---------------------------------------------------------------- deny list
 
     @Test

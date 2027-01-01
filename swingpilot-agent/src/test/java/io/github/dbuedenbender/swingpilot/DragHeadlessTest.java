@@ -59,6 +59,7 @@ public class DragHeadlessTest {
         assertEquals(Codes.BAD_REQUEST, fails("selector", "slider").code);
         assertEquals(Codes.INVALID_VALUE, fails("source", "slider", "dx", "20", "mode", "fire").code);
         assertEquals(Codes.INVALID_VALUE, fails("source", "slider", "target", "other", "mode", "mouse").code);
+        assertEquals(Codes.INVALID_VALUE, fails("source", "slider", "dx", "20", "action", "link").code);
     }
 
     @Test
