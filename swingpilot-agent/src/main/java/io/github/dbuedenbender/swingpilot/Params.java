@@ -86,9 +86,14 @@ final class Params {
                 "parameter '" + name + "' must be true or false, not '" + raw + "'");
     }
 
+    /** Per-call wait limit for a target to become ready: 0 to 10000 ms, default 2000. */
+    static int waitMs(Map<String, String> p) {
+        return intParam(p, "waitMs", (int) Edt.TARGET_WAIT_MS, 0, (int) Edt.MAX_TARGET_WAIT_MS);
+    }
+
     /** Resolves selector/within/nth and runs the action through {@link Edt#action}. */
     static Map<String, Object> action(Map<String, String> p, Edt.Action action) {
         return Edt.action(p.get("selector"), p.get("within"), p.get("nth"),
-                bool(p, "requireVisible", false), bool(p, "requireEnabled", false), action);
+                bool(p, "requireVisible", false), bool(p, "requireEnabled", false), waitMs(p), action);
     }
 }

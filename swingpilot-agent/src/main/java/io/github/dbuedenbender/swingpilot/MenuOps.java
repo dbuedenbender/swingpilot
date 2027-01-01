@@ -48,11 +48,24 @@ final class MenuOps {
      */
     static Map<String, Object> menu(final Map<String, String> p) {
         final String path = menuPath(p);
-        return Edt.interact(new Callable<Map<String, Object>>() {
+        final long waitMs = Params.waitMs(p);
+        return Edt.waitForTarget(waitMs, new Callable<Map<String, Object>>() {
             @Override
             public Map<String, Object> call() {
-                Edt.Resolved resolved = menuBar(p);
+                Edt.Resolved resolved;
+                try {
+                    resolved = menuBar(p);
+                } catch (SwingPilotException e) {
+                    if (Codes.NODE_NOT_FOUND.equals(e.code) || Codes.WINDOW_NOT_FOUND.equals(e.code)) {
+                        return Edt.waiting(Edt.Problem.of(e, "not-found"));
+                    }
+                    throw e;
+                }
                 JMenuBar bar = (JMenuBar) resolved.component;
+                Edt.Problem ready = Edt.readiness(bar, "menu bar");
+                if (ready != null) {
+                    return Edt.waiting(ready);
+                }
                 String[] parts = split(path);
                 List<String> available = new ArrayList<>();
                 JMenu top = null;
@@ -69,16 +82,33 @@ final class MenuOps {
                     top = (JMenu) entryReading(bar.getComponents(), JMenu.class, parts[0]);
                 }
                 if (top == null) {
-                    throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "no menu '" + parts[0] + "'. Menus: " + available);
+                    return Edt.waiting(new Edt.Problem(404, Codes.MENU_NOT_FOUND,
+                            "no menu '" + parts[0] + "'. Menus: " + available, "not-found", null));
                 }
                 JMenuItem item = top;
                 for (int i = 1; i < parts.length; i++) {
                     if (!(item instanceof JMenu)) {
-                        throw new SwingPilotException(404, Codes.MENU_NOT_FOUND, "'" + item.getText() + "' has no submenu");
+                        return Edt.waiting(new Edt.Problem(404, Codes.MENU_NOT_FOUND,
+                                "'" + item.getText() + "' has no submenu", "not-found", null));
                     }
-                    item = child((JMenu) item, parts[i]);
+                    try {
+                        item = child((JMenu) item, parts[i]);
+                    } catch (SwingPilotException e) {
+                        if (Codes.MENU_NOT_FOUND.equals(e.code)) {
+                            return Edt.waiting(Edt.Problem.of(e, "not-found"));
+                        }
+                        throw e;
+                    }
                 }
-                Map<String, Object> result = fire(item, path);
+                Map<String, Object> result;
+                try {
+                    result = fire(item, path);
+                } catch (SwingPilotException e) {
+                    if (Codes.NODE_DISABLED.equals(e.code)) {
+                        return Edt.waiting(Edt.Problem.of(e, "disabled"));
+                    }
+                    throw e;
+                }
                 resolved.warn(result);
                 return result;
             }

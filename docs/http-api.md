@@ -39,6 +39,13 @@ of the loaded rows. `tableRows` accepts `where` (answer: `matches`, the matching
 (answer: `cells`, each row as a list of cell texts). `setText` and `type` take `commit=true|false|enter|tab|focus`;
 `setText` also takes `typed=true`.
 
+Component actions accept `waitMs` (0 to 10000, default 2000) and wait before running until the target exists, is
+visible and enabled and no modal dialog or visible glass pane blocks it. The wait runs on the HTTP thread, not on the
+event dispatch thread. When the limit is reached the action has not run: the answer carries the usual code
+(`NODE_NOT_FOUND`, `NODE_HIDDEN`, `NODE_DISABLED` or `NODE_COVERED`) and `details.executed=false` plus
+`details.reason`; a blocking modal dialog or glass pane is named in the message and `details.blockedBy`. The MCP
+client adds `waitMs` to its timeout for write calls, so a late answer is not lost.
+
 Every write operation accepts `settleMs` (0 to 10000, default 0): after a `done`, the endpoint waits up to that long
 for a modal dialog, adds it as `dialogs` and answers as soon as one is open. Dialog entries carry `defaultButton`, the button
 that ENTER and `window action=accept` press.
@@ -69,7 +76,8 @@ Errors are JSON:
 
 When the event dispatch thread is busy with something else, an action or query that has not started within its
 timeout is cancelled and answers 504 `EDT_TIMEOUT` with `"details":{"executed":false}`. It does not run later, so
-repeating it is safe. Without `executed: false`, assume that an action may have run.
+repeating it is safe. Without `executed: false`, assume that an action may have run. An action whose target is not
+ready after `waitMs` also answers with `executed: false` and the reason in `details.reason`.
 
 Codes are stable; see `Codes.java`. Common ones: `BAD_REQUEST`, `INVALID_SELECTOR`, `NODE_NOT_FOUND`,
 `NODE_AMBIGUOUS`, `STALE_UID`, `NODE_DENIED`, `NODE_COVERED`, `NODE_OFFSCREEN`, `READ_ONLY`,

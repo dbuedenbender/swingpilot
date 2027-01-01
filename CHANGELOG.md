@@ -31,9 +31,17 @@
 - Date spinners reject dates that do not exist and trailing characters instead of rolling the date over.
 - `typed=true` on an editable combo box types into its editor; without `commit` the value is not selected yet.
 - `settleMs` is now an upper limit: the answer comes as soon as a modal dialog is open.
+- Actions now require their target to be showing and enabled even without `requireVisible`/`requireEnabled`. A component
+  in an inactive tab or hidden panel waits up to `waitMs` and then answers `NODE_HIDDEN` with `details.executed=false`;
+  select the tab or show the component first. Explicit `requireVisible=false` no longer skips this check.
 
 ### New
 
+- Actions wait before they run until the target exists, is visible and enabled and no modal dialog or visible glass
+  pane blocks it. `waitMs` per call (0 to 10000, default 2000) limits the wait, which runs on the HTTP worker thread
+  and never blocks the event dispatch thread. On timeout the action has not run and the answer reports the reason
+  with `details.executed=false`, naming a blocking modal dialog by its title or name. The MCP client includes
+  `waitMs` in its write timeout so the answer is not lost. `swing_wait_for` is still available for other conditions.
 - `swing_click` and `swing_hover` accept `mode=user`: the events are dispatched to the window at the component's
   point, in the order a real mouse produces them (enter, move, press, release, click), so AWT picks the receiver.
   A click on a label reaches a clickable parent panel, table cells and spinner arrows get their events, and the

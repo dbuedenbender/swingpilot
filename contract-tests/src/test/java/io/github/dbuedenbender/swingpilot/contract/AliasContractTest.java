@@ -38,7 +38,7 @@ class AliasContractTest {
 
     @Test
     void directActionEndpointsMatchTheExecOperation() throws Exception {
-        String missing = "selector=" + q("name=doesNotExist");
+        String missing = "selector=" + q("name=doesNotExist") + "&waitMs=0";
         String[][] cases = {
             {"/click", "click", missing},
             {"/hover", "hover", missing},
@@ -49,7 +49,7 @@ class AliasContractTest {
             {"/value", "value", missing + "&value=x"},
             {"/check", "check", missing + "&checked=true"},
             {"/expand", "expand", missing},
-            {"/menu", "menu", "path=" + q("Nope > Nope")},
+            {"/menu", "menu", "path=" + q("Nope > Nope") + "&waitMs=0"},
             {"/robotClick", "robotClick", ""},
             {"/robotDrag", "robotDrag", ""}
         };
