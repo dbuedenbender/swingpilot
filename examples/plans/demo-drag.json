@@ -1,0 +1,16 @@
+{
+  "swingpilot": "0.3.0",
+  "name": "demo-drag",
+  "steps": [
+    {"tool": "swing_tab", "args": {"selector": "tabs", "tab": "Drop targets"}},
+    {"tool": "swing_click", "args": {"selector": "dropTargetResetButton"}},
+    {"tool": "swing_drag", "args": {"source": "${source}", "sourceValue": "Alpha", "target": "${target}", "targetRow": "Key=B", "targetColumn": "Value", "action": "copy", "mode": "user"}},
+    {"tool": "swing_assert", "args": {"selector": "status", "text": "Export Alpha COPY"}},
+    {"tool": "swing_tab", "args": {"selector": "tabs", "tab": "File drop"}},
+    {"tool": "swing_click", "args": {"selector": "fileDropResetButton"}},
+    {"tool": "swing_drag", "args": {"files": ["${file}"], "target": "fileDropTarget", "action": "copy"}},
+    {"tool": "swing_assert", "args": {"selector": "fileDropResult", "text": "1 file(s): README.md"}},
+    {"tool": "swing_assert", "args": {"selector": "status", "text": "Dropped 1 file(s)"}},
+    {"tool": "swing_tab", "args": {"selector": "tabs", "index": 0}}
+  ]
+}

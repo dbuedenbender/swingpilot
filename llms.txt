@@ -60,7 +60,9 @@ paths outside the application working directory (also through symbolic links) re
 first event `swing_drag` checks the deny list for the source, target, their parents, the hit components at every drag
 point and the resolved TransferHandler source and drop target (also for file drops); `NODE_DENIED` leaves the
 application and handlers untouched. The audit log records drag source, target and action without the transferred
-data or dropped file lists.
+data or dropped file lists. Recorded plans keep drag selectors, row/tree node and mode, resolve plan variables in
+source, target and file paths, and treat drags as write steps that are not repeated after an unknown result;
+`examples/plans/demo-drag.json` replays a table row drag and a file drop on Java 7 and 21.
 
 ## Docs
 

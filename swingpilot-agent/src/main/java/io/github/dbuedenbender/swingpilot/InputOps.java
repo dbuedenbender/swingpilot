@@ -735,7 +735,7 @@ final class InputOps {
         }
         final String mode = p.get("mode") == null ? "user" : p.get("mode").trim().toLowerCase(Locale.ROOT);
         if (!mode.equals("user") && !mode.equals("window")) {
-            throw new SwingPilotException(400, Codes.INVALID_VALUE, "drag mode must be user");
+            throw new SwingPilotException(400, Codes.INVALID_VALUE, "drag mode must be user or window");
         }
         final String actionRaw = firstParam(p, "action", "dropAction");
         if (!Config.isBlank(actionRaw)) {

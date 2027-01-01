@@ -124,6 +124,18 @@ class JUnitReportTest {
     }
 
     @Test
+    void aDragIsItsOwnTestCase() throws Exception {
+        Element suite = report(true,
+                "{\"tool\":\"swing_drag\",\"args\":{\"source\":\"dropSource\",\"sourceValue\":\"Alpha\","
+                        + "\"target\":\"dropTableTarget\",\"targetRow\":\"Key=B\",\"action\":\"copy\",\"mode\":\"user\"}}");
+        assertEquals("1", suite.getAttribute("tests"));
+        assertEquals("0", suite.getAttribute("failures"));
+        NodeList cases = suite.getElementsByTagName("testcase");
+        assertEquals("step 1 swing_drag", ((Element) cases.item(0)).getAttribute("name"));
+        assertEquals("swingpilot", ((Element) cases.item(0)).getAttribute("classname"));
+    }
+
+    @Test
     void anEmptyPlanGivesAnEmptySuite() throws Exception {
         assertEquals("0", report(true).getAttribute("tests"));
     }
