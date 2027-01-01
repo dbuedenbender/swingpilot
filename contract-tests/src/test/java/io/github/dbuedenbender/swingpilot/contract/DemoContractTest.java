@@ -297,6 +297,88 @@ class DemoContractTest {
         }
     }
 
+    // ---------------------------------------------------------------- list, table and tree drop targets
+
+    @Test
+    void dropTargetsAcceptOnAndBetweenForListsTablesAndTrees() throws Exception {
+        t.ok("/select", "selector=tabs&value=" + q("Drop targets"));
+        try {
+            t.ok("/click", "selector=dropTargetResetButton");
+            Map<?, ?> listCopy = t.ok("/drag",
+                    "source=dropTargetSource&sourceValue=Alpha&target=dropListTarget&targetValue=Two&action=copy");
+            assertEquals(Boolean.TRUE, listCopy.get("accepted"));
+            assertEquals("listItem", ((Map<?, ?>) listCopy.get("targetLocation")).get("kind"));
+            assertEquals(List.of("One", "Alpha", "Three"),
+                    ((Map<?, ?>) t.read("/node?selector=dropListTarget")).get("items"));
+
+            t.ok("/click", "selector=dropTargetResetButton");
+            Map<?, ?> listMove = t.ok("/drag",
+                    "source=dropTargetSource&sourceValue=Alpha&target=dropListTarget&targetValue=Two"
+                            + "&targetPosition=before&action=move");
+            assertEquals("move", listMove.get("action"));
+            assertEquals(List.of("One", "Alpha", "Two", "Three"),
+                    ((Map<?, ?>) t.read("/node?selector=dropListTarget")).get("items"));
+            assertEquals(List.of("Beta", "Gamma"),
+                    ((Map<?, ?>) t.read("/node?selector=dropTargetSource")).get("items"));
+
+            t.ok("/click", "selector=dropTargetResetButton");
+            Map<?, ?> tableCopy = t.ok("/drag",
+                    "source=dropTargetSource&sourceValue=Alpha&target=dropTableTarget"
+                            + "&targetRow=Key=B&targetColumn=Value&action=copy");
+            assertEquals("tableCell", ((Map<?, ?>) tableCopy.get("targetLocation")).get("kind"));
+            Map<?, ?> tableCell = (Map<?, ?>) t.read(
+                    "/exec?op=tableCell&selector=dropTableTarget&row=1&column=Value");
+            assertEquals("Alpha", tableCell.get("text"));
+
+            t.ok("/click", "selector=dropTargetResetButton");
+            Map<?, ?> tableMove = t.ok("/drag",
+                    "source=dropTargetSource&sourceValue=Alpha&target=dropTableTarget"
+                            + "&targetRow=Key=B&targetPosition=before&action=move");
+            assertEquals("move", tableMove.get("action"));
+            Map<?, ?> inserted = (Map<?, ?>) t.read(
+                    "/exec?op=tableCell&selector=dropTableTarget&row=1&column=Key");
+            assertEquals("Alpha", inserted.get("text"));
+            assertEquals(3L, ((Number) ((Map<?, ?>) t.read("/node?selector=dropTableTarget"))
+                    .get("rowCount")).longValue());
+
+            t.ok("/click", "selector=dropTargetResetButton");
+            Map<?, ?> treeCopy = t.ok("/drag",
+                    "source=dropTargetSource&sourceValue=Alpha&target=dropTreeTarget&targetNode="
+                            + q("Root > Folder") + "&action=copy");
+            assertEquals("treeNode", ((Map<?, ?>) treeCopy.get("targetLocation")).get("kind"));
+            assertTreeOrder("dropTreeTarget", "B", "Alpha");
+
+            t.ok("/click", "selector=dropTargetResetButton");
+            Map<?, ?> treeMove = t.ok("/drag",
+                    "source=dropTargetSource&sourceValue=Alpha&target=dropTreeTarget&targetNode="
+                            + q("Root > Folder > B") + "&targetPosition=before&action=move");
+            assertEquals("move", treeMove.get("action"));
+            assertTreeOrder("dropTreeTarget", "Alpha", "B");
+            assertEquals(List.of("Beta", "Gamma"),
+                    ((Map<?, ?>) t.read("/node?selector=dropTargetSource")).get("items"));
+        } finally {
+            t.ok("/select", "selector=tabs&index=0");
+        }
+    }
+
+    private static void assertTreeOrder(String selector, String first, String second) throws Exception {
+        Map<?, ?> node = (Map<?, ?>) t.read("/node?selector=" + selector);
+        List<?> items = (List<?>) node.get("items");
+        int firstIndex = -1;
+        int secondIndex = -1;
+        for (int i = 0; i < items.size(); i++) {
+            String label = String.valueOf(items.get(i)).trim();
+            if (label.equals(first)) {
+                firstIndex = i;
+            }
+            if (label.equals(second)) {
+                secondIndex = i;
+            }
+        }
+        assertTrue(firstIndex >= 0 && secondIndex >= 0 && firstIndex < secondIndex,
+                "tree " + items + " should have " + first + " before " + second);
+    }
+
     // ---------------------------------------------------------------- deny list
 
     @Test

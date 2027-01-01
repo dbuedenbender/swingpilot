@@ -52,7 +52,9 @@ into view, and check the deny list against the actual receiver (including parent
 panes), as do robot clicks and drag points. `swing_drag` drags in-JVM without the real mouse (slider, split pane
 divider or table column header, source/target selectors plus row, tree node, column header or pixel offset), works
 in a background window, reports before/after values, and runs drag-enabled sources through their TransferHandler
-(`action=copy` or `move`, real drop position, accepted/rejected result and exportDone).
+(`action=copy` or `move`, real drop position, accepted/rejected result and exportDone). Lists, tables and trees are
+drop targets addressed by content (`sourceValue`/`targetValue`, `targetRow=Column=Value`, `targetNode=Root > Folder`)
+with `targetPosition=on`, `before`, `after` or `between`; the target position is scrolled into view before the drop.
 
 ## Docs
 

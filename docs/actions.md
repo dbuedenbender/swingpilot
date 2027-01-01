@@ -48,9 +48,18 @@ component under the press; `target` names the component at the release, or leave
 Source and target accept the usual selectors, plus:
 
 - `row` / `targetRow`: a table row index or `Column=Value` content condition; the point is in the cell (with
-  `column`/`sourceColumn`, default first column).
+  `column`/`sourceColumn` and `targetColumn`, default first column).
 - `treeNode` / `targetNode` (also `sourceNode`): a visible tree node text or path `Root > Child`; the node is scrolled
   into view and the point is its center. `index`/`targetIndex` accepts a visible row index.
+- `sourceValue` / `targetValue` (also `sourceItem`/`targetItem` for lists, and `targetValue` for tree nodes): a list
+  item by its rendered text; the item is scrolled into view first. `sourceIndex`/`index` and `targetIndex` address
+  list items and tree rows by index.
+- `targetPosition`: `on` (default), `before`, `after` or `between` (same as `before`). For a `JList`, `JTable` or
+  `JTree` drop target this puts the drop on an item, cell or node or between two of them, exactly where the
+  component's `DropMode` expects it: list items, table cells or rows (`ON_OR_INSERT`, `INSERT_ROWS` ...) and tree
+  nodes or child nodes at a path (`Root > Folder > Child`). The target is scrolled into view first, and a position
+  the component's drop mode cannot represent is rejected with `UNSUPPORTED_ACTION`. The answer includes
+  `targetLocation` with the resolved kind, index/row/column/path and `insert`.
 - `columnHeader` / `targetColumnHeader` (also `sourceColumnHeader`/`targetColumnHeader`): a table column header; the
   press is at the right edge, the resize grip of the header. A `JTableHeader` selector accepts `column` as well.
 - `x`/`y`, `targetX`/`targetY`: a point in the source or target component; otherwise a `JSlider` starts at its thumb
@@ -71,7 +80,10 @@ action; the source must allow it, otherwise the call answers `UNSUPPORTED_ACTION
 answer reports `transfer: true`, `accepted`/`rejected`, `requestedAction`, `action`, `exportDone`, `dropPoint`
 (component coordinates), `target`, `events` and a `reason` after a rejected drop. A rejected drop (canImport or
 importData returns false, or no drop target is reached) leaves source and target unchanged, and the source's
-`exportDone` still runs with `NONE`; after an accepted drop it runs with `COPY` or `MOVE`.
+`exportDone` still runs with `NONE`; after an accepted drop it runs with `COPY` or `MOVE`. Lists, tables and trees
+are addressed by content (`sourceValue`, `targetValue`, `targetRow=Column=Value`, `targetNode=Root > Folder`) and
+drop on or between elements with `targetPosition`, so no pixel coordinates are needed. The demo has a `Drop targets`
+tab with one list, table and tree drop target.
 
 The answer reports `before` and `after` state, `changed`, and `beforeValue`/`afterValue` where there is one value:
 `value` with `min`/`max` for a slider or scroll bar, `dividerLocation` and `orientation` for a split pane,
