@@ -22,6 +22,13 @@ public final class ConnectTarget {
     }
 
     public static void main(String[] args) throws Exception {
+        for (String arg : args) {
+            if ("--fail".equals(arg)) {
+                System.out.println("boot line 1");
+                System.err.println("boot failed for test");
+                System.exit(2);
+            }
+        }
         Thread.sleep(120_000L);
     }
 }

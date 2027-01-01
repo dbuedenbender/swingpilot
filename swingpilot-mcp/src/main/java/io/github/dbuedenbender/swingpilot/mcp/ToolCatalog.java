@@ -132,11 +132,26 @@ final class ToolCatalog {
         return e.profile.ordinal() <= profile.ordinal();
     }
 
+    /** Process tools are on by default in the standard profile and can be disabled explicitly. */
+    static boolean processToolsAllowed() {
+        String value = System.getProperty("swingpilot.processTools");
+        if (value == null) {
+            value = System.getenv("SWINGPILOT_PROCESS_TOOLS");
+        }
+        return value == null || !"false".equalsIgnoreCase(value.trim());
+    }
+
+    private static boolean isProcessTool(String name) {
+        return "swing_launch_app".equals(name) || "swing_stop_app".equals(name);
+    }
+
     /** Definitions for {@code tools/list}: the tools of the active profile. */
     static List<Object> list() {
         List<Object> out = new ArrayList<>();
+        boolean processes = processToolsAllowed();
         for (Entry e : ENTRIES.values()) {
-            if (enabled(e) && (execAllowed || !"swing_exec".equals(e.name))) {
+            if (enabled(e) && (execAllowed || !"swing_exec".equals(e.name))
+                    && (processes || !isProcessTool(e.name))) {
                 out.add(e.definition);
             }
         }
@@ -175,6 +190,16 @@ final class ToolCatalog {
                 "Attach SwingPilot to an open Java process by pid and use it for calls without a port; direct if an "
                 + "agent already runs; never implicit.",
                 props("pid", "integer", "Process ID from swing_list_apps"), "pid"));
+        t.add(tool("swing_launch_app", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
+                (a, base) -> Results.text(Json.write(ProcessTools.launch(a))),
+                "Launch a command (java -jar, script, Maven, Gradle) with workingDir/javaVersion, attach agent; "
+                + "failure shows last output.",
+                props("command", "string", "Command to run", "workingDir", "string", "Working directory",
+                        "javaVersion", "string", "Java home, java executable or version"), "command"));
+        t.add(tool("swing_stop_app", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
+                (a, base) -> Results.text(Json.write(ProcessTools.stop(a))),
+                "Stop a registered app (pid or connected); normal exit first; refuses non-agent processes.",
+                props("pid", "integer", "Process ID (default: connected app)")));
 
         Map<String, Object> tree = selectorProps("Only the subtree of this component (optional)");
         tree.put("window", prop("string", "Window index or title:<text> (default: focused)"));
@@ -469,6 +494,9 @@ final class ToolCatalog {
         if ("swing_exec".equals(name) && !execAllowed) {
             return Results.toolError("swing_exec is disabled; set SWINGPILOT_EXEC=true to allow raw endpoint operations");
         }
+        if (isProcessTool(name) && !processToolsAllowed()) {
+            return Results.toolError(name + " is disabled (SWINGPILOT_PROCESS_TOOLS=false)");
+        }
         Entry e = ENTRIES.get(name);
         if (e == null) {
             throw new RpcError(-32602, "Unknown tool: " + name);
@@ -514,7 +542,7 @@ final class ToolCatalog {
             String description, Map<String, Object> properties, String... required) {
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
-        properties.put("port", Map.of("type", "integer", "description", "App port, if not SWINGPILOT_URL"));
+        properties.put("port", Map.of("type", "integer", "description", "App port"));
         schema.put("properties", properties);
         if (required.length > 0) {
             schema.put("required", List.of(required));

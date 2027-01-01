@@ -81,6 +81,21 @@ file. Attaching is read-only by default (`readonly=true`); a developer can allow
 call cannot change or lift them. An existing agent is connected directly without reloading or changing its
 settings.
 
+## Launch and stop
+
+`swing_launch_app` runs `command` in `workingDir` (default: current directory), optionally selecting a JDK with
+`javaVersion` (a Java home, a java executable or a version number such as `17`, resolved through
+`JAVA_HOME_<version>_X64`, `JDK<version>_HOME`, `JAVA<version>_HOME` or the current JDK). It starts the process,
+finds the application JVM in its process tree (skipping Maven, Gradle and launcher JVMs), attaches SwingPilot
+through the Attach API, waits for the endpoint and uses that application for following calls. On failure it
+returns the last output lines, never the environment. `.bat`/`.cmd` and shell scripts run through the platform
+shell.
+
+`swing_stop_app` stops a process only when a live SwingPilot registry entry confirms its agent; it tries a normal
+exit first and forces it after a grace period. Both tools have `destructiveHint=true` (MCP clients ask before
+running them) and can be disabled with `SWINGPILOT_PROCESS_TOOLS=false` or hidden by
+`SWINGPILOT_TOOLS=core`.
+
 ## MCP server
 
 `SWINGPILOT_URL` (default `http://127.0.0.1:8766`, unless exactly one live application is registered and no
