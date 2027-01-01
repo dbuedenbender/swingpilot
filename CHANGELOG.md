@@ -63,6 +63,12 @@
   and action, and a rejecting target. Works on Java 7, 8 and 21 without internal JDK APIs; on Java 16+ library
   mode without `-javaagent`, `--add-opens` for `javax.swing` and `java.awt.dnd` is required (the agent opens them
   itself).
+- Lists, tables and trees now work as content-addressed drop targets for `swing_drag`. `targetPosition=on`
+  (default), `before`, `after` or `between` places the drop on an item, cell, row or node or between two of them,
+  using the component's `DropMode`; source and target elements are named by content (`sourceValue`/`targetValue`,
+  `targetRow=Column=Value`, `targetNode=Root > Folder`) without pixel coordinates. The target position is scrolled
+  into view before the drop, the answer reports `targetLocation`, and a position the drop mode cannot represent
+  answers `UNSUPPORTED_ACTION`. The demo has a `Drop targets` tab with a list, table and tree target.
 - `swing_click` and `swing_hover` accept `mode=user`: the events are dispatched to the window at the component's
   point, in the order a real mouse produces them (enter, move, press, release, click), so AWT picks the receiver.
   A click on a label reaches a clickable parent panel, table cells and spinner arrows get their events, and the

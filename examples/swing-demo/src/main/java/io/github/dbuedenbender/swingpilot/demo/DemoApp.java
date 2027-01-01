@@ -64,6 +64,7 @@ import javax.swing.text.NumberFormatter;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeModel;
+import javax.swing.tree.TreePath;
 
 /**
  * Demo app for SwingPilot, Java 7 and plain Swing only. Start it with the agent:
@@ -102,6 +103,7 @@ public final class DemoApp {
         tabs.addTab("Focus", focusPanel(status));
         tabs.addTab("Security", securityPanel(status));
         tabs.addTab("Drag", dragPanel(status));
+        tabs.addTab("Drop targets", dropTargetPanel(status));
 
         frame.setJMenuBar(menuBar(frame, status));
         frame.getContentPane().add(tabs, BorderLayout.CENTER);
@@ -467,6 +469,127 @@ public final class DemoApp {
         return panel;
     }
 
+    /**
+     * Fixtures for list, table and tree drop targets: a drag source and one drop target of each kind that handles
+     * dropping on an element and between elements through its own TransferHandler.
+     */
+    private static JPanel dropTargetPanel(final JLabel status) {
+        final DefaultListModel<String> sourceModel = new DefaultListModel<>();
+        sourceModel.addElement("Alpha");
+        sourceModel.addElement("Beta");
+        sourceModel.addElement("Gamma");
+        final JList<String> source = new JList<>(sourceModel);
+        source.setName("dropTargetSource");
+        source.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        source.setVisibleRowCount(3);
+        source.setDragEnabled(true);
+        source.setDropMode(DropMode.ON);
+        source.setSelectedIndex(0);
+        source.setTransferHandler(new SourceListHandler(sourceModel, status));
+        JScrollPane sourceScroll = new JScrollPane(source);
+        sourceScroll.setPreferredSize(new Dimension(130, 90));
+
+        final DefaultListModel<String> listModel = new DefaultListModel<>();
+        listModel.addElement("One");
+        listModel.addElement("Two");
+        listModel.addElement("Three");
+        final JList<String> listTarget = new JList<>(listModel);
+        listTarget.setName("dropListTarget");
+        listTarget.setVisibleRowCount(3);
+        listTarget.setDropMode(DropMode.ON_OR_INSERT);
+        listTarget.setTransferHandler(new ListDropHandler(listModel, status));
+        JScrollPane listScroll = new JScrollPane(listTarget);
+        listScroll.setPreferredSize(new Dimension(130, 90));
+
+        final DefaultTableModel tableModel = new DefaultTableModel(new Object[][]{
+            {"A", "1"}, {"B", "2"}
+        }, new Object[]{"Key", "Value"});
+        final JTable tableTarget = new JTable(tableModel);
+        tableTarget.setName("dropTableTarget");
+        tableTarget.setDropMode(DropMode.ON_OR_INSERT);
+        tableTarget.setTransferHandler(new TableDropHandler(tableModel, status));
+        JScrollPane tableScroll = new JScrollPane(tableTarget);
+        tableScroll.setPreferredSize(new Dimension(160, 90));
+
+        final DefaultMutableTreeNode treeRoot = new DefaultMutableTreeNode("Root");
+        final DefaultMutableTreeNode folder = new DefaultMutableTreeNode("Folder");
+        folder.add(new DefaultMutableTreeNode("A"));
+        folder.add(new DefaultMutableTreeNode("B"));
+        treeRoot.add(folder);
+        treeRoot.add(new DefaultMutableTreeNode("Other"));
+        final DefaultTreeModel treeModel = new DefaultTreeModel(treeRoot);
+        final JTree treeTarget = new JTree(treeModel);
+        treeTarget.setName("dropTreeTarget");
+        treeTarget.setDropMode(DropMode.ON_OR_INSERT);
+        treeTarget.setTransferHandler(new TreeDropHandler(treeModel, treeTarget, status));
+        treeTarget.expandRow(0);
+        treeTarget.expandRow(1);
+        JScrollPane treeScroll = new JScrollPane(treeTarget);
+        treeScroll.setPreferredSize(new Dimension(280, 100));
+
+        JButton reset = new JButton("Reset targets");
+        reset.setName("dropTargetResetButton");
+        reset.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                sourceModel.clear();
+                sourceModel.addElement("Alpha");
+                sourceModel.addElement("Beta");
+                sourceModel.addElement("Gamma");
+                source.setSelectedIndex(0);
+                listModel.clear();
+                listModel.addElement("One");
+                listModel.addElement("Two");
+                listModel.addElement("Three");
+                tableModel.setDataVector(new Object[][]{
+                    {"A", "1"}, {"B", "2"}
+                }, new Object[]{"Key", "Value"});
+                treeRoot.removeAllChildren();
+                folder.removeAllChildren();
+                folder.add(new DefaultMutableTreeNode("A"));
+                folder.add(new DefaultMutableTreeNode("B"));
+                treeRoot.add(folder);
+                treeRoot.add(new DefaultMutableTreeNode("Other"));
+                treeModel.reload();
+                treeTarget.expandRow(0);
+                treeTarget.expandRow(1);
+                status.setText("Ready");
+            }
+        });
+
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setName("dropTargetsPanel");
+        GridBagConstraints c = new GridBagConstraints();
+        c.insets = new Insets(4, 6, 4, 6);
+        c.anchor = GridBagConstraints.NORTHWEST;
+        c.gridx = 0;
+        c.gridy = 0;
+        panel.add(new JLabel("Source"), c);
+        c.gridx = 1;
+        panel.add(new JLabel("List target"), c);
+        c.gridx = 2;
+        panel.add(new JLabel("Table target"), c);
+        c.gridy = 1;
+        c.gridx = 2;
+        panel.add(tableScroll, c);
+        c.gridx = 1;
+        panel.add(listScroll, c);
+        c.gridx = 0;
+        panel.add(sourceScroll, c);
+        c.gridx = 0;
+        c.gridy = 2;
+        c.gridwidth = 2;
+        panel.add(treeScroll, c);
+        c.gridx = 2;
+        c.gridwidth = 1;
+        panel.add(reset, c);
+        c.gridx = 0;
+        c.gridy = 3;
+        c.gridwidth = 3;
+        panel.add(new JLabel("Drag Alpha onto or between items, cells, rows or nodes."), c);
+        return panel;
+    }
+
     private static String actionLabel(int action) {
         switch (action) {
             case TransferHandler.COPY:
@@ -560,6 +683,142 @@ public final class DemoApp {
         @Override
         public boolean canImport(TransferSupport support) {
             return false;
+        }
+    }
+
+    private static final class ListDropHandler extends TransferHandler {
+        private static final long serialVersionUID = 1L;
+        private final DefaultListModel<String> model;
+        private final JLabel status;
+
+        ListDropHandler(DefaultListModel<String> model, JLabel status) {
+            this.model = model;
+            this.status = status;
+        }
+
+        @Override
+        public boolean canImport(TransferSupport support) {
+            return support.isDataFlavorSupported(DataFlavor.stringFlavor);
+        }
+
+        @Override
+        public boolean importData(TransferSupport support) {
+            String value = transferredText(support.getTransferable());
+            if (value == null || !(support.getDropLocation() instanceof JList.DropLocation)) {
+                return false;
+            }
+            JList.DropLocation location = (JList.DropLocation) support.getDropLocation();
+            int index = location.getIndex();
+            if (location.isInsert()) {
+                if (index < 0 || index > model.getSize()) {
+                    return false;
+                }
+                model.add(index, value);
+                status.setText("List insert " + value + " at " + index);
+            } else {
+                if (index < 0 || index >= model.getSize()) {
+                    return false;
+                }
+                model.set(index, value);
+                status.setText("List drop " + value + " on " + index);
+            }
+            return true;
+        }
+    }
+
+    private static final class TableDropHandler extends TransferHandler {
+        private static final long serialVersionUID = 1L;
+        private final DefaultTableModel model;
+        private final JLabel status;
+
+        TableDropHandler(DefaultTableModel model, JLabel status) {
+            this.model = model;
+            this.status = status;
+        }
+
+        @Override
+        public boolean canImport(TransferSupport support) {
+            return support.isDataFlavorSupported(DataFlavor.stringFlavor);
+        }
+
+        @Override
+        public boolean importData(TransferSupport support) {
+            String value = transferredText(support.getTransferable());
+            if (value == null || !(support.getDropLocation() instanceof JTable.DropLocation)) {
+                return false;
+            }
+            JTable.DropLocation location = (JTable.DropLocation) support.getDropLocation();
+            int row = location.getRow();
+            int column = location.getColumn();
+            if (location.isInsertColumn()) {
+                return false;
+            }
+            if (location.isInsertRow()) {
+                if (row < 0 || row > model.getRowCount()) {
+                    return false;
+                }
+                Object[] data = new Object[model.getColumnCount()];
+                if (data.length > 0) {
+                    data[0] = value;
+                }
+                model.insertRow(row, data);
+                status.setText("Table insert " + value + " at row " + row);
+            } else {
+                if (row < 0 || row >= model.getRowCount() || column < 0 || column >= model.getColumnCount()) {
+                    return false;
+                }
+                model.setValueAt(value, row, column);
+                status.setText("Table drop " + value + " at " + row + "," + column);
+            }
+            return true;
+        }
+    }
+
+    private static final class TreeDropHandler extends TransferHandler {
+        private static final long serialVersionUID = 1L;
+        private final DefaultTreeModel model;
+        private final JTree tree;
+        private final JLabel status;
+
+        TreeDropHandler(DefaultTreeModel model, JTree tree, JLabel status) {
+            this.model = model;
+            this.tree = tree;
+            this.status = status;
+        }
+
+        @Override
+        public boolean canImport(TransferSupport support) {
+            return support.isDataFlavorSupported(DataFlavor.stringFlavor);
+        }
+
+        @Override
+        public boolean importData(TransferSupport support) {
+            String value = transferredText(support.getTransferable());
+            if (value == null || !(support.getDropLocation() instanceof JTree.DropLocation)) {
+                return false;
+            }
+            JTree.DropLocation location = (JTree.DropLocation) support.getDropLocation();
+            TreePath path = location.getPath();
+            if (path == null || !(path.getLastPathComponent() instanceof DefaultMutableTreeNode)) {
+                return false;
+            }
+            DefaultMutableTreeNode parent = (DefaultMutableTreeNode) path.getLastPathComponent();
+            int index = location.getChildIndex();
+            if (index < 0) {
+                index = parent.getChildCount();
+            }
+            if (index > parent.getChildCount()) {
+                return false;
+            }
+            parent.insert(new DefaultMutableTreeNode(value), index);
+            model.nodesWereInserted(parent, new int[]{index});
+            if (location.getChildIndex() < 0) {
+                tree.expandPath(path);
+                status.setText("Tree drop " + value + " on " + parent);
+            } else {
+                status.setText("Tree insert " + value + " under " + parent + " at " + index);
+            }
+            return true;
         }
     }
 }

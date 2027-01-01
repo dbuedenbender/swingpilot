@@ -274,12 +274,12 @@ final class ToolCatalog {
 
         // ---- actions
         Map<String, Object> click = actionProps("Target component");
-        click.put("clicks", prop("integer", "1 (default), 2 (double click, e.g. opens a table row) or 3"));
+        click.put("clicks", prop("integer", "1 (default), 2 (double) or 3"));
         click.put("button", prop("string", "PRIMARY (default), SECONDARY or MIDDLE"));
         click.put("mode", prop("string", "fire (default doClick), mouse (synthetic), user (window point)"));
-        click.put("modifiers", prop("string", "CTRL, SHIFT, ALT, META (comma separated), e.g. CTRL for multi-select"));
-        click.put("x", prop("integer", "Mouse click X in the component (default: center)"));
-        click.put("y", prop("integer", "Mouse click Y in the component (default: center)"));
+        click.put("modifiers", prop("string", "CTRL, SHIFT, ALT, META (comma separated)"));
+        click.put("x", prop("integer", "Click X (default: center)"));
+        click.put("y", prop("integer", "Click Y (default: center)"));
         t.add(tool("swing_click", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("click", a, base),
                 "Click a component; mode=user clicks like a real mouse, focuses first (FOCUS_REJECTED). "
@@ -294,32 +294,35 @@ final class ToolCatalog {
                 "Hover a component, e.g. for rollover or tooltips.",
                 hover, "selector"));
         Map<String, Object> drag = props(
-                "source", "string", "Source selector (name, type, text=, label=, ref=, uid=)",
+                "source", "string", "Source selector",
                 "target", "string", "Target selector",
-                "row", "string", "Source row (or Column=Value)",
-                "treeNode", "string", "Source node (text or Root > Child)",
-                "columnHeader", "string", "Source column header",
-                "targetRow", "string", "Target row",
-                "targetNode", "string", "Target node",
-                "targetColumnHeader", "string", "Target column header",
+                "row", "string", "Source row/Column=Value",
+                "treeNode", "string", "Source node/path",
+                "columnHeader", "string", "Source header",
+                "sourceValue", "string", "Source item",
+                "targetRow", "string", "Target row/Column=Value",
+                "targetColumn", "string", "Target column",
+                "targetNode", "string", "Target node/path",
+                "targetValue", "string", "Target item",
+                "targetPosition", "string", "on (default)/before/after/between",
+                "targetColumnHeader", "string", "Target header",
                 "x", "integer", "Source X",
                 "y", "integer", "Source Y",
                 "dx", "integer", "Offset X",
                 "dy", "integer", "Offset Y",
-                "steps", "integer", "Steps (default 10)");
-        drag.put("action", prop("string", "copy (default) or move"));
+                "steps", "integer", "Steps");
+        drag.put("action", prop("string", "copy (default)/move"));
         drag.put("waitMs", waitProp());
         t.add(tool("swing_drag", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("drag", a, base),
-                "Drag in-JVM (background): slider, split divider, table column; TransferHandler sources use "
-                + "action=copy/move and report accepted, rejected and drop point.",
+                "Drag in-JVM (background): slider, divider, column; TransferHandler copy/move; list/table/tree drop "
+                + "targets by content, on or between.",
                 drag, "source"));
 
         Map<String, Object> setText = actionProps("Text field, text area, password field or editable combo box");
         setText.put("text", prop("string", "New text"));
         setText.put("commit", commitProp());
-        setText.put("typed", prop("boolean", "Clear the field and type the text key by key, for fields that react only "
-                + "to typed input"));
+        setText.put("typed", prop("boolean", "Clear and type key by key"));
         setText.put("sensitive", prop("boolean", "Secret text; a recording stores ${password} and exception reports mask it"));
         t.add(tool("swing_set_text", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("setText", a, base),
@@ -332,8 +335,7 @@ final class ToolCatalog {
         type.put("sensitive", prop("boolean", "Secret text; a recording stores ${password} and exception reports mask it"));
         t.add(tool("swing_type", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("type", a, base),
-                "Type text key by key at the end of a text component. Use commit for apps that take the value only on "
-                + "Enter or focus loss.",
+                "Type text key by key at the end; commit for values taken on Enter/focus loss.",
                 type, "selector", "text"));
 
         Map<String, Object> key = selectorProps("Component that gets the key (optional)");

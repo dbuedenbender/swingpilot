@@ -41,6 +41,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import javax.swing.AbstractButton;
+import javax.swing.DropMode;
 import javax.swing.InputVerifier;
 import javax.swing.JComponent;
 import javax.swing.JList;
@@ -682,17 +683,23 @@ final class InputOps {
     // ---------------------------------------------------------------- drag
 
     /** A point on a component, used as the start or end of an in-JVM drag. */
-    private static final class DragPoint {
+    static final class DragPoint {
         final Component root;
         final Component anchor;
         final int x;
         final int y;
+        final Map<String, Object> location;
 
         DragPoint(Component root, Component anchor, int x, int y) {
+            this(root, anchor, x, y, null);
+        }
+
+        DragPoint(Component root, Component anchor, int x, int y, Map<String, Object> location) {
             this.root = root;
             this.anchor = anchor;
             this.x = x;
             this.y = y;
+            this.location = location;
         }
     }
 
@@ -768,13 +775,14 @@ final class InputOps {
                 Component sourceTop = SwingUtilities.getDeepestComponentAt(w, start.x, start.y);
 
                 Point end;
+                DragPoint to = null;
                 if (target != null) {
                     Window tw = userWindow(target.component);
                     if (tw != w) {
                         throw new SwingPilotException(400, Codes.INVALID_VALUE,
                                 "source and target must be in the same window");
                     }
-                    DragPoint to = dragPoint(target.component, p, false);
+                    to = dragPoint(target.component, p, false);
                     scrollIntoView(to.anchor, to.x, to.y);
                     if (to.anchor instanceof JComponent
                             && !((JComponent) to.anchor).getVisibleRect().contains(to.x, to.y)) {
@@ -853,6 +861,12 @@ final class InputOps {
                 result.put("steps", steps);
                 result.put("from", pointInfo(start));
                 result.put("to", pointInfo(end));
+                if (from.location != null) {
+                    result.put("sourceLocation", from.location);
+                }
+                if (to != null && to.location != null) {
+                    result.put("targetLocation", to.location);
+                }
                 if (transfer != null) {
                     result.putAll(transfer);
                 }
@@ -925,9 +939,10 @@ final class InputOps {
         }
     }
 
-    private static DragPoint dragPoint(Component root, Map<String, String> p, boolean source) {
+    static DragPoint dragPoint(Component root, Map<String, String> p, boolean source) {
         int centerX = root.getWidth() / 2;
         int centerY = root.getHeight() / 2;
+        String position = source ? "on" : dropPosition(p);
         if (source) {
             String px = firstParam(p, "x1", "x", "sourceX", "fromX");
             String py = firstParam(p, "y1", "y", "sourceY", "fromY");
@@ -952,6 +967,10 @@ final class InputOps {
             String index = source ? firstParam(p, "sourceIndex", "treeIndex", "index")
                     : firstParam(p, "targetIndex");
             if (!Config.isBlank(value) || !Config.isBlank(index)) {
+                if (!source) {
+                    requireTargetPosition(root, position, DropMode.USE_SELECTION, DropMode.ON,
+                            DropMode.ON_OR_INSERT, DropMode.INSERT);
+                }
                 TreePath path = Actions.treePath(tree, Config.isBlank(value) ? null : value,
                         Config.isBlank(index) ? null : index);
                 tree.scrollPathToVisible(path);
@@ -960,24 +979,82 @@ final class InputOps {
                     throw new SwingPilotException(404, Codes.TREE_ITEM_NOT_FOUND,
                             "Tree node is not visible after scrolling to it");
                 }
-                return new DragPoint(root, tree, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+                int x = bounds.x + Math.max(1, bounds.width / 2);
+                int y;
+                if ("before".equals(position)) {
+                    y = bounds.y;
+                } else if ("after".equals(position)) {
+                    y = bounds.y + Math.max(0, bounds.height - 1);
+                } else {
+                    y = bounds.y + bounds.height / 2;
+                }
+                Map<String, Object> location = location("treeNode");
+                location.put("path", treePathLabel(tree, path));
+                location.put("position", position);
+                location.put("insert", Boolean.valueOf(!"on".equals(position)));
+                TreePath parent = path.getParentPath();
+                if (parent != null && !"on".equals(position)) {
+                    int childIndex = tree.getModel().getIndexOfChild(parent.getLastPathComponent(),
+                            path.getLastPathComponent());
+                    if (childIndex >= 0) {
+                        location.put("parent", treePathLabel(tree, parent));
+                        location.put("insertIndex", Integer.valueOf("after".equals(position) ? childIndex + 1
+                                : childIndex));
+                    }
+                }
+                return new DragPoint(root, tree, x, y, location);
             }
         }
         if (root instanceof JList) {
             JList<?> list = (JList<?>) root;
-            String index = source ? firstParam(p, "sourceIndex", "index") : firstParam(p, "targetIndex");
-            if (!Config.isBlank(index)) {
-                int row = Integer.parseInt(index.trim());
-                if (row < 0 || row >= list.getModel().getSize()) {
-                    throw new SwingPilotException(404, Codes.ITEM_NOT_FOUND, "List row " + row
-                            + " out of range (" + list.getModel().getSize() + " rows)");
+            String value = source ? firstParam(p, "sourceValue", "sourceItem", "listValue", "value")
+                    : firstParam(p, "targetValue", "targetItem");
+            String index = source ? firstParam(p, "sourceIndex", "index")
+                    : firstParam(p, "targetIndex");
+            if (!Config.isBlank(value) || !Config.isBlank(index)) {
+                if (!source) {
+                    requireTargetPosition(root, position, DropMode.USE_SELECTION, DropMode.ON,
+                            DropMode.ON_OR_INSERT, DropMode.INSERT);
                 }
+                List<String> items = new ArrayList<>();
+                for (int i = 0; i < list.getModel().getSize(); i++) {
+                    items.add(CellText.listText(list, i));
+                }
+                int row = Actions.pick(items, Config.isBlank(value) ? null : value,
+                        Config.isBlank(index) ? null : index, "item");
                 list.ensureIndexIsVisible(row);
                 Rectangle bounds = list.getCellBounds(row, row);
                 if (bounds == null) {
                     throw new SwingPilotException(404, Codes.ITEM_NOT_FOUND, "List row " + row + " has no bounds");
                 }
-                return new DragPoint(root, list, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+                int x;
+                int y;
+                if ("on".equals(position)) {
+                    x = bounds.x + bounds.width / 2;
+                    y = bounds.y + bounds.height / 2;
+                } else if (list.getLayoutOrientation() == JList.HORIZONTAL_WRAP) {
+                    y = bounds.y + bounds.height / 2;
+                    boolean ltr = list.getComponentOrientation().isLeftToRight();
+                    if ("before".equals(position)) {
+                        x = ltr ? bounds.x : bounds.x + Math.max(0, bounds.width - 1);
+                    } else {
+                        x = ltr ? bounds.x + Math.max(0, bounds.width - 1) : bounds.x;
+                    }
+                } else {
+                    x = bounds.x + bounds.width / 2;
+                    if ("before".equals(position)) {
+                        y = bounds.y;
+                    } else {
+                        y = bounds.y + Math.max(0, bounds.height - 1);
+                    }
+                }
+                Map<String, Object> location = location("listItem");
+                location.put("index", Integer.valueOf(row));
+                location.put("value", items.get(row));
+                location.put("position", position);
+                location.put("insert", Boolean.valueOf(!"on".equals(position)));
+                location.put("insertIndex", Integer.valueOf("after".equals(position) ? row + 1 : row));
+                return new DragPoint(root, list, x, y, location);
             }
         }
         if (root instanceof JTable) {
@@ -1000,11 +1077,31 @@ final class InputOps {
                         rect.y + rect.height / 2);
             }
             if (!Config.isBlank(rowRaw)) {
+                if (!source) {
+                    requireTargetPosition(root, position, DropMode.USE_SELECTION, DropMode.ON,
+                            DropMode.ON_OR_INSERT, DropMode.ON_OR_INSERT_ROWS, DropMode.INSERT, DropMode.INSERT_ROWS);
+                }
                 int row = TableOps.row(table, rowRaw);
                 int column = !Config.isBlank(columnRaw) ? TableOps.column(table, columnRaw) : 0;
                 Rectangle cell = table.getCellRect(row, column, false);
                 table.scrollRectToVisible(cell);
-                return new DragPoint(root, table, cell.x + cell.width / 2, cell.y + cell.height / 2);
+                int x = cell.x + cell.width / 2;
+                int y;
+                if ("before".equals(position)) {
+                    y = cell.y;
+                } else if ("after".equals(position)) {
+                    y = cell.y + Math.max(0, cell.height - 1);
+                } else {
+                    y = cell.y + cell.height / 2;
+                }
+                Map<String, Object> location = location("tableCell");
+                location.put("row", Integer.valueOf(row));
+                location.put("column", CellText.headerText(table, column));
+                location.put("value", CellText.cellText(table, row, column));
+                location.put("position", position);
+                location.put("insert", Boolean.valueOf(!"on".equals(position)));
+                location.put("insertIndex", Integer.valueOf("after".equals(position) ? row + 1 : row));
+                return new DragPoint(root, table, x, y, location);
             }
         }
         if (root instanceof JTableHeader) {
@@ -1017,6 +1114,11 @@ final class InputOps {
                 return new DragPoint(root, header, rect.x + Math.max(0, rect.width - 1),
                         rect.y + rect.height / 2);
             }
+        }
+        if (!source && !"on".equals(position)) {
+            throw new SwingPilotException(400, Codes.INVALID_VALUE,
+                    "targetPosition " + position + " needs a JList, JTable or JTree target, not "
+                            + Selectors.typeName(root));
         }
         if (root instanceof JSplitPane) {
             JSplitPane split = (JSplitPane) root;
@@ -1040,6 +1142,80 @@ final class InputOps {
             return new DragPoint(root, root, thumb.x, thumb.y);
         }
         return new DragPoint(root, root, centerX, centerY);
+    }
+
+    /** Target drop position: on an element (default), before/after it (between elements), or between (before). */
+    private static String dropPosition(Map<String, String> p) {
+        String raw = firstParam(p, "targetPosition", "position", "dropPosition");
+        if (Config.isBlank(raw)) {
+            return "on";
+        }
+        String value = raw.trim().toLowerCase(Locale.ROOT);
+        if ("on".equals(value) || "item".equals(value) || "cell".equals(value) || "node".equals(value)) {
+            return "on";
+        }
+        if ("before".equals(value) || "above".equals(value) || "between".equals(value)) {
+            return "before";
+        }
+        if ("after".equals(value) || "below".equals(value)) {
+            return "after";
+        }
+        throw new SwingPilotException(400, Codes.INVALID_VALUE,
+                "targetPosition must be on, before, after or between, not '" + raw + "'");
+    }
+
+    /**
+     * A list, table or tree drop location only exists in the component's DropMode. Check before the drag so an
+     * impossible position fails with a clear reason rather than becoming a different location.
+     */
+    private static void requireTargetPosition(Component c, String position,
+            DropMode... supportedModes) {
+        DropMode mode = null;
+        if (c instanceof JList) {
+            mode = ((JList<?>) c).getDropMode();
+        } else if (c instanceof JTable) {
+            mode = ((JTable) c).getDropMode();
+        } else if (c instanceof JTree) {
+            mode = ((JTree) c).getDropMode();
+        }
+        DropMode actual = mode == null ? DropMode.USE_SELECTION : mode;
+        if (!"on".equals(position)) {
+            if (actual == DropMode.ON_OR_INSERT || actual == DropMode.INSERT
+                    || actual == DropMode.INSERT_ROWS || actual == DropMode.ON_OR_INSERT_ROWS) {
+                return;
+            }
+            throw new SwingPilotException(409, Codes.UNSUPPORTED_ACTION,
+                    "A " + position + " drop on " + Selectors.typeName(c) + " needs DropMode INSERT or "
+                            + "ON_OR_INSERT, but it is " + actual);
+        }
+        for (DropMode allowed : supportedModes) {
+            if (actual == allowed && actual != DropMode.INSERT && actual != DropMode.INSERT_ROWS) {
+                return;
+            }
+        }
+        throw new SwingPilotException(409, Codes.UNSUPPORTED_ACTION,
+                "A drop on an element needs a DropMode that allows it, but " + Selectors.typeName(c) + " has "
+                        + actual);
+    }
+
+    private static Map<String, Object> location(String kind) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("kind", kind);
+        return m;
+    }
+
+    private static String treePathLabel(JTree tree, TreePath path) {
+        StringBuilder label = new StringBuilder();
+        TreePath prefix = new TreePath(path.getPathComponent(0));
+        for (int i = 0; i < path.getPathCount(); i++) {
+            if (i > 0) {
+                prefix = prefix.pathByAddingChild(path.getPathComponent(i));
+                label.append(" > ");
+            }
+            int row = tree.getRowForPath(prefix);
+            label.append(row >= 0 ? CellText.treeText(tree, row) : String.valueOf(path.getPathComponent(i)));
+        }
+        return label.toString();
     }
 
     private static Point sliderPoint(JSlider slider) {
