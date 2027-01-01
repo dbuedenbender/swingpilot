@@ -523,7 +523,8 @@ final class ToolCatalog {
         try {
             return e.handler.call(a, base);
         } catch (ToolError ex) {
-            return Results.toolError(ex.getMessage());
+            return ex.code == null ? Results.toolError(ex.getMessage())
+                    : Results.toolError(ex.getMessage(), Map.of("code", ex.code));
         } catch (Json.ParseException ex) {
             return Results.toolError("Invalid JSON: " + ex.getMessage());
         } catch (ConnectException ex) {

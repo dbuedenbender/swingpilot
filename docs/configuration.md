@@ -74,7 +74,9 @@ contents are never written.
 ## Attaching
 
 `swing_connect_app` passes the MCP server's settings to the attached agent in an owner-only temporary config
-file. Attaching is read-only by default (`readonly=true`); a developer can allow actions with
+file. If the MCP server runs on a JRE without the Attach API, it starts the attach helper on an installed JDK
+found through `JAVA_HOME`, `JAVA_HOME_<version>_X64`, `JDK<version>_HOME` or common JDK folders. Attaching is
+read-only by default (`readonly=true`); a developer can allow actions with
 `SWINGPILOT_READONLY=false` or `SWINGPILOT_DANGEROUS=true`. The same settings `swingpilot.readonly`,
 `swingpilot.dangerous`, `swingpilot.strictSelectors` (`SWINGPILOT_STRICT`), `swingpilot.deny` (`SWINGPILOT_DENY`),
 `swingpilot.notes` (`SWINGPILOT_NOTES`) and `swingpilot.auditFile` (`SWINGPILOT_AUDIT_FILE`) are forwarded; a tool

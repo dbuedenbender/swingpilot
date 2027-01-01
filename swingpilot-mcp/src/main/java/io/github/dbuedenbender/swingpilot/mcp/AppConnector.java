@@ -15,17 +15,18 @@
  */
 package io.github.dbuedenbender.swingpilot.mcp;
 
-import com.sun.tools.attach.AgentInitializationException;
-import com.sun.tools.attach.AgentLoadException;
-import com.sun.tools.attach.AttachNotSupportedException;
-import com.sun.tools.attach.VirtualMachine;
 import io.github.dbuedenbender.swingpilot.internal.Json;
 import io.github.dbuedenbender.swingpilot.internal.TokenFiles;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /** Implements {@code swing_connect_app}: attach the agent on explicit request and select the endpoint. */
 final class AppConnector {
@@ -39,7 +40,7 @@ final class AppConnector {
     static Map<String, Object> connect(Map<String, Object> a) throws Exception {
         long pid = parsePid(a.get("pid"));
         if (pid == TokenFiles.currentPid()) {
-            throw new ToolError("Cannot attach to the MCP server's own process (" + pid + ")");
+            throw new ToolError(AttachErrors.OWN_PROCESS, "Cannot attach to the MCP server's own process (" + pid + ")");
         }
         TokenFiles.Registration registration = findRegistration(pid);
         boolean attached = false;
@@ -48,9 +49,10 @@ final class AppConnector {
             attached = true;
             registration = waitForRegistration(pid);
             if (registration == null) {
-                throw new ToolError("The agent was loaded into PID " + pid
+                throw new ToolError(AttachErrors.UNSUPPORTED_JVM, "The agent was loaded into PID " + pid
                         + " but no SwingPilot endpoint registered; the application may block dynamic agents "
-                        + "(for example through a JNLP security manager)");
+                        + "(for example through a JNLP security manager). Start it with "
+                        + "-javaagent:swingpilot-agent.jar=port=8766.");
             }
         }
         String base = "http://127.0.0.1:" + registration.port;
@@ -101,44 +103,92 @@ final class AppConnector {
         try {
             agentJar = AgentJar.locate();
         } catch (IOException e) {
-            throw new ToolError("Cannot locate swingpilot-agent.jar: " + e.getMessage());
+            throw new ToolError(AttachErrors.AGENT_JAR_MISSING, "Cannot locate swingpilot-agent.jar: " + e.getMessage());
         }
-        Path configFile = null;
-        VirtualMachine vm = null;
+        Path configFile;
         try {
             configFile = AttachConfig.write();
-            vm = VirtualMachine.attach(Long.toString(pid));
-            try {
-                vm.loadAgent(agentJar.toString(), "port=0,token=auto,config=" + configFile);
-            } catch (AgentLoadException e) {
-                String message = e.getMessage();
-                if (message == null || !message.matches("(?:Failed to load agent library: )?0")) {
-                    throw new ToolError("Could not load the SwingPilot agent into PID " + pid + ": "
-                            + describe(e));
-                }
-                // Java 7/8 answer a successful load with "0"; the registry and health check verify it.
-            }
-        } catch (AttachNotSupportedException e) {
-            throw new ToolError("Cannot attach to PID " + pid + ": the JVM does not support the Attach API "
-                    + "or the MCP server is not running on a JDK (" + describe(e) + ")");
-        } catch (AgentInitializationException e) {
-            throw new ToolError("The SwingPilot agent failed to initialize in PID " + pid + ": " + describe(e));
         } catch (IOException e) {
-            throw new ToolError("Cannot attach to PID " + pid + ": " + describe(e));
+            throw new ToolError(AttachErrors.FAILED, "Cannot write the attach config file: " + e.getMessage());
+        }
+        try {
+            String args = "port=0,token=auto,config=" + configFile;
+            try {
+                if (attachApiAvailable()) {
+                    try {
+                        AttachApi.load(pid, agentJar.toString(), args);
+                    } catch (LinkageError e) {
+                        loadViaJdk(pid, agentJar, args);
+                    }
+                } else {
+                    loadViaJdk(pid, agentJar, args);
+                }
+            } catch (ToolError e) {
+                throw e;
+            } catch (Exception e) {
+                throw AttachErrors.classify(e, pid);
+            }
         } finally {
-            if (vm != null) {
-                try {
-                    vm.detach();
-                } catch (Exception ignored) {
-                    // already detached or process ended
+            try {
+                Files.deleteIfExists(configFile);
+            } catch (IOException ignored) {
+                // the agent deletes it after reading; a leftover is not an error
+            }
+        }
+    }
+
+    private static boolean attachApiAvailable() {
+        try {
+            Class.forName("com.sun.tools.attach.VirtualMachine");
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** Runs the Attach API from an installed JDK when the MCP server itself runs on a JRE. */
+    private static void loadViaJdk(long pid, Path agentJar, String args) throws Exception {
+        Path java = JdkLocator.findJava();
+        if (java == null) {
+            throw AttachErrors.apiUnavailable(pid);
+        }
+        Path output = Files.createTempFile("swingpilot-attach-helper-", ".log");
+        try {
+            List<String> command = new ArrayList<>();
+            command.add(java.toString());
+            command.add("-cp");
+            command.add(System.getProperty("java.class.path", ""));
+            command.add(AttachHelper.class.getName());
+            command.add(Long.toString(pid));
+            command.add(agentJar.toString());
+            command.add(args);
+            Process helper = new ProcessBuilder(command)
+                    .redirectErrorStream(true)
+                    .redirectOutput(output.toFile())
+                    .start();
+            if (!helper.waitFor(20, TimeUnit.SECONDS)) {
+                helper.destroyForcibly();
+                throw new ToolError(AttachErrors.FAILED, "The JDK attach helper timed out for PID " + pid);
+            }
+            String text = new String(Files.readAllBytes(output), StandardCharsets.UTF_8).trim();
+            if (helper.exitValue() == 0) {
+                return;
+            }
+            String kind = "java.io.IOException";
+            String message = text;
+            if (text.startsWith("ERROR\t")) {
+                String[] parts = text.split("\t", 3);
+                if (parts.length >= 2) {
+                    kind = parts[1];
+                    message = parts.length == 3 ? parts[2] : "";
                 }
             }
-            if (configFile != null) {
-                try {
-                    java.nio.file.Files.deleteIfExists(configFile);
-                } catch (IOException ignored) {
-                    // the agent deletes it after reading; a leftover is not an error
-                }
+            throw AttachErrors.classify(new IOException(kind + ": " + message), pid);
+        } finally {
+            try {
+                Files.deleteIfExists(output);
+            } catch (IOException ignored) {
+                // best effort
             }
         }
     }
