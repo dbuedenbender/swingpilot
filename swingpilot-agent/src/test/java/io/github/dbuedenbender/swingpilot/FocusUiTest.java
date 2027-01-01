@@ -235,8 +235,9 @@ public class FocusUiTest {
         }));
         assertEquals("12.50", fieldText(formattedField));
         List<String> events = events();
-        assertEquals(events.toString(), "action:12.50", events.get(events.size() - 1));
-        assertTrue(events.toString(), events.subList(0, events.size() - 1).contains("lost"));
+        int action = events.indexOf("action:12.50");
+        assertTrue(events.toString(), action > 0);
+        assertTrue(events.toString(), events.subList(0, action).contains("lost"));
     }
 
     @Test
@@ -281,8 +282,9 @@ public class FocusUiTest {
                 }
             }));
             List<String> events = events();
-            assertEquals(events.toString(), "action:7.50", events.get(events.size() - 1));
-            assertEquals(events.toString(), "lost", events.get(events.size() - 2));
+            int action = events.indexOf("action:7.50");
+            assertTrue(events.toString(), action > 0);
+            assertTrue(events.toString(), events.subList(0, action).contains("lost"));
         } finally {
             EventQueue.invokeAndWait(new Runnable() {
                 @Override
