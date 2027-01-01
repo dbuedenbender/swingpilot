@@ -42,6 +42,22 @@ powershell -File contract-tests\run.ps1 -Java7Home C:\path\to\jdk1.7
 On Linux: `JAVA7_HOME=/path/to/jdk7 xvfb-run -a bash contract-tests/run.sh`. CI runs the same script
 (`.github/workflows/build.yml`).
 
+## Attach compatibility tests
+
+`attach-tests` checks loading the agent into an already running JVM through the Attach API. `AttachAgent.java` is
+the small Java 11+ driver (single-file source launch); `run.ps1` and `run.sh` start the demo without an agent on
+Java 7/8/21, attach from JDK 11/17/21 and verify `/health` and the main window. They need a display (Windows
+desktop or `xvfb-run` on Linux) and print a Markdown table:
+
+```bat
+powershell -File attach-tests\run.ps1 -Attach "11=C:\jdk-11;17=C:\jdk-17;21=C:\jdk-21" -Target "7=C:\zulu7;8=C:\zulu8;21=C:\zulu21"
+```
+
+On Linux: `bash attach-tests/run.sh --attach 11=/opt/jdk-11 ... --target 7=/opt/zulu7 ...`. CI runs both in
+the `attach` job. The results, the Java 7/8 `AgentLoadException: 0` quirk, the Java 21 dynamic-agent warning and
+the OpenWebStart result are documented in [Compatibility](docs/compatibility.md#attaching-to-a-running-jvm); update
+that table when the matrix or the agent changes.
+
 ## Code
 
 - Every Java file starts with the Apache header. Files taken over from FxPilot say so in the line after the
