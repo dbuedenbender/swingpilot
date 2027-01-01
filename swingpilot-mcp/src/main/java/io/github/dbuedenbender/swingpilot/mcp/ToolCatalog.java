@@ -283,10 +283,10 @@ final class ToolCatalog {
         click.put("y", prop("integer", "Mouse click Y in the component (default: center)"));
         t.add(tool("swing_click", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("click", a, base),
-                "Click a component; mode=user clicks like a real mouse. Modified or double clicks use synthetic "
-                + "events. Check swing_health for buttons with real-world side effects. Modal dialogs return "
-                + "status=pending with 'dialogs' (title, message, buttons, defaultButton = what ENTER and accept "
-                + "press); answer first.", click, "selector"));
+                "Click a component; mode=user clicks like a real mouse, focuses first (FOCUS_REJECTED). "
+                + "Modified/double clicks are synthetic. Check swing_health for buttons with real-world side "
+                + "effects. Modal dialogs return status=pending with 'dialogs' (title, message, buttons, "
+                + "defaultButton = what ENTER/accept press); answer first.", click, "selector"));
         Map<String, Object> hover = selectorProps("Target component");
         hover.put("mode", prop("string", "mouse (default) or user (window point)"));
         t.add(tool("swing_hover", Profile.STANDARD, Kind.WRITE, RECORDED,

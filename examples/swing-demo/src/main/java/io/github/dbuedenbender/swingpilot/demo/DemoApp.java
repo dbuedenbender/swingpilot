@@ -22,10 +22,16 @@ import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.Locale;
 import javax.swing.BorderFactory;
+import javax.swing.InputVerifier;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JFormattedTextField;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
@@ -44,6 +50,7 @@ import javax.swing.JTextField;
 import javax.swing.JTree;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.text.NumberFormatter;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeModel;
@@ -82,6 +89,7 @@ public final class DemoApp {
         tabs.addTab("Orders", ordersPanel());
         tabs.addTab("Nested", nestedPanel(status));
         tabs.addTab("Posting", postingPanel(status));
+        tabs.addTab("Focus", focusPanel(status));
         tabs.addTab("Security", securityPanel(status));
 
         frame.setJMenuBar(menuBar(frame, status));
@@ -246,6 +254,56 @@ public final class DemoApp {
         pane.setContentPane(form);
         pane.setDefaultButton(post);
         return pane;
+    }
+
+    /**
+     * Fixtures for the focus-before-click tests: a field whose InputVerifier only accepts "OK" and a formatted
+     * field that commits on focus loss. Save reads both fields, so the contract tests can see whether the field
+     * blocked the click or committed its value before the action ran.
+     */
+    private static JPanel focusPanel(final JLabel status) {
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setName("focusPanel");
+        GridBagConstraints c = new GridBagConstraints();
+        c.insets = new Insets(4, 8, 4, 8);
+        c.anchor = GridBagConstraints.WEST;
+
+        final JTextField code = new JTextField(12);
+        code.setName("verifiedField");
+        code.setText("OK");
+        code.setInputVerifier(new InputVerifier() {
+            @Override
+            public boolean verify(JComponent input) {
+                return "OK".equals(((JTextField) input).getText().trim());
+            }
+        });
+        JLabel codeLabel = new JLabel("Code (OK):");
+        codeLabel.setLabelFor(code);
+
+        NumberFormatter formatter = new NumberFormatter(
+                new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.ROOT)));
+        formatter.setValueClass(Double.class);
+        final JFormattedTextField amount = new JFormattedTextField(formatter);
+        amount.setName("formattedField");
+        amount.setColumns(10);
+        JLabel amountLabel = new JLabel("Amount:");
+        amountLabel.setLabelFor(amount);
+
+        JButton save = new JButton("Save focus");
+        save.setName("focusSaveButton");
+        save.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                status.setText("Focus saved " + code.getText().trim() + " / " + amount.getText());
+            }
+        });
+
+        addRow(panel, c, 0, codeLabel, code);
+        addRow(panel, c, 1, amountLabel, amount);
+        c.gridx = 1;
+        c.gridy = 2;
+        panel.add(save, c);
+        return panel;
     }
 
     /**

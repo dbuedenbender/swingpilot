@@ -11,6 +11,13 @@ spinner arrow reaches its button. The last mouse position is remembered, so the 
 event; this also works while the window is in the background. Recorded plans keep the mode. The default of
 `swing_click` stays `mode=fire`.
 
+Before a `mode=user` click, the focus moves to the clicked component, as it does for a real mouse press: the previous
+field's `InputVerifier` and the focus listeners run before the mouse events and the button's action. A formatted field
+therefore commits and formats its value before the action reads it. If the `InputVerifier` refuses the focus change, the
+click is not executed and the answer is `FOCUS_REJECTED`; `details.focusOwner` and the message name the field that kept
+the focus. This also works while the window is in the background. A click on a non-focusable component (such as a label
+in a clickable panel) leaves the focus where it is, as for a user.
+
 Before a `mode=user` click or hover, the deny list is checked for the named component, the topmost component
 at the point and the actual mouse receiver, including their parents, in the same event-thread step as the
 event. A hit on a denied component (also through coordinates, a parent panel, a neighbouring component, a
