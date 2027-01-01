@@ -622,7 +622,7 @@ public final class DemoApp {
         JPanel panel = new JPanel(new GridBagLayout());
         panel.setName("dropTargetsPanel");
         GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(4, 6, 4, 6);
+        c.insets = new Insets(2, 6, 2, 6);
         c.anchor = GridBagConstraints.NORTHWEST;
         c.gridx = 0;
         c.gridy = 0;

@@ -111,7 +111,8 @@ the same matrices in the `attach` job of `.github/workflows/build.yml` on Linux 
   uploads the Surefire reports and per-test screenshots when a test fails
   (`swingpilot-agent/target/ui-failure-screenshots`). Locally the window tests need the desktop session:
   `mvnw.cmd clean verify`; `mvnw.cmd -Pheadless verify` runs without a display.
-- Linux: tested. CI runs the window tests with `xvfb-run` and the contract tests on Java 7.
+- Linux: tested. CI runs the window tests with `xvfb-run`, the contract tests on Java 7 and the drag plan replay
+  against demos on Java 7 and Java 21.
 - macOS: not tested; no CI job or contract run covers it. Reports are welcome.
 
 ## Look and feel / DPI

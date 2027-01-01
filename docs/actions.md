@@ -99,6 +99,14 @@ endpoint runs with `dangerous=true`. Missing files answer `FILE_NOT_FOUND` and d
 the first drop event runs. File drops use `action=copy`; the answer reports `files` with the resolved paths and the
 usual transfer fields. The demo has a `File drop` tab with a target that accepts `javaFileListFlavor`.
 
+Recorded plans keep the `swing_drag` selectors, row or tree node addressing, action and mode, so a drag recorded
+once runs with another window size and on another machine. Plan variables work in `source`, `target` and every path
+in `files`: write `${source}`, `${target}` or `${file}` in the plan and pass the values with
+`swing_replay variables=...`, `--var`, `--var-env` or `--var-file`. A drag is a writing step: during a replay with
+`retries` it is not repeated after an unknown result or after an action that may have run, because a second drop
+could repeat the application's change. Each drag is its own step in the JUnit report. `examples/plans/demo-drag.json`
+shows a table row drag and a file drop using variables; the contract tests replay it on Java 7 and Java 21.
+
 The answer reports `before` and `after` state, `changed`, and `beforeValue`/`afterValue` where there is one value:
 `value` with `min`/`max` for a slider or scroll bar, `dividerLocation` and `orientation` for a split pane,
 `columns`, `columnOrder` and `columnWidths` for a table, and `items`, `rowCount` and `selectedIndex` for a list.

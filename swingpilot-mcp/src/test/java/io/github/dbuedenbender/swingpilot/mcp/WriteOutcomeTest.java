@@ -207,6 +207,8 @@ class WriteOutcomeTest {
     }
 
     private static final String CLICK = step("swing_click", "{\"selector\":\"post\"}");
+    private static final String DRAG = step("swing_drag",
+            "{\"source\":\"dropSource\",\"target\":\"dropTarget\",\"action\":\"copy\",\"mode\":\"user\"}");
 
     @Test
     void replayRepeatsAnActionThatNeverStarted() throws Exception {
@@ -231,6 +233,33 @@ class WriteOutcomeTest {
         Map<String, Object> r = replay(3, CLICK);
         assertEquals(1, app.posts.size(), "clicked once: " + app.posts);
         assertTrue(Results.textOf(r).contains("RESULT_UNKNOWN"), Results.textOf(r));
+    }
+
+    @Test
+    void replayNeverRepeatsADragAfterALostAnswer() throws Exception {
+        app.action(StubEndpoint.DROP).action(200, StubEndpoint.DONE);
+        Map<String, Object> r = replay(3, DRAG);
+        assertEquals(1, app.posts.size(), "dragged once: " + app.posts);
+        assertTrue(app.posts.get(0).contains("op=drag"), app.posts.get(0));
+        assertEquals(true, r.get("isError"));
+        assertTrue(Results.textOf(r).contains("RESULT_UNKNOWN"), Results.textOf(r));
+    }
+
+    @Test
+    void replayNeverRepeatsADragThatMayHaveRun() throws Exception {
+        app.action(500, StubEndpoint.error("ACTION_FAILED", "listener threw")).action(200, StubEndpoint.DONE);
+        Map<String, Object> r = replay(3, DRAG);
+        assertEquals(1, app.posts.size(), "dragged once: " + app.posts);
+        assertEquals(true, r.get("isError"));
+        assertTrue(Results.textOf(r).contains("not retried"), Results.textOf(r));
+    }
+
+    @Test
+    void replayRepeatsADragThatNeverStarted() throws Exception {
+        app.action(504, QUEUED).action(200, StubEndpoint.DONE);
+        Map<String, Object> r = replay(3, DRAG);
+        assertFalse(Boolean.TRUE.equals(r.get("isError")), Results.textOf(r));
+        assertEquals(2, app.posts.size(), "the drag that never started was retried once: " + app.posts);
     }
 
     @Test

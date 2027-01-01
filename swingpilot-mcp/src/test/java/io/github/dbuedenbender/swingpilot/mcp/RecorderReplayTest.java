@@ -113,6 +113,77 @@ class RecorderReplayTest {
     }
 
     @Test
+    void recordedDragKeepsSelectorsRowOrNodeAndMode() throws Exception {
+        Recorder.startRecording(Map.of("name", "drag-selectors"));
+        Map<String, Object> rowDrag = new LinkedHashMap<>();
+        rowDrag.put("source", "dropSource");
+        rowDrag.put("sourceValue", "Alpha");
+        rowDrag.put("target", "dropTableTarget");
+        rowDrag.put("targetRow", "Key=B");
+        rowDrag.put("targetColumn", "Value");
+        rowDrag.put("targetPosition", "on");
+        rowDrag.put("action", "copy");
+        rowDrag.put("mode", "user");
+        Recorder.recordStep("swing_drag", rowDrag, Results.text("done"));
+        Map<String, Object> nodeDrag = new LinkedHashMap<>();
+        nodeDrag.put("source", "dropSource");
+        nodeDrag.put("sourceValue", "Alpha");
+        nodeDrag.put("target", "dropTreeTarget");
+        nodeDrag.put("targetNode", "Root > Folder");
+        nodeDrag.put("targetPosition", "before");
+        nodeDrag.put("action", "move");
+        nodeDrag.put("mode", "window");
+        Recorder.recordStep("swing_drag", nodeDrag, Results.text("done"));
+        String plan = Results.textOf(Recorder.stopRecording(Map.of()));
+        assertTrue(plan.contains("\"source\":\"dropSource\""), plan);
+        assertTrue(plan.contains("\"sourceValue\":\"Alpha\""), plan);
+        assertTrue(plan.contains("\"target\":\"dropTableTarget\""), plan);
+        assertTrue(plan.contains("\"targetRow\":\"Key=B\""), plan);
+        assertTrue(plan.contains("\"targetNode\":\"Root > Folder\""), plan);
+        assertTrue(plan.contains("\"targetPosition\":\"before\""), plan);
+        assertTrue(plan.contains("\"action\":\"move\""), plan);
+        assertTrue(plan.contains("\"mode\":\"user\""), plan);
+        assertTrue(plan.contains("\"mode\":\"window\""), plan);
+    }
+
+    @Test
+    void replayResolvesDragVariablesForSourceTargetAndFiles() throws Exception {
+        try (StubEndpoint app = new StubEndpoint()) {
+            Path path = write("drag-variables.json", "{\"steps\":["
+                    + "{\"tool\":\"swing_drag\",\"args\":{\"source\":\"${source}\",\"sourceValue\":\"Alpha\","
+                    + "\"target\":\"${target}\",\"action\":\"copy\",\"mode\":\"user\"}},"
+                    + "{\"tool\":\"swing_drag\",\"args\":{\"files\":[\"${file}\"],\"target\":\"fileDropTarget\"}}]}");
+            Map<String, Object> result = Replayer.replay(Map.of(
+                    "file", path.toString(),
+                    "port", app.port(),
+                    "delayMs", 0,
+                    "variables", Map.of("source", "dropSource", "target", "dropListTarget",
+                            "file", "examples/plans/README.md")));
+            assertFalse(Boolean.TRUE.equals(result.get("isError")), Results.textOf(result));
+            assertEquals(2, app.posts.size());
+            assertTrue(app.posts.get(0).contains("op=drag"), app.posts.get(0));
+            assertTrue(app.posts.get(0).contains("source=dropSource"), app.posts.get(0));
+            assertTrue(app.posts.get(0).contains("target=dropListTarget"), app.posts.get(0));
+            assertTrue(app.posts.get(0).contains("mode=user"), app.posts.get(0));
+            assertTrue(app.posts.get(1).contains("files=[\"examples/plans/README.md\"]"), app.posts.get(1));
+        }
+    }
+
+    @Test
+    void dragPlanWithAnUnknownFileVariableFailsBeforeAnyStepRuns() throws Exception {
+        try (StubEndpoint app = new StubEndpoint()) {
+            Path path = write("drag-variable-missing.json", "{\"steps\":["
+                    + "{\"tool\":\"swing_drag\",\"args\":{\"files\":[\"${dropFile}\"],\"target\":\"fileDropTarget\"}}]}");
+            Map<String, Object> result = Replayer.replay(Map.of(
+                    "file", path.toString(), "port", app.port(), "delayMs", 0));
+            assertEquals(true, result.get("isError"));
+            assertTrue(Results.textOf(result).contains("uses variable(s) without a value: dropFile"),
+                    Results.textOf(result));
+            assertEquals(0, app.posts.size(), "no step ran");
+        }
+    }
+
+    @Test
     void replayCliCanListAndDryRunWithoutAnApplication() throws Exception {
         Path path = write("preview.json", "{\"steps\":["
                 + "{\"tool\":\"swing_click\",\"args\":{\"selector\":\"save\"}},"

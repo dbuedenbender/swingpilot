@@ -43,6 +43,11 @@
 
 ### New
 
+- Recorded drag and drop plans keep the `swing_drag` selectors, row or tree node addressing, action and mode, so a
+  drag runs on another machine and window size. Plan variables work in `source`, `target` and file paths in
+  `files`; a drag is replayed as a writing step and is not repeated after an unknown result or with `retries` after
+  it may have run, and the JUnit report lists each drag as its own step. `examples/plans/demo-drag.json` shows a
+  table row drag and a file drop with variables; the contract tests replay it on Java 7 and Java 21.
 - The endpoint wraps the JVM's default uncaught exception handler while it runs and passes every exception on to the
   original handler, which is restored on `stop()`. Exceptions from listeners, `invokeLater` or worker threads are
   reported in the next action answer as `uncaughtExceptions`, with type, message and a short stack trace (at most 20

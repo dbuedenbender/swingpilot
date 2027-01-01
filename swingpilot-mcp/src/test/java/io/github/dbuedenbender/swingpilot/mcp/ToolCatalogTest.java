@@ -265,6 +265,13 @@ class ToolCatalogTest {
         assertEquals("array", files.get("type"));
         assertEquals("string", ((Map<?, ?>) files.get("items")).get("type"));
         assertTrue(String.valueOf(files.get("description")).contains("javaFileListFlavor"));
+        Map<?, ?> mode = (Map<?, ?>) props.get("mode");
+        assertNotNull(mode, "recorded drags keep the mode");
+        assertTrue(String.valueOf(mode.get("description")).contains("user"));
+        assertNotNull(props.get("source"));
+        assertNotNull(props.get("target"));
+        assertNotNull(props.get("row"));
+        assertNotNull(props.get("treeNode"));
     }
 
     @Test
