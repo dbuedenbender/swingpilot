@@ -47,7 +47,8 @@ class LicenseHeadersTest {
         Path root = Path.of("..").toAbsolutePath().normalize();
         List<String> missing = new ArrayList<>();
         int checked = 0;
-        for (String dir : List.of("swingpilot-agent/src", "swingpilot-mcp/src", "contract-tests/src", "attach-tests", "examples")) {
+        for (String dir : List.of("swingpilot-agent/src", "swingpilot-mcp/src", "swingpilot-maven-plugin/src",
+                "contract-tests/src", "attach-tests", "examples")) {
             try (Stream<Path> files = Files.walk(root.resolve(dir))) {
                 for (Path file : files.filter(LicenseHeadersTest::isJavaSource).collect(Collectors.toList())) {
                     checked++;

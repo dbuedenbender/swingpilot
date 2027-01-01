@@ -9,6 +9,7 @@ supported but not continuously verified.
 |---|---|---|
 | Agent / demo | 7+ | Compiled with `--release 7`; CI uses a Java 7 runtime for the contract job |
 | MCP server | 11+ | Uses `java.net.http` and `java.nio.file` |
+| Maven plugin | 8+ | Compiled with `--release 8`; `mvn swingpilot:help` is tested with Maven on Java 8, 11 and 21 |
 | Build | 11–19 | Enforced by `maven-enforcer-plugin`; JDK 20+ cannot compile for 7. With `-Pjdk11-toolchain` Maven may run on 20+ while the compiler uses a JDK 11 toolchain; see [Build with a JDK 11 toolchain](build-toolchain.md) |
 
 `swing_drag` on drag-enabled `TransferHandler` sources works on Java 7 and 8 through reflection. On Java 9+ the

@@ -37,4 +37,8 @@ This produces:
 |---|---|---|
 | `swingpilot-agent/target/swingpilot-agent.jar` | 7 | Java agent and library for the target app |
 | `swingpilot-mcp/target/swingpilot.jar` | 11 | MCP server and replay CLI |
+| `swingpilot-maven-plugin/target/swingpilot-maven-plugin-<version>.jar` | 8 | Maven plugin (bundles the matching agent and MCP server jars) |
 | `examples/swing-demo/target/swing-demo.jar` | 7 | Demo app |
+
+The Maven plugin's integration tests run `swingpilot:help` against the sample projects in
+`swingpilot-maven-plugin/src/it` during `verify`.

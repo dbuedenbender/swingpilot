@@ -43,6 +43,13 @@
 
 ### New
 
+- New `swingpilot-maven-plugin` module, compiled for Java 8 and published to Maven Central with the parent,
+  agent and MCP server. It uses the goal prefix `swingpilot` and bundles the matching `swingpilot-agent` and
+  `swingpilot` jars under `META-INF/swingpilot/`. The `help` goal lists every goal and every parameter with its
+  description (`-Ddetail=true` adds type, default, required flag and property; `-Dgoal=<name>` selects one goal).
+  Integration tests run `swingpilot:help` against sample projects, CI runs it with Maven on Java 8, 11 and 21,
+  and the release package, cosign signatures, attestations and Central deployment include the plugin jar. See
+  [docs/maven-plugin.md](docs/maven-plugin.md).
 - Recorded drag and drop plans keep the `swing_drag` selectors, row or tree node addressing, action and mode, so a
   drag runs on another machine and window size. Plan variables work in `source`, `target` and file paths in
   `files`; a drag is replayed as a writing step and is not repeated after an unknown result or with `retries` after
