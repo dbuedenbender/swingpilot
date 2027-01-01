@@ -17,7 +17,7 @@
 | `swing_assert` | core | Checks text, value, count, visibility, selection and more |
 | `swing_wait_for` | core | Waits until a component matches the same checks |
 | `swing_wait_for_window` | standard | Waits for a window whose title contains a text |
-| `swing_click` | core | Click; buttons and menu items via `doClick` (`mode=fire`), synthetic mouse events to the component (`mode=mouse`) or through the window at the point so AWT picks the receiver like a real mouse (`mode=user`, which rejects covered targets with `NODE_COVERED` and scrolls targets into view) |
+| `swing_click` | core | Click; buttons and menu items via `doClick` (`mode=fire`), synthetic mouse events to the component (`mode=mouse`) or through the window at the point so AWT picks the receiver like a real mouse (`mode=user`, which rejects covered targets with `NODE_COVERED`, checks the actual receiver against the deny list and scrolls targets into view) |
 | `swing_set_text`, `swing_type` | core | Replace text, or type it as key events (`typed=true` on `swing_set_text` clears and types); `commit=enter` (or `true`), `tab` or `focus` hands the value to bindings that write on Enter, on a real focus change or on focus loss; `sensitive=true` keeps custom password values out of recordings |
 | `swing_press_key` | core | Key with modifiers to a component or the focus owner |
 | `swing_hotkey` | standard | Key combination such as `CTRL+S` |
@@ -30,9 +30,9 @@
 | `swing_table` | standard | Read cells or all rows (also of tables that load rows on scrolling), edit, click into a cell, open the lookup dialog of a cell editor, sort, select, scroll; rows by content (`row=Code=SP01`); snapshot and diff of the rows |
 | `swing_tab` | standard | Select a tab |
 | `swing_window` | standard | Focus, close, iconify, maximize, move, resize; accept or dismiss a dialog; reports `stillOpen` after close/dismiss |
-| `swing_focus`, `swing_selection`, `swing_hover`, `swing_idle` | standard | Focus, multi-selection, hover (`mode=mouse` or `mode=user`, which checks coverage and scrolls into view), wait for the event thread |
+| `swing_focus`, `swing_selection`, `swing_hover`, `swing_idle` | standard | Focus, multi-selection, hover (`mode=mouse` or `mode=user`, which checks coverage, checks the actual receiver against the deny list and scrolls into view), wait for the event thread |
 | `swing_action_status` | core | Outcome of an action that answered `pending`: running, done or failed |
-| `swing_robot_click`, `swing_robot_drag` | all | Real mouse at window coordinates |
+| `swing_robot_click`, `swing_robot_drag` | all | Real mouse at window coordinates; the deny list is checked against the actual receiver at the click point and every drag point |
 | `swing_exec` | core, opt-in | Any endpoint operation, also those whose tool the profile hides; requires `SWINGPILOT_EXEC=true` |
 | `swing_batch` | core | Several tool calls in one request |
 | `swing_retry` | standard | Repeats a tool call until it succeeds |

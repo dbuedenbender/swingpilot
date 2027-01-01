@@ -56,7 +56,9 @@ applications, pass the `port` of the application to address; the registry files 
 The deny list takes names, types and the selectors `text=`, `tooltip=`, `title=`, `label=` and `accessible=`, for
 example `-Dswingpilot.deny=printButton,text=Delete all`. A denied component cannot be driven directly or through a
 child, its menu, the component that opens its context menu, its tab, its accelerator or mnemonic, ENTER on a
-denied default button, or a robot click at its position. This also covers keys that `swing_type` and the `commit`
+denied default button, a mouse event in `mode=user` that reaches it through coordinates, a parent panel, a
+neighbouring component, a popup, a glass pane or a layered pane, or a robot click or drag point at its position
+(including points a drag passes over). This also covers keys that `swing_type` and the `commit`
 and `typed` options of `swing_set_text` send. `ref=` and `uid=` name a position or a component of the current run
 and are rejected, as are patterns without a value; an invalid pattern keeps the endpoint from starting.
 

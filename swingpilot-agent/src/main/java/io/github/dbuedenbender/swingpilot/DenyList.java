@@ -56,8 +56,9 @@ import javax.swing.text.TextAction;
  * turns the advisory notes into a real lock. Besides direct actions this covers the indirect ways to trigger a
  * component: menu items through their menu, context-menu items through the component that opened them, tabs,
  * keys and typed text that reach a denied focus owner, ENTER on a denied default button, accelerators of denied menu items,
- * mnemonics (ALT+letter) and other window-wide key bindings of denied components, and robot clicks at the
- * position of a denied component. Must be called on the EDT.
+ * mnemonics (ALT+letter) and other window-wide key bindings of denied components, and mouse events that reach a
+ * denied component through the window, a parent panel, a sibling, a popup, a glass pane or a layered pane. Must be
+ * called on the EDT.
  */
 final class DenyList {
 
@@ -342,10 +343,47 @@ final class DenyList {
     }
 
     /**
-     * Guards a robot click at {@code (x, y)} relative to the window's root pane (the area a window screenshot
-     * shows). The robot clicks the real screen, so a point outside could hit another window or application and is
-     * always rejected. Inside, every showing window at that screen position counts (popups and dialogs lie on top
-     * of their owner), and the deepest component under the point must not be denied in any of them.
+     * The component AWT's lightweight dispatcher would deliver a mouse event at {@code (x, y)} in {@code root}
+     * to: the deepest visible component that accepts mouse events, in child order (topmost first), falling
+     * through components without mouse listeners to the component behind them or their parent. Walking the real
+     * child order covers glass panes, popups and layered panes the same way AWT does.
+     */
+    static Component mouseReceiver(Component root, int x, int y) {
+        if (root == null || !root.contains(x, y)) {
+            return null;
+        }
+        if (root instanceof Container) {
+            for (Component child : ((Container) root).getComponents()) {
+                if (child == null || !child.isVisible()) {
+                    continue;
+                }
+                int cx = x - child.getX();
+                int cy = y - child.getY();
+                if (!child.contains(cx, cy)) {
+                    continue;
+                }
+                Component hit = child instanceof Container ? mouseReceiver(child, cx, cy)
+                        : acceptsMouse(child) ? child : null;
+                if (hit != null) {
+                    return hit;
+                }
+            }
+        }
+        return acceptsMouse(root) ? root : null;
+    }
+
+    /** Whether AWT's mouse target filter accepts this component: a mouse listener or enabled mouse events. */
+    private static boolean acceptsMouse(Component c) {
+        return c.getMouseListeners().length > 0 || c.getMouseMotionListeners().length > 0
+                || c.getMouseWheelListeners().length > 0 || c instanceof JPopupMenu;
+    }
+
+    /**
+     * Guards a robot click or drag point at {@code (x, y)} relative to the window's root pane (the area a window
+     * screenshot shows). The robot moves the real mouse, so a point outside could hit another window or
+     * application and is always rejected. Inside, every showing window at that screen position counts (popups
+     * and dialogs lie on top of their owner), and both the topmost component and the actual mouse receiver under
+     * the point (including glass panes and layered panes) must not be denied in any of them.
      */
     static Point checkPoint(Window window, double x, double y) {
         Component area = window instanceof RootPaneContainer ? ((RootPaneContainer) window).getRootPane() : window;
@@ -358,11 +396,14 @@ final class DenyList {
         if (denyPatterns.isEmpty()) {
             return screen;
         }
+        checkDenied("window", window);
         for (Window w : WindowInfo.showingWindows()) {
             Point p = new Point(screen);
             SwingUtilities.convertPointFromScreen(p, w);
             if (p.x >= 0 && p.y >= 0 && p.x < w.getWidth() && p.y < w.getHeight()) {
-                checkDenied("component at " + (int) x + "," + (int) y, SwingUtilities.getDeepestComponentAt(w, p.x, p.y));
+                checkDenied("component at " + (int) x + "," + (int) y,
+                        SwingUtilities.getDeepestComponentAt(w, p.x, p.y));
+                checkDenied("component at " + (int) x + "," + (int) y, mouseReceiver(w, p.x, p.y));
             }
         }
         return screen;

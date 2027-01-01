@@ -39,6 +39,13 @@ The endpoint accepts only loopback requests with `Host: 127.0.0.1:<port>` (or `l
 `Origin`. Use `http://127.0.0.1:<port>`, not a machine name. For remote operation keep the endpoint on loopback
 and use [SSH stdio](remote-access.md); a reverse proxy must rewrite `Host` to `127.0.0.1:<port>`.
 
+## `NODE_DENIED`
+
+The component, its parent or the component that would receive the mouse or key event at that point is locked by
+`swingpilot.deny` / `SWINGPILOT_DENY`; the message names the matching pattern. This also applies when the named
+selector is allowed but the click coordinates or a layer/glass pane/popup would reach a denied component. Choose
+another target or coordinate, or change the deny list at application start.
+
 ## `NODE_NOT_FOUND` / `NODE_AMBIGUOUS`
 
 - Call `swing_get_view` or `swing_find` and use a `ref` or `uid` from the current state.

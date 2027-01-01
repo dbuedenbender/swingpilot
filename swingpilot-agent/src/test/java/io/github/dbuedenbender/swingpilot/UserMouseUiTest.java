@@ -36,13 +36,18 @@ import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
@@ -231,6 +236,31 @@ public class UserMouseUiTest {
     @After
     public void stop() {
         SwingPilotServer.stop();
+        DenyList.setDenyPatterns(Collections.<String>emptyList());
+    }
+
+    private static void setDeny(String... patterns) throws Exception {
+        final String[] copy = patterns.clone();
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                DenyList.setDenyPatterns(Arrays.asList(copy));
+            }
+        });
+    }
+
+    private static void assertDenied(RawHttp r, String pattern) {
+        assertTrue(r.toString(), r.hasCode("NODE_DENIED"));
+        assertTrue(r.toString() + " should name '" + pattern + "'", r.body.contains(pattern));
+    }
+
+    private static void dispose(final JFrame f) throws Exception {
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                f.dispose();
+            }
+        });
     }
 
     private static String q(String value) throws Exception {
@@ -592,6 +622,325 @@ public class UserMouseUiTest {
                     holder[0].dispose();
                 }
             });
+        }
+    }
+
+    @Test
+    public void deniedButtonCannotBeClickedThroughParentPanelNeighbourOrCoordinates() throws Exception {
+        final JFrame[] holder = new JFrame[1];
+        final JButton[] denied = new JButton[1];
+        final JButton[] neighbor = new JButton[1];
+        final JPanel[] panel = new JPanel[1];
+        final int[] clicks = new int[1];
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                JFrame f = new JFrame("Deny Receiver Test");
+                JPanel p = new JPanel(null);
+                p.setName("receiverPanel");
+                JButton n = new JButton("Neighbor");
+                n.setName("receiverNeighbor");
+                n.setBounds(10, 10, 100, 40);
+                p.add(n);
+                JButton b = new JButton("Locked");
+                b.setName("deniedButton");
+                b.setBounds(140, 10, 120, 40);
+                b.addActionListener(new ActionListener() {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        clicks[0]++;
+                    }
+                });
+                p.add(b);
+                f.getContentPane().add(p);
+                f.setSize(320, 140);
+                f.setVisible(true);
+                f.validate();
+                holder[0] = f;
+                denied[0] = b;
+                neighbor[0] = n;
+                panel[0] = p;
+            }
+        });
+        try {
+            setDeny("deniedButton");
+            assertDenied(RawHttp.post("/click", "selector=deniedButton&mode=user",
+                    "X-SwingPilot-Client: test"), "deniedButton");
+            Point parentPoint = Edt.query(new Callable<Point>() {
+                @Override
+                public Point call() {
+                    return SwingUtilities.convertPoint(denied[0], denied[0].getWidth() / 2,
+                            denied[0].getHeight() / 2, panel[0]);
+                }
+            });
+            assertDenied(RawHttp.post("/click", "selector=receiverPanel&mode=user&x=" + parentPoint.x
+                    + "&y=" + parentPoint.y, "X-SwingPilot-Client: test"), "deniedButton");
+            Point neighborPoint = Edt.query(new Callable<Point>() {
+                @Override
+                public Point call() {
+                    return SwingUtilities.convertPoint(denied[0], denied[0].getWidth() / 2,
+                            denied[0].getHeight() / 2, neighbor[0]);
+                }
+            });
+            assertDenied(RawHttp.post("/click", "selector=receiverNeighbor&mode=user&x=" + neighborPoint.x
+                    + "&y=" + neighborPoint.y, "X-SwingPilot-Client: test"), "deniedButton");
+            final Point windowPoint = Edt.query(new Callable<Point>() {
+                @Override
+                public Point call() {
+                    return SwingUtilities.convertPoint(denied[0], denied[0].getWidth() / 2,
+                            denied[0].getHeight() / 2, holder[0].getRootPane());
+                }
+            });
+            assertDenied(RawHttp.post("/robotClick", "x=" + windowPoint.x + "&y=" + windowPoint.y,
+                    "X-SwingPilot-Client: test"), "deniedButton");
+            int left = Math.max(1, windowPoint.x - 110);
+            int right = Math.min(holder[0].getRootPane().getWidth() - 2, windowPoint.x + 110);
+            assertDenied(RawHttp.post("/robotDrag", "x1=" + left + "&y1=" + windowPoint.y + "&x2=" + right
+                    + "&y2=" + windowPoint.y, "X-SwingPilot-Client: test"), "deniedButton");
+            assertEquals(0, Edt.query(new Callable<Integer>() {
+                @Override
+                public Integer call() {
+                    return clicks[0];
+                }
+            }).intValue());
+        } finally {
+            dispose(holder[0]);
+        }
+    }
+
+    @Test
+    public void deniedButtonUnderVisibleGlassPaneCannotBeClicked() throws Exception {
+        final JFrame[] holder = new JFrame[1];
+        final JButton[] denied = new JButton[1];
+        final JPanel[] glass = new JPanel[1];
+        final int[] clicks = new int[1];
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                JFrame f = new JFrame("Glass Receiver Test");
+                JPanel content = new JPanel(null);
+                content.setName("glassContentPanel");
+                JButton b = new JButton("Under glass");
+                b.setName("glassDenied");
+                b.setBounds(50, 40, 200, 60);
+                b.addActionListener(new ActionListener() {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        clicks[0]++;
+                    }
+                });
+                content.add(b);
+                f.getContentPane().add(content);
+                JPanel pane = new JPanel();
+                pane.setName("receiverGlass");
+                pane.setOpaque(false);
+                f.getRootPane().setGlassPane(pane);
+                pane.setVisible(true);
+                f.setSize(320, 180);
+                f.setVisible(true);
+                f.validate();
+                holder[0] = f;
+                denied[0] = b;
+                glass[0] = pane;
+            }
+        });
+        try {
+            setDeny("glassDenied");
+            Point p = Edt.query(new Callable<Point>() {
+                @Override
+                public Point call() {
+                    return SwingUtilities.convertPoint(denied[0], denied[0].getWidth() / 2,
+                            denied[0].getHeight() / 2, glass[0]);
+                }
+            });
+            assertDenied(RawHttp.post("/click", "selector=receiverGlass&mode=user&x=" + p.x + "&y=" + p.y,
+                    "X-SwingPilot-Client: test"), "glassDenied");
+            assertEquals(0, Edt.query(new Callable<Integer>() {
+                @Override
+                public Integer call() {
+                    return clicks[0];
+                }
+            }).intValue());
+        } finally {
+            dispose(holder[0]);
+        }
+    }
+
+    @Test
+    public void deniedGlassPaneIsRejectedWhenEventGoesThroughParentPanel() throws Exception {
+        final JFrame[] holder = new JFrame[1];
+        final JPanel[] glass = new JPanel[1];
+        final int[] clicks = new int[1];
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                JFrame f = new JFrame("Denied Glass Receiver Test");
+                JPanel content = new JPanel(null);
+                content.setName("deniedGlassContent");
+                content.addMouseListener(new MouseAdapter() {
+                });
+                f.getContentPane().add(content);
+                JPanel pane = new JPanel();
+                pane.setName("deniedGlass");
+                pane.addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseClicked(MouseEvent e) {
+                        clicks[0]++;
+                    }
+                });
+                f.getRootPane().setGlassPane(pane);
+                pane.setVisible(true);
+                f.setSize(300, 160);
+                f.setVisible(true);
+                f.validate();
+                holder[0] = f;
+                glass[0] = pane;
+            }
+        });
+        try {
+            setDeny("deniedGlass");
+            Point p = Edt.query(new Callable<Point>() {
+                @Override
+                public Point call() {
+                    return new Point(glass[0].getWidth() / 2, glass[0].getHeight() / 2);
+                }
+            });
+            assertDenied(RawHttp.post("/click", "selector=deniedGlassContent&mode=user&x=" + p.x
+                    + "&y=" + p.y, "X-SwingPilot-Client: test"), "deniedGlass");
+            assertEquals(0, Edt.query(new Callable<Integer>() {
+                @Override
+                public Integer call() {
+                    return clicks[0];
+                }
+            }).intValue());
+        } finally {
+            dispose(holder[0]);
+        }
+    }
+
+    @Test
+    public void deniedButtonUnderHigherLayerCannotBeClickedThroughCoverLabel() throws Exception {
+        final JFrame[] holder = new JFrame[1];
+        final JLabel[] cover = new JLabel[1];
+        final int[] clicks = new int[1];
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                JFrame f = new JFrame("Layered Receiver Test");
+                JPanel content = new JPanel(null);
+                content.setName("layerContent");
+                JLayeredPane layers = new JLayeredPane();
+                layers.setName("receiverLayers");
+                layers.setBounds(0, 0, 300, 140);
+                JButton b = new JButton("Lower layer");
+                b.setName("layerDenied");
+                b.setBounds(40, 30, 180, 50);
+                b.addActionListener(new ActionListener() {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        clicks[0]++;
+                    }
+                });
+                layers.add(b, JLayeredPane.DEFAULT_LAYER);
+                JLabel label = new JLabel("Cover");
+                label.setName("layerCover");
+                label.setOpaque(true);
+                label.setBounds(40, 30, 180, 50);
+                layers.add(label, JLayeredPane.PALETTE_LAYER);
+                content.add(layers);
+                f.getContentPane().add(content);
+                f.setSize(300, 160);
+                f.setVisible(true);
+                f.validate();
+                holder[0] = f;
+                cover[0] = label;
+            }
+        });
+        try {
+            setDeny("layerDenied");
+            assertDenied(RawHttp.post("/click", "selector=layerCover&mode=user",
+                    "X-SwingPilot-Client: test"), "layerDenied");
+            Point p = Edt.query(new Callable<Point>() {
+                @Override
+                public Point call() {
+                    return new Point(cover[0].getWidth() / 2, cover[0].getHeight() / 2);
+                }
+            });
+            assertDenied(RawHttp.post("/click", "selector=receiverLayers&mode=user&x=" + (p.x + 40)
+                    + "&y=" + (p.y + 30), "X-SwingPilot-Client: test"), "layerDenied");
+            assertEquals(0, Edt.query(new Callable<Integer>() {
+                @Override
+                public Integer call() {
+                    return clicks[0];
+                }
+            }).intValue());
+        } finally {
+            dispose(holder[0]);
+        }
+    }
+
+    @Test
+    public void deniedPopupItemCannotBeClickedThroughPopupMenu() throws Exception {
+        final JFrame[] holder = new JFrame[1];
+        final JPopupMenu[] popup = new JPopupMenu[1];
+        final JMenuItem[] locked = new JMenuItem[1];
+        final int[] clicks = new int[1];
+        EventQueue.invokeAndWait(new Runnable() {
+            @Override
+            public void run() {
+                JFrame f = new JFrame("Popup Receiver Test");
+                JPanel content = new JPanel();
+                content.setName("popupContent");
+                f.getContentPane().add(content);
+                f.setSize(300, 160);
+                f.setVisible(true);
+                f.validate();
+                JPopupMenu menu = new JPopupMenu();
+                menu.setName("receiverPopup");
+                JMenuItem allowed = new JMenuItem("Allowed");
+                allowed.setName("popupAllowed");
+                menu.add(allowed);
+                JMenuItem item = new JMenuItem("Locked");
+                item.setName("popupLocked");
+                item.addActionListener(new ActionListener() {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        clicks[0]++;
+                    }
+                });
+                menu.add(item);
+                menu.show(content, 50, 30);
+                menu.validate();
+                holder[0] = f;
+                popup[0] = menu;
+                locked[0] = item;
+            }
+        });
+        try {
+            setDeny("popupLocked");
+            Point p = Edt.query(new Callable<Point>() {
+                @Override
+                public Point call() {
+                    return SwingUtilities.convertPoint(locked[0], locked[0].getWidth() / 2,
+                            locked[0].getHeight() / 2, popup[0]);
+                }
+            });
+            assertDenied(RawHttp.post("/click", "selector=receiverPopup&mode=user&x=" + p.x + "&y=" + p.y,
+                    "X-SwingPilot-Client: test"), "popupLocked");
+            assertEquals(0, Edt.query(new Callable<Integer>() {
+                @Override
+                public Integer call() {
+                    return clicks[0];
+                }
+            }).intValue());
+        } finally {
+            EventQueue.invokeAndWait(new Runnable() {
+                @Override
+                public void run() {
+                    popup[0].setVisible(false);
+                }
+            });
+            dispose(holder[0]);
         }
     }
 }
