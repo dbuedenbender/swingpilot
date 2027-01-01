@@ -32,7 +32,8 @@ final class HttpFailure extends Exception {
     private static final Set<String> BEFORE_ANY_ACTION = Set.of("UNAUTHORIZED", "FORBIDDEN", "HOST_REJECTED",
             "ORIGIN_REJECTED", "READ_ONLY", "DANGEROUS_DISABLED", "UNKNOWN_ENDPOINT", "METHOD_NOT_ALLOWED",
             "BODY_TOO_LARGE", "INVALID_OPERATION", "INVALID_SELECTOR", "NODE_NOT_FOUND", "NODE_AMBIGUOUS", "STALE_UID",
-            "WINDOW_NOT_FOUND", "NODE_HIDDEN", "MENU_NOT_FOUND", "TAB_NOT_FOUND", "TREE_ITEM_NOT_FOUND");
+            "WINDOW_NOT_FOUND", "NODE_HIDDEN", "NODE_OFFSCREEN", "NODE_COVERED", "MENU_NOT_FOUND", "TAB_NOT_FOUND",
+            "TREE_ITEM_NOT_FOUND");
 
     /**
      * Codes that some operations raise first and others only after a partial change: table editing opens the cell

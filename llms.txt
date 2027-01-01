@@ -45,7 +45,8 @@ with the endpoint; give the user the setup command instead of guessing UI state.
 `swing_assert`, `swing_action_status`; standard adds `swing_get_tree`, `swing_table`, `swing_click_menu`, `swing_window`,
 `swing_screenshot_diff` and record/replay (`swing_record_start`, `swing_record_stop`, `swing_replay`). `swing_exec`
 is opt-in with `SWINGPILOT_EXEC=true`. Table rows can be addressed by content (`row=Code=SP01`). `swing_click` and
-`swing_hover` accept `mode=user` to dispatch mouse events through the window so AWT picks the receiver like a real mouse.
+`swing_hover` accept `mode=user` to dispatch mouse events through the window so AWT picks the receiver like a real mouse;
+they reject covered targets (`NODE_COVERED`) and scroll targets into view.
 
 ## Docs
 

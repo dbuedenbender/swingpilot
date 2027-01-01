@@ -35,6 +35,10 @@
   A click on a label reaches a clickable parent panel, table cells and spinner arrows get their events, and the
   previous component receives its exit event. It works while the window is in the background, and recorded plans
   keep the mode. `mode=fire` remains the default.
+- In `mode=user`, `swing_click` and `swing_hover` check the topmost component at the point: if another component
+  covers the target, the action is rejected with `NODE_COVERED` and names the covering component with its type,
+  name and text. A target outside the visible area of a scroll pane is scrolled into view first, checked again and
+  clicked at its new position; a target that cannot be brought into the window answers `NODE_OFFSCREEN`.
 - `swing_launch_app` starts a command (`java -jar`, `.bat`/shell script, Maven or Gradle) with `workingDir` and
   optional `javaVersion`, finds the application JVM in the process tree (skipping Maven/Gradle/launcher JVMs),
   attaches the agent, waits for the endpoint and returns the last output lines on failure without environment
