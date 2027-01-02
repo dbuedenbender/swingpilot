@@ -319,6 +319,31 @@ public class HotReloadTest {
     }
 
     @Test
+    public void reportsAClassThatExistsInMoreThanOneFolder() throws Exception {
+        Path first = temp.newFolder("first-copy").toPath();
+        Path second = temp.newFolder("second-copy").toPath();
+        writeClass(first, "example.Duplicate", new byte[]{1, 2, 3});
+        writeClass(second, "example.Duplicate", new byte[]{4, 5, 6});
+        Policy.setHotReloadAllowed(true);
+        Policy.setReadOnly(false);
+        HotReload.setClassFolders(Arrays.asList(first, second));
+        java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
+        java.io.PrintStream previous = System.err;
+        System.setErr(new java.io.PrintStream(err, true, "UTF-8"));
+        try {
+            assertArrayEquals(new byte[]{1, 2, 3}, HotReload.readClass("example.Duplicate"));
+        } finally {
+            System.setErr(previous);
+        }
+        String warning = err.toString("UTF-8");
+        assertTrue(warning, warning.contains("WARNING"));
+        assertTrue(warning, warning.contains("example.Duplicate"));
+        assertTrue(warning, warning.contains(first.toAbsolutePath().normalize().toString()));
+        assertTrue(warning, warning.contains(second.toAbsolutePath().normalize().toString()));
+        assertTrue(warning, warning.contains("using " + first.toAbsolutePath().normalize()));
+    }
+
+    @Test
     public void parsesCommaAndPathSeparatorFolders() throws Exception {
         Path first = temp.newFolder("first").toPath();
         Path second = temp.newFolder("second").toPath();

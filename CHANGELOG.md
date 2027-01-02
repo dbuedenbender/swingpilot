@@ -68,6 +68,13 @@
 
 ### New
 
+- `swingpilot:run` and `swingpilot:replay` now pass the compiled output folders of all Maven reactor modules to the
+  agent automatically, so a change in a shared module reaches a running application without configuring
+  `hotreloadFolders`. When only one module is started, sibling modules are found through the parent project; the
+  folders that are used are printed before startup, `hotreloadFolders` remains as an override for other build tools
+  and special layouts, and the agent reports a warning when a class exists in more than one class folder. A new
+  integration sample (`run-reactor-folders`) starts the main module and hot reloads a changed class from a sibling
+  module. See [Hot reload class folders in a reactor](docs/maven-plugin.md#hot-reload-class-folders-in-a-reactor).
 - Hot reload now rebuilds affected open screens so a layout change appears at once while other screens keep
   their typed text and selection. `swing_hot_reload` and the `hotReload` operation accept `mode=automatic`
   (default), `never` or `all` (also `rebuild=...`). Automatic mode checks whether a constructor, an init method

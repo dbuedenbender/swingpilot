@@ -450,6 +450,8 @@ final class HotReload {
                     + "(swingpilot.hotreloadFolders)");
         }
         String relative = name.replace('.', File.separatorChar) + ".class";
+        List<Path> matchFolders = new ArrayList<Path>();
+        List<Path> matchFiles = new ArrayList<Path>();
         for (Path folder : folders) {
             Path candidate = folder.resolve(relative).normalize();
             if (!candidate.startsWith(folder) || !Files.isRegularFile(candidate)) {
@@ -462,12 +464,29 @@ final class HotReload {
                     throw rejected("Class '" + name + "' is rejected: its class file resolves outside the "
                             + "configured class folder " + folder);
                 }
-                return Files.readAllBytes(real);
+                matchFolders.add(folder);
+                matchFiles.add(real);
             } catch (IOException e) {
                 throw rejected("Class '" + name + "' could not be read from " + folder + ": " + e.getMessage());
             }
         }
-        throw rejected("Class '" + name + "' is rejected: it is not in a configured class folder");
+        if (matchFiles.isEmpty()) {
+            throw rejected("Class '" + name + "' is rejected: it is not in a configured class folder");
+        }
+        if (matchFiles.size() > 1) {
+            List<String> locations = new ArrayList<String>();
+            for (Path folder : matchFolders) {
+                locations.add(folder.toString());
+            }
+            System.err.println("[swingpilot] WARNING: class '" + name + "' exists in " + matchFiles.size()
+                    + " hot reload class folders (" + join(locations) + "); using " + matchFolders.get(0));
+        }
+        try {
+            return Files.readAllBytes(matchFiles.get(0));
+        } catch (IOException e) {
+            throw rejected("Class '" + name + "' could not be read from " + matchFolders.get(0) + ": "
+                    + e.getMessage());
+        }
     }
 
     private static SwingPilotException rejected(String message) {

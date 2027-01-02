@@ -31,7 +31,10 @@
   `hotreloadFolders` and `auditFile` (also `-Dswingpilot.readonly`, `-Dswingpilot.deny`,
   `-Dswingpilot.strictSelectors`, `-Dswingpilot.hotreload`, `-Dswingpilot.hotreloadFolders`,
   `-Dswingpilot.auditFile`) put the team's rules in the POM and apply before the first action, and invalid values
-  stop the build before start. The application JDK is chosen by `javaHome` / `-Dswingpilot.javaHome`, then the
+  stop the build before start. With `hotreload=true`, `swingpilot:run` and `swingpilot:replay` pass the output
+  folders of all Maven reactor modules to the agent (sibling modules are found through the parent POM when only
+  the main module is started), print the folders used, report a class found in more than one folder, and keep
+  `hotreloadFolders` as an override for other build tools and special layouts. The application JDK is chosen by `javaHome` / `-Dswingpilot.javaHome`, then the
   Maven toolchain selected by `maven-toolchains-plugin`, then Maven's JVM; the chosen Java version is printed and
   invalid paths fail before start, so Maven on Java 17 can run a Java 7 app. `mvn swingpilot:replay` (default
   phase `integration-test`, also runs in `verify`, requires an explicit `<readonly>false</readonly>` or
@@ -58,7 +61,8 @@
   screens), `SwingPilotServer.setNotes("...")` or
   `-Dswingpilot.notes=...`, optional `-Dswingpilot.auditFile=...`; dangerous operations are off by default.
   Hot reload has its own switch `swingpilot.hotreload` (default off, always rejected in read-only mode), loads
-  classes only from `swingpilot.hotreloadFolders`, writes `reload` audit entries with class names, and is shown
+  classes only from `swingpilot.hotreloadFolders` (the Maven plugin uses reactor class folders automatically),
+  reports a class that exists in more than one folder, writes `reload` audit entries with class names, and is shown
   as `hotreload`/`hotreloadFolders` in `swing_health` and at startup; it snapshots loaded classes in the
   background and detects rebuilt classes by method, ignoring line numbers and constant pool order and marking
   added/removed methods, fields and lambdas as structural changes. `swing_hot_reload` (standard, `hotReload`

@@ -15,8 +15,10 @@
  */
 package io.github.dbuedenbender.swingpilot.maven;
 
+import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.logging.Log;
+import org.apache.maven.project.MavenProject;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -44,16 +46,18 @@ final class AgentOptions {
     final Boolean strictSelectors;
     final Boolean hotReload;
     final List<File> hotReloadFolders;
+    final boolean hotReloadFoldersFromReactor;
     final String deny;
     final int denyPatternCount;
     final File auditFile;
 
     private AgentOptions(boolean readOnly, Boolean strictSelectors, Boolean hotReload, List<File> hotReloadFolders,
-                         String deny, int denyPatternCount, File auditFile) {
+                         boolean hotReloadFoldersFromReactor, String deny, int denyPatternCount, File auditFile) {
         this.readOnly = readOnly;
         this.strictSelectors = strictSelectors;
         this.hotReload = hotReload;
         this.hotReloadFolders = hotReloadFolders;
+        this.hotReloadFoldersFromReactor = hotReloadFoldersFromReactor;
         this.deny = deny;
         this.denyPatternCount = denyPatternCount;
         this.auditFile = auditFile;
@@ -71,7 +75,21 @@ final class AgentOptions {
             throws MojoExecutionException {
         Boolean configuredReadOnly = parseFlag(readonly, "readonly");
         boolean readOnly = configuredReadOnly == null || configuredReadOnly.booleanValue();
-        return create(readOnly, deny, strictSelectors, auditFile, hotreload, hotreloadFolders, basedir);
+        return create(readOnly, deny, strictSelectors, auditFile, hotreload, hotreloadFolders, basedir, null, null);
+    }
+
+    /**
+     * Parses the {@code run} settings and, when no {@code hotreloadFolders} parameter is set, uses the output
+     * folders of all Maven reactor modules (including siblings found through the parent POM).
+     */
+    static AgentOptions forRun(String readonly, String deny, String strictSelectors, String auditFile,
+                               String hotreload, String hotreloadFolders, MavenProject project,
+                               MavenSession session) throws MojoExecutionException {
+        Boolean configuredReadOnly = parseFlag(readonly, "readonly");
+        boolean readOnly = configuredReadOnly == null || configuredReadOnly.booleanValue();
+        File basedir = project == null ? null : project.getBasedir();
+        return create(readOnly, deny, strictSelectors, auditFile, hotreload, hotreloadFolders, basedir, project,
+                session);
     }
 
     /** Parses the {@code replay} settings; replay needs an explicit {@code readonly=false} to allow actions. */
@@ -85,6 +103,25 @@ final class AgentOptions {
                                   String hotreload, String hotreloadFolders, File basedir)
             throws MojoExecutionException {
         Boolean configuredReadOnly = parseFlag(readonly, "readonly");
+        validateReplayReadOnly(configuredReadOnly);
+        return create(false, deny, strictSelectors, auditFile, hotreload, hotreloadFolders, basedir, null, null);
+    }
+
+    /**
+     * Parses the {@code replay} settings and, when no {@code hotreloadFolders} parameter is set, uses the output
+     * folders of all Maven reactor modules (including siblings found through the parent POM).
+     */
+    static AgentOptions forReplay(String readonly, String deny, String strictSelectors, String auditFile,
+                                  String hotreload, String hotreloadFolders, MavenProject project,
+                                  MavenSession session) throws MojoExecutionException {
+        Boolean configuredReadOnly = parseFlag(readonly, "readonly");
+        validateReplayReadOnly(configuredReadOnly);
+        File basedir = project == null ? null : project.getBasedir();
+        return create(false, deny, strictSelectors, auditFile, hotreload, hotreloadFolders, basedir, project,
+                session);
+    }
+
+    private static void validateReplayReadOnly(Boolean configuredReadOnly) throws MojoExecutionException {
         if (configuredReadOnly == null) {
             throw new MojoExecutionException("swingpilot:replay needs actions to run plans. "
                     + "Set <readonly>false</readonly> in the plugin configuration or pass "
@@ -95,19 +132,42 @@ final class AgentOptions {
                     + "Set <readonly>false</readonly> in the plugin configuration or pass "
                     + "-Dswingpilot.readonly=false.");
         }
-        return create(false, deny, strictSelectors, auditFile, hotreload, hotreloadFolders, basedir);
     }
 
     private static AgentOptions create(boolean readOnly, String deny, String strictSelectors, String auditFile,
-                                       String hotreload, String hotreloadFolders, File basedir)
+                                       String hotreload, String hotreloadFolders, File basedir,
+                                       MavenProject project, MavenSession session)
             throws MojoExecutionException {
         Boolean strict = parseFlag(strictSelectors, "strictSelectors");
         Boolean hot = parseFlag(hotreload, "hotreload");
-        List<File> folders = resolveHotReloadFolders(hotreloadFolders, basedir);
+        List<File> folders;
+        boolean fromReactor = false;
+        if (hotreloadFolders == null && project != null) {
+            folders = normalizeReactorFolders(ReactorClassFolders.resolve(project, session));
+            fromReactor = true;
+        } else {
+            folders = resolveHotReloadFolders(hotreloadFolders, basedir);
+        }
         DenyPatterns patterns = parseDeny(deny);
         File resolvedAuditFile = resolveAuditFile(auditFile, basedir);
-        return new AgentOptions(readOnly, strict, hot, folders, patterns.joined, patterns.count,
+        return new AgentOptions(readOnly, strict, hot, folders, fromReactor, patterns.joined, patterns.count,
                 resolvedAuditFile);
+    }
+
+    private static List<File> normalizeReactorFolders(List<File> folders) throws MojoExecutionException {
+        Set<File> normalized = new LinkedHashSet<File>();
+        for (File folder : folders) {
+            if (folder == null) {
+                continue;
+            }
+            File absolute = folder.toPath().toAbsolutePath().normalize().toFile();
+            if (absolute.exists() && !absolute.isDirectory()) {
+                throw new MojoExecutionException("Invalid hotreloadFolders entry '" + folder + "': " + absolute
+                        + " is not a directory");
+            }
+            normalized.add(absolute);
+        }
+        return Collections.unmodifiableList(new ArrayList<File>(normalized));
     }
 
     private static Boolean parseFlag(String raw, String name) throws MojoExecutionException {
@@ -298,6 +358,10 @@ final class AgentOptions {
                 + ", denyPatterns=" + denyPatternCount + ", auditFile="
                 + (auditFile == null ? "none" : auditFile.getAbsolutePath())
                 + ", hotreload=" + hotReloadEnabled() + ", hotreloadFolders=" + hotReloadFolders.size());
+        if (!hotReloadFolders.isEmpty()) {
+            log.info("Hot reload class folders (" + (hotReloadFoldersFromReactor ? "Maven reactor" : "configured")
+                    + "): " + joinFolders(hotReloadFolders));
+        }
         if (readOnly) {
             log.info("Read-only mode: actions are rejected. To allow actions set <readonly>false</readonly> in the "
                     + "plugin configuration or pass -Dswingpilot.readonly=false.");

@@ -89,8 +89,10 @@ public class RunMojo extends AbstractMojo {
     private String hotreload;
 
     /**
-     * Comma-separated class folders from which hot reload may load compiled classes. Relative paths are resolved
-     * against the project folder and passed to the application as {@code -Dswingpilot.hotreloadFolders}.
+     * Comma-separated class folders from which hot reload may load compiled classes; overrides the automatic
+     * output folders of the Maven reactor modules (for other build tools and special layouts). Relative paths are
+     * resolved against the project folder and passed to the application as
+     * {@code -Dswingpilot.hotreloadFolders}.
      */
     @Parameter(property = "swingpilot.hotreloadFolders")
     private String hotreloadFolders;
@@ -112,7 +114,7 @@ public class RunMojo extends AbstractMojo {
             throw new MojoExecutionException("The Maven project was not injected; run this goal through Maven.");
         }
         AgentOptions options = AgentOptions.forRun(readonly, deny, strictSelectors, auditFile, hotreload,
-                hotreloadFolders, project.getBasedir());
+                hotreloadFolders, project, session);
         Toolchain toolchain = null;
         if (toolchainManager != null && session != null) {
             toolchain = toolchainManager.getToolchainFromBuildContext("jdk", session);
