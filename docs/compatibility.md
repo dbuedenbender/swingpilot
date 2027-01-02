@@ -12,10 +12,24 @@ supported but not continuously verified.
 | Maven plugin | 8+ | Compiled with `--release 8`; `mvn swingpilot:help` is tested with Maven on Java 8, 11 and 21; `mvn swingpilot:run` compiles and starts the demo and a multi-module sample project and can run the application on a separate JDK chosen by `javaHome` or a Maven toolchain (tested with Maven on Java 17 starting a Java 7 sample) |
 | Build | 11–19 | Enforced by `maven-enforcer-plugin`; JDK 20+ cannot compile for 7. With `-Pjdk11-toolchain` Maven may run on 20+ while the compiler uses a JDK 11 toolchain; see [Build with a JDK 11 toolchain](build-toolchain.md) |
 
-Spring context discovery uses reflection only and keeps no Spring dependency in the published artifacts; it
-recognises `org.springframework.context.ApplicationContext` by name. On Java 9+ in library mode (without
-`-javaagent`) reading registered shutdown hooks needs `--add-opens java.base/java.lang=ALL-UNNAMED`; the agent
-opens it itself when loaded as an agent or attached.
+## Spring
+
+Spring support uses reflection only and keeps no Spring dependency or Spring classes in the published
+artifacts; it recognises `org.springframework.context.ApplicationContext` by name. The following versions are
+tested in CI with the `spring-tests` demo, each with XML and annotation configuration, by finding the context,
+listing beans and opening a window bean and a panel bean:
+
+| Spring | Java | XML + annotations | CI job |
+|---|---|---|---|
+| 3.2.18.RELEASE | 7 | tested | `Spring 3.2.18.RELEASE on Java 7` |
+| 4.3.30.RELEASE | 8 | tested | `Spring 4.3.30.RELEASE on Java 8` |
+| 5.3.39 | 8 | tested | `Spring 5.3.39 on Java 8` |
+| 6.2.19 | 17 | tested | `Spring 6.2.19 on Java 17` |
+
+Other Spring releases are not continuously verified; see [spring-tests/README.md](../spring-tests/README.md) to
+run the same checks locally. On Java 9+ in library mode (without `-javaagent`) reading registered shutdown
+hooks needs `--add-opens java.base/java.lang=ALL-UNNAMED`; the agent opens it itself when loaded as an agent or
+attached.
 
 `swing_drag` on drag-enabled `TransferHandler` sources works on Java 7 and 8 through reflection. On Java 9+ the
 agent opens the needed `java.desktop` packages with `Instrumentation.redefineModule`. When the endpoint is started

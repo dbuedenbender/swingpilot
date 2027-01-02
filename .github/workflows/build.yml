@@ -29,6 +29,15 @@ jobs:
         # retries download failures only; a failing test fails the job at once. install also proves that every
         # published module assigns an artifact (verify alone would not catch a broken packaging configuration).
         run: xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B clean install
+      - name: Check published artifacts bundle no Spring classes
+        run: |
+          for jar in swingpilot-agent/target/swingpilot-agent.jar swingpilot-mcp/target/swingpilot.jar swingpilot-maven-plugin/target/swingpilot-maven-plugin-*.jar; do
+            if unzip -l "$jar" | grep -q 'org/springframework/'; then
+              echo "$jar bundles Spring classes" >&2
+              exit 1
+            fi
+            echo "$jar: no Spring classes"
+          done
       - name: MCP server smoke test
         run: bash .github/mcp-smoke.sh -jar swingpilot-mcp/target/swingpilot.jar
       - name: Secret scan
@@ -334,6 +343,68 @@ jobs:
           JAVA8_HOME: ${{ steps.legacy_java.outputs.java8 }}
           JAVA21_HOME: ${{ steps.jdk21.outputs.path }}
         run: ./attach-tests/run.ps1 -SkipBuild
+
+  spring:
+    # Spring compatibility matrix (docs/compatibility.md): the spring-tests demo runs with XML and annotation
+    # configuration on Spring 3 (Java 7), Spring 4 and 5 (Java 8) and Spring 6 (Java 17). Each combination is
+    # its own job named after the Spring version, so a failure names the affected version at once.
+    name: Spring ${{ matrix.spring }} on Java ${{ matrix.java }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - spring: '3.2.18.RELEASE'
+            profile: spring3
+            java: '7'
+          - spring: '4.3.30.RELEASE'
+            profile: spring4
+            java: '8'
+          - spring: '5.3.39'
+            profile: spring5
+            java: '8'
+          - spring: '6.2.19'
+            profile: spring6
+            java: '17'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: jdk11
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - name: Build agent
+        run: bash .github/retry-downloads.sh ./mvnw -B -q -DskipTests -pl swingpilot-agent -am package
+      - id: target
+        if: matrix.java != '7'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - id: java7
+        if: matrix.java == '7'
+        name: Install Java 7
+        run: |
+          URL="https://cdn.azul.com/zulu/bin/zulu7.56.0.11-ca-jdk7.0.352-linux_x64.tar.gz"
+          SHA256="8a7387c1ed151474301b6553c6046f865dc6c1e1890bcf106acc2780c55727c8"
+          curl -fsSL -o "$RUNNER_TEMP/zulu7.tar.gz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/zulu7.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/jdk7"
+          tar -xzf "$RUNNER_TEMP/zulu7.tar.gz" -C "$RUNNER_TEMP/jdk7"
+          java7_home="$RUNNER_TEMP/jdk7/zulu7.56.0.11-ca-jdk7.0.352-linux_x64"
+          echo "path=$java7_home" >> "$GITHUB_OUTPUT"
+          "$java7_home/bin/java" -version
+      - name: Spring ${{ matrix.spring }} on Java ${{ matrix.java }}
+        env:
+          JAVA_HOME: ${{ steps.jdk11.outputs.path }}
+          SPRING_JAVA_HOME: ${{ steps.target.outputs.path || steps.java7.outputs.path }}
+        run: |
+          xvfb-run -a bash .github/retry-downloads.sh bash spring-tests/run.sh \
+            --spring-version "${{ matrix.spring }}" \
+            --profile "${{ matrix.profile }}" \
+            --java-home "$SPRING_JAVA_HOME" \
+            --skip-build
 
   contract:
     # The demo runs on a real Java 7 JVM with the agent; the contract tests and the plan replays run from JDK 11.
