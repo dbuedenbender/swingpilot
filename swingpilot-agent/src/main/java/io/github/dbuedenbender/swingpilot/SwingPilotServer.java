@@ -34,6 +34,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -184,8 +185,8 @@ public final class SwingPilotServer {
     }
 
     /**
-     * {@code agentArgs} may hold readonly, dangerous, strictSelectors, deny, notes and auditFile; they apply to
-     * this start only.
+     * {@code agentArgs} may hold readonly, dangerous, strictSelectors, hotreload, hotreloadFolders, deny, notes
+     * and auditFile; they apply to this start only.
      */
     static synchronized void start(int port, String token, Map<String, String> agentArgs) {
         if (instance != null) {
@@ -200,6 +201,11 @@ public final class SwingPilotServer {
             boolean readOnly = Config.flag(agentArgs, "readonly", "SWINGPILOT_READONLY", true);
             boolean dangerous = Config.flag(agentArgs, "dangerous", "SWINGPILOT_DANGEROUS", false);
             boolean strict = Config.strictSelectors(agentArgs);
+            boolean hotReload = Config.flag(agentArgs, "hotreload", "SWINGPILOT_HOTRELOAD", false);
+            String hotReloadFoldersRaw = agentArgs.containsKey("hotreloadFolders")
+                    ? agentArgs.get("hotreloadFolders")
+                    : Config.get("swingpilot.hotreloadFolders", "SWINGPILOT_HOTRELOAD_FOLDERS");
+            List<Path> hotReloadFolders = HotReload.parseClassFolders(hotReloadFoldersRaw);
             String denyRaw = agentArgs.containsKey("deny") ? agentArgs.get("deny")
                     : Config.get("swingpilot.deny", "SWINGPILOT_DENY");
             List<String> deny = parsePatterns(denyRaw);
@@ -214,6 +220,9 @@ public final class SwingPilotServer {
             instance = new SwingPilotServer(port, token, readOnly, auditFile);
             Policy.setDangerousAllowed(dangerous);
             Policy.setStrictSelectors(strict);
+            Policy.setReadOnly(readOnly);
+            Policy.setHotReloadAllowed(hotReload);
+            HotReload.setClassFolders(hotReloadFolders);
             instance.startAsDaemon();
             UncaughtExceptions.install();
             final int bound = instance.server.getAddress().getPort();
@@ -242,7 +251,9 @@ public final class SwingPilotServer {
             instance.tokenCleanup = cleanup;
             instance.warnIfPermissive();
             System.err.println("[swingpilot] readonly=" + readOnly + " dangerous=" + dangerous + " strictSelectors="
-                    + strict + " token=" + instance.tokenRequired() + " denyPatterns=" + deny.size());
+                    + strict + " token=" + instance.tokenRequired() + " denyPatterns=" + deny.size()
+                    + " hotreload=" + HotReload.enabled() + " hotreloadFolders="
+                    + HotReload.classFolders().size());
             System.err.println("[swingpilot] listening on http://127.0.0.1:" + bound);
         } catch (IOException | IllegalArgumentException e) {
             if (instance != null) {
@@ -252,6 +263,9 @@ public final class SwingPilotServer {
             UncaughtExceptions.uninstall();
             instance = null;
             Policy.setStrictSelectors(null);
+            Policy.setHotReloadAllowed(false);
+            Policy.setReadOnly(true);
+            HotReload.clear();
             System.err.println("[swingpilot] could not start on port " + port + ": "
                     + (e instanceof IllegalArgumentException ? e.getMessage() : e.toString()));
         }
@@ -281,6 +295,19 @@ public final class SwingPilotServer {
                     + "(swingpilot.dangerous=true); closing windows and file tools outside the working directory "
                     + "are allowed.");
         }
+        if (Policy.hotReloadAllowed()) {
+            if (Policy.readOnly()) {
+                System.err.println("[swingpilot] hot reload is configured but rejected in read-only mode "
+                        + "(swingpilot.readonly=true)");
+            } else if (HotReload.classFolders().isEmpty()) {
+                System.err.println("[swingpilot] WARNING: hot reload is enabled (swingpilot.hotreload=true) but no "
+                        + "class folders are configured (swingpilot.hotreloadFolders); every reload will be rejected.");
+            } else {
+                System.err.println("[swingpilot] WARNING: hot reload is enabled (swingpilot.hotreload=true); "
+                        + "compiled classes from " + HotReload.classFolders().size()
+                        + " configured class folder(s) can be loaded into the running application.");
+            }
+        }
     }
 
     /** Application-specific hints for the SwingPilot client, returned by /health. */
@@ -307,6 +334,9 @@ public final class SwingPilotServer {
             UncaughtExceptions.uninstall();
             instance = null;
             Policy.setStrictSelectors(null);
+            Policy.setReadOnly(true);
+            Policy.setHotReloadAllowed(false);
+            HotReload.clear();
             PendingActions.clear();
         }
     }
@@ -545,6 +575,12 @@ public final class SwingPilotServer {
         m.put("requests", requests.get());
         m.put("readonly", readOnly);
         m.put("dangerous", Policy.dangerousAllowed());
+        m.put("hotreload", HotReload.enabled());
+        List<String> hotReloadFolders = new ArrayList<String>();
+        for (Path folder : HotReload.classFolders()) {
+            hotReloadFolders.add(folder.toString());
+        }
+        m.put("hotreloadFolders", hotReloadFolders);
         m.put("strictSelectors", Edt.strictSelectors());
         m.put("actionTimeoutMs", Edt.actionTimeoutMs());
         m.put("token", tokenRequired());

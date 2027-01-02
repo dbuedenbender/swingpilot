@@ -41,6 +41,7 @@ class ReadOnlyContractTest {
         assertEquals("ok", health.get("status"));
         assertEquals(true, health.get("readonly"), "readonly=true as an agent argument");
         assertEquals(false, health.get("strictSelectors"));
+        assertEquals(false, health.get("hotreload"), "hot reload is off by default and rejected in read-only mode");
         assertTrue(((List<?>) t.read("/windows")).size() >= 1);
         assertEquals("saveButton", ((Map<?, ?>) t.read("/node?selector=saveButton")).get("name"));
         assertEquals(200, t.get("/exec?op=idle").statusCode());

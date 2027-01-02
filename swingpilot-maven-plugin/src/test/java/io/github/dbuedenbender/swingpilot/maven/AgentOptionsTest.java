@@ -121,6 +121,59 @@ class AgentOptionsTest {
     }
 
     @Test
+    void parsesHotReloadSettingsAndForwardsItsClassFolders(@TempDir Path temp) throws Exception {
+        AgentOptions options = AgentOptions.forRun("false", null, null, null, "TRUE",
+                " target/classes , lib/target/classes ", temp.toFile());
+        assertFalse(options.readOnly);
+        assertEquals(Boolean.TRUE, options.hotReload);
+        assertEquals(2, options.hotReloadFolders.size());
+        assertTrue(options.hotReloadEnabled());
+        assertEquals("port=8766,token=auto,readonly=false,hotreload=true", options.agentArguments(8766));
+        String classes = temp.resolve("target/classes").toAbsolutePath().normalize().toString();
+        String lib = temp.resolve("lib/target/classes").toAbsolutePath().normalize().toString();
+        List<String> command = new ArrayList<String>(Arrays.asList("/java", "-javaagent:agent.jar=x", "-cp", "cp",
+                "Main"));
+        options.addSystemProperties(command);
+        assertEquals(Arrays.asList("/java", "-javaagent:agent.jar=x", "-Dswingpilot.hotreloadFolders="
+                + classes + "," + lib, "-cp", "cp", "Main"), command);
+
+        AgentOptions defaultOptions = AgentOptions.forRun("false", null, null, null, null, null, temp.toFile());
+        assertNull(defaultOptions.hotReload);
+        assertTrue(defaultOptions.hotReloadFolders.isEmpty());
+        assertFalse(defaultOptions.hotReloadEnabled());
+        assertEquals("port=0,token=auto,readonly=false", defaultOptions.agentArguments(0));
+    }
+
+    @Test
+    void readOnlyKeepsHotReloadOffEvenWhenConfigured(@TempDir Path temp) throws Exception {
+        AgentOptions options = AgentOptions.forRun(null, null, null, null, "true", temp.toString(), temp.toFile());
+        assertTrue(options.readOnly);
+        assertEquals(Boolean.TRUE, options.hotReload);
+        assertFalse(options.hotReloadEnabled());
+        assertEquals("port=0,token=auto,readonly=true,hotreload=true", options.agentArguments(0));
+
+        AgentOptions replay = AgentOptions.forReplay("false", null, null, null, "true", temp.toString(),
+                temp.toFile());
+        assertFalse(replay.readOnly);
+        assertTrue(replay.hotReloadEnabled());
+        assertEquals("port=1,token=auto,readonly=false,hotreload=true", replay.agentArguments(1));
+    }
+
+    @Test
+    void rejectsInvalidHotReloadAndFolderSettings(@TempDir Path temp) throws Exception {
+        MojoExecutionException error = assertThrows(MojoExecutionException.class,
+                () -> AgentOptions.forRun("false", null, null, null, "yes", null, temp.toFile()));
+        assertTrue(error.getMessage().contains("hotreload"), error.getMessage());
+        assertTrue(error.getMessage().contains("expected true or false"), error.getMessage());
+
+        Path file = Files.write(temp.resolve("not-a-folder"), "x".getBytes(StandardCharsets.UTF_8));
+        error = assertThrows(MojoExecutionException.class,
+                () -> AgentOptions.forRun("false", null, null, null, "true", file.toString(), temp.toFile()));
+        assertTrue(error.getMessage().contains("hotreloadFolders"), error.getMessage());
+        assertTrue(error.getMessage().contains("not a directory"), error.getMessage());
+    }
+
+    @Test
     void replayRequiresExplicitReadonlyFalse(@TempDir Path temp) throws Exception {
         MojoExecutionException unset = assertThrows(MojoExecutionException.class,
                 () -> AgentOptions.forReplay(null, null, null, null, temp.toFile()));

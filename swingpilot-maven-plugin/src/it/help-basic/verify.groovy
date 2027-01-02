@@ -9,7 +9,7 @@ assert text.contains('swingpilot:uninstall') : text
 assert text.contains('This plugin has 5 goals:') : text
 assert text.contains('Available parameters:') : text
 for (name in ['detail', 'goal', 'indentSize', 'lineLength', 'mainClass', 'javaHome', 'mcpJavaHome',
-        'readonly', 'deny', 'strictSelectors', 'auditFile',
+        'readonly', 'deny', 'strictSelectors', 'hotreload', 'hotreloadFolders', 'auditFile',
         'plans', 'varEnv', 'varFile', 'startupTimeout', 'planTimeout', 'reportsDirectory',
         'screenshotsDirectory', 'clients', 'userHome', 'installDir', 'yes', 'url', 'token']) {
     assert text.contains(name) : 'missing parameter ' + name

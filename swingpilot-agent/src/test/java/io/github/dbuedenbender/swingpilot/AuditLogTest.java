@@ -95,6 +95,27 @@ public class AuditLogTest {
     }
 
     @Test
+    public void writesReloadEntriesWithClassNamesAndOutcome() throws Exception {
+        Path file = temp.newFile("reload-audit.jsonl").toPath();
+        AuditLog audit = new AuditLog(file.toString());
+        List<String> classes = java.util.Arrays.asList("example.First", "example.Second");
+        audit.reload("applied", classes, null);
+        audit.reload("rejected", classes, Codes.HOTRELOAD_REJECTED);
+
+        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        assertEquals(2, lines.size());
+        Map<?, ?> applied = (Map<?, ?>) Json.parse(lines.get(0));
+        assertEquals("reload", applied.get("event"));
+        assertEquals("applied", applied.get("outcome"));
+        assertEquals(classes, applied.get("classes"));
+        assertFalse(applied.containsKey("code"));
+        Map<?, ?> rejected = (Map<?, ?>) Json.parse(lines.get(1));
+        assertEquals("rejected", rejected.get("outcome"));
+        assertEquals(classes, rejected.get("classes"));
+        assertEquals(Codes.HOTRELOAD_REJECTED, rejected.get("code"));
+    }
+
+    @Test
     public void blankPathDisablesTheLog() {
         AuditLog audit = new AuditLog("  ");
         assertFalse(audit.enabled());

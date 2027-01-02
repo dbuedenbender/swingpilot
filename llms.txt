@@ -27,8 +27,9 @@
   `mvn swingpilot:run` compiles and starts the application with the bundled agent (`port=0,token=auto`), so a
   single running app is found without a port or token setting; `mvn swingpilot:help` lists every goal and
   parameter. `swingpilot:run` starts read-only by default (`readonly=true` in `swing_health`) and prints the
-  active mode plus how to allow actions; POM parameters `readonly=false`, `deny`, `strictSelectors` and
-  `auditFile` (also `-Dswingpilot.readonly`, `-Dswingpilot.deny`, `-Dswingpilot.strictSelectors`,
+  active mode plus how to allow actions; POM parameters `readonly=false`, `deny`, `strictSelectors`, `hotreload`,
+  `hotreloadFolders` and `auditFile` (also `-Dswingpilot.readonly`, `-Dswingpilot.deny`,
+  `-Dswingpilot.strictSelectors`, `-Dswingpilot.hotreload`, `-Dswingpilot.hotreloadFolders`,
   `-Dswingpilot.auditFile`) put the team's rules in the POM and apply before the first action, and invalid values
   stop the build before start. The application JDK is chosen by `javaHome` / `-Dswingpilot.javaHome`, then the
   Maven toolchain selected by `maven-toolchains-plugin`, then Maven's JVM; the chosen Java version is printed and
@@ -56,6 +57,9 @@
 - Safety: `-Dswingpilot.readonly=true`, `-Dswingpilot.deny=...` (component selectors plus `bean=`/`class=` for
   screens), `SwingPilotServer.setNotes("...")` or
   `-Dswingpilot.notes=...`, optional `-Dswingpilot.auditFile=...`; dangerous operations are off by default.
+  Hot reload has its own switch `swingpilot.hotreload` (default off, always rejected in read-only mode), loads
+  classes only from `swingpilot.hotreloadFolders`, writes `reload` audit entries with class names, and is shown
+  as `hotreload`/`hotreloadFolders` in `swing_health` and at startup; an MCP client cannot enable it alone.
 
 ## First call
 

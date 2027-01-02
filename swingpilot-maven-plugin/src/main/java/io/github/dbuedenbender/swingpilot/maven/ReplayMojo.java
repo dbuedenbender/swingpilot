@@ -108,6 +108,20 @@ public class ReplayMojo extends AbstractMojo {
     private String strictSelectors;
 
     /**
+     * Separate permission for hot reload of compiled classes; defaults to false and is always rejected in
+     * read-only mode. Set to true explicitly to allow class redefinition.
+     */
+    @Parameter(property = "swingpilot.hotreload")
+    private String hotreload;
+
+    /**
+     * Comma-separated class folders from which hot reload may load compiled classes. Relative paths are resolved
+     * against the project folder and passed to the application as {@code -Dswingpilot.hotreloadFolders}.
+     */
+    @Parameter(property = "swingpilot.hotreloadFolders")
+    private String hotreloadFolders;
+
+    /**
      * Optional JSONL audit log for write requests. Relative paths are resolved against the project folder and
      * the file is written by the application's SwingPilot agent.
      */
@@ -188,7 +202,8 @@ public class ReplayMojo extends AbstractMojo {
             throw new MojoExecutionException("planTimeout must not be negative");
         }
         File basedir = project.getBasedir();
-        AgentOptions options = AgentOptions.forReplay(readonly, deny, strictSelectors, auditFile, basedir);
+        AgentOptions options = AgentOptions.forReplay(readonly, deny, strictSelectors, auditFile, hotreload,
+                hotreloadFolders, basedir);
         List<File> planFiles = resolvePlans(basedir);
         Variables variables = resolveVariables(basedir);
         if (!variables.env.isEmpty() || !variables.file.isEmpty()) {

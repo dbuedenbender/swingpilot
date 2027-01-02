@@ -33,6 +33,7 @@ import java.util.Map;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /**
  * The agent entry points are normally loaded by the JVM through {@code -javaagent}; these tests call
@@ -41,8 +42,8 @@ import static org.junit.Assert.assertTrue;
 public class SwingPilotAgentTest {
 
     private static final String[] PROPERTIES = {"swingpilot.port", "swingpilot.token", "swingpilot.readonly",
-            "swingpilot.dangerous", "swingpilot.strictSelectors", "swingpilot.deny", "swingpilot.notes",
-            "swingpilot.auditFile"};
+            "swingpilot.dangerous", "swingpilot.strictSelectors", "swingpilot.hotreload",
+            "swingpilot.hotreloadFolders", "swingpilot.deny", "swingpilot.notes", "swingpilot.auditFile"};
 
     @Rule
     public TemporaryFolder temp = new TemporaryFolder();
@@ -135,8 +136,50 @@ public class SwingPilotAgentTest {
         refuses("port=0,token=none,readonly=yes", "agent argument readonly", "'yes'", "true or false");
         refuses("port=0,token=none,dangerous=1", "agent argument dangerous", "'1'");
         refuses("port=0,token=none,strictSelectors=on", "agent argument strictSelectors", "'on'");
+        refuses("port=0,token=none,hotreload=yes", "agent argument hotreload", "'yes'", "true or false");
         System.setProperty("swingpilot.readonly", "1");
         refuses("port=0,token=none,readonly=true", "system property swingpilot.readonly", "'1'");
+    }
+
+    @Test
+    public void hotReloadIsOffByDefaultAndShownInHealthAndStartup() throws Exception {
+        SwingPilotAgent.premain("port=0,token=none,readonly=false", null);
+        assertTrue(err(), err().contains("hotreload=false hotreloadFolders=0"));
+        Map<?, ?> health = health();
+        assertEquals(false, health.get("hotreload"));
+        assertEquals(java.util.Arrays.asList(), health.get("hotreloadFolders"));
+    }
+
+    @Test
+    public void hotReloadNeedsTheSwitchAndIsRejectedInReadOnlyMode() throws Exception {
+        Path folder = temp.newFolder("classes").toPath();
+        SwingPilotAgent.premain("port=0,token=none,readonly=true,hotreload=true,hotreloadFolders=" + folder, null);
+        assertTrue(err(), err().contains("readonly=true dangerous=false strictSelectors=false token=false "
+                + "denyPatterns=0 hotreload=false hotreloadFolders=1"));
+        assertTrue(err(), err().contains("rejected in read-only mode"));
+        Map<?, ?> health = health();
+        assertEquals("hotreload is off in the default read-only mode", false, health.get("hotreload"));
+        assertEquals(java.util.Arrays.asList(folder.toAbsolutePath().normalize().toString()),
+                health.get("hotreloadFolders"));
+        try {
+            HotReload.readClass("example.Allowed");
+            fail();
+        } catch (SwingPilotException e) {
+            assertEquals(Codes.READ_ONLY, e.code);
+        }
+        SwingPilotServer.stop();
+
+        SwingPilotAgent.premain("port=0,token=none,readonly=false,hotreload=true,hotreloadFolders=" + folder, null);
+        assertTrue(err(), err().contains("hotreload=true hotreloadFolders=1"));
+        assertTrue(err(), err().contains("WARNING: hot reload is enabled"));
+        assertEquals(true, health().get("hotreload"));
+    }
+
+    @Test
+    public void hotReloadWithoutFoldersWarnsAtStartup() throws Exception {
+        SwingPilotAgent.premain("port=0,token=none,readonly=false,hotreload=true", null);
+        assertTrue(err(), err().contains("no class folders are configured"));
+        assertEquals(true, health().get("hotreload"));
     }
 
     @Test
@@ -153,11 +196,14 @@ public class SwingPilotAgentTest {
 
     @Test
     public void agentArgumentsDoNotAffectALaterStart() throws Exception {
-        SwingPilotAgent.premain("port=0,token=none,readonly=true,dangerous=true,strictSelectors=true", null);
+        Path folder = temp.newFolder("classes").toPath();
+        SwingPilotAgent.premain("port=0,token=none,readonly=false,dangerous=true,strictSelectors=true,"
+                + "hotreload=true,hotreloadFolders=" + folder, null);
         Map<?, ?> health = health();
-        assertEquals(true, health.get("readonly"));
+        assertEquals(false, health.get("readonly"));
         assertEquals(true, health.get("dangerous"));
         assertEquals(true, health.get("strictSelectors"));
+        assertEquals(true, health.get("hotreload"));
         assertTrue(Edt.strictSelectors());
         SwingPilotServer.stop();
         SwingPilotServer.start(0, "none");
@@ -165,7 +211,19 @@ public class SwingPilotAgentTest {
         assertEquals(false, health.get("readonly"));
         assertEquals(false, health.get("dangerous"));
         assertEquals(false, health.get("strictSelectors"));
+        assertEquals(false, health.get("hotreload"));
+        assertEquals(java.util.Arrays.asList(), health.get("hotreloadFolders"));
         assertFalse(Edt.strictSelectors());
+        assertFalse(Policy.hotReloadAllowed());
+    }
+
+    @Test
+    public void agentArgumentsDoNotLiftReadOnlyForHotReload() throws Exception {
+        Path folder = temp.newFolder("classes").toPath();
+        SwingPilotAgent.premain("port=0,token=none,readonly=true,hotreload=true,hotreloadFolders=" + folder, null);
+        Map<?, ?> health = health();
+        assertEquals(true, health.get("readonly"));
+        assertEquals(false, health.get("hotreload"));
     }
 
     @Test
@@ -203,8 +261,25 @@ public class SwingPilotAgentTest {
     }
 
     @Test
+    public void configFileCarriesHotReloadAndItsClassFolders() throws Exception {
+        Path folder = temp.newFolder("classes").toPath();
+        Path config = temp.newFile("attach-hotreload.json").toPath();
+        String json = "{\"readonly\":false,\"hotreload\":true,\"hotreloadFolders\":\""
+                + folder.toString().replace("\\", "\\\\") + "\"}";
+        Files.write(config, json.getBytes(StandardCharsets.UTF_8));
+        SwingPilotAgent.premain("port=0,token=none,config=" + config, null);
+        assertFalse("config file must be deleted after reading", Files.exists(config));
+        Map<?, ?> health = health();
+        assertEquals(false, health.get("readonly"));
+        assertEquals(true, health.get("hotreload"));
+        assertEquals(java.util.Arrays.asList(folder.toAbsolutePath().normalize().toString()),
+                health.get("hotreloadFolders"));
+    }
+
+    @Test
     public void invalidAttachConfigKeepsTheEndpointOffAndIsDeleted() throws Exception {
-        String[] bad = {"{\"readonly\":\"yes\"}", "{\"deny\":\"text=\"}", "{\"unknown\":\"value\"}", "{\"readonly\":"};
+        String[] bad = {"{\"readonly\":\"yes\"}", "{\"hotreload\":\"yes\"}", "{\"deny\":\"text=\"}",
+                "{\"unknown\":\"value\"}", "{\"readonly\":"};
         for (String json : bad) {
             Path config = temp.newFile().toPath();
             Files.write(config, json.getBytes(StandardCharsets.UTF_8));

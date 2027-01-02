@@ -98,7 +98,7 @@ Wenn Sie eine Swing-Anwendung betreuen oder modernisieren: Welchen Ablauf würde
 2. **The approach:** Java agent inside the app, local MCP server outside, loopback HTTP + token.
 3. **Demo:** embed the preview GIF; walk through `swing_health` → `swing_get_view` → `swing_table` → record/replay.
 4. **Legacy details:** label/text/tooltip selectors, content-addressed table rows, pending dialogs.
-5. **Safety:** read-only, deny list, notes, audit log, dangerous off by default.
+5. **Safety:** read-only, deny list, notes, audit log, dangerous and hot reload off by default.
 6. **Try it:** Maven Central coordinates, Claude Code plugin, 5-minute demo link.
 7. **Call to action:** ask for feedback and real-world workflows.
 

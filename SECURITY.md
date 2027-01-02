@@ -22,18 +22,37 @@ endpoint can do what a user at the keyboard can do. It therefore:
 - stays off when a switch, an agent argument or a deny pattern is invalid, so a typo cannot lift a restriction;
 - with `swingpilot.dangerous=false` (the default), refuses to close windows and confines file tools to the
   working directory; `dangerous=true` is an explicit opt-in;
+- with `swingpilot.hotreload=false` (the default), refuses to load or change any class, and also rejects hot reload
+  in read-only mode even when the switch is on; classes are accepted only from the configured class folders
+  (`swingpilot.hotreloadFolders`), `class=` deny patterns also block them, and no MCP tool call can enable hot
+  reload by itself;
 - with `swingpilot.auditFile`, appends a JSONL line for every write request and error, including opened and rejected
-  screens, without tokens, request bodies, text field contents, the data transferred by a drag or dropped file lists;
+  screens and hot reload attempts with their class names and error code, without tokens, request bodies, text
+  field contents, the data transferred by a drag or dropped file lists;
 - never returns the content of password fields and keeps it out of recorded plans.
 
 Profiles (`SWINGPILOT_TOOLS=core|standard|all`) only decide which tools `tools/list` shows. They are **not** a
 security boundary. `swing_exec` is disabled by default; `SWINGPILOT_EXEC=true` enables it and it then reaches
-operations outside the active profile. Use `swingpilot.readonly`, `swingpilot.deny` and `swingpilot.dangerous`
-for restrictions.
+operations outside the active profile. Use `swingpilot.readonly`, `swingpilot.deny`, `swingpilot.dangerous` and
+`swingpilot.hotreload` for restrictions.
 
 The deny list prevents accidents; it does not separate an attacker from the application. It knows components and
 screen names, not what a listener does: a component that is not listed can trigger the same business function, and
 an unlisted screen can still open other screens itself.
+
+## Residual risk: hot reload
+
+Hot reload executes newly compiled classes inside the running application JVM, with the same permissions as the
+application. It goes further than operating the UI: a class reloaded from a configured class folder can do
+anything the application process can do, including file and network access, and its effect lasts until the JVM
+restarts. Enable `swingpilot.hotreload=true` only for development on a test application, point
+`swingpilot.hotreloadFolders` only at the build output folders you control, and keep the audit log enabled to
+record which classes were loaded or rejected. The switch is off by default, read-only mode rejects hot reload even
+when it is on, classes outside the configured folders (including symbolic links that resolve outside) are
+rejected, and the attach flow only forwards settings the developer set in the environment; an MCP client or its
+tool calls cannot turn it on alone. Hot reload still trusts the configured folders: anyone who can write a class
+file there can execute code in the application when it is reloaded. Do not enable it in production or over SSH
+sessions you do not fully control.
 
 Read-only mode rejects POSTs, but read operations can still have side effects in the application (for example
 `tableRows` scrolls a lazy table and may load rows from a database). Use a test instance when that matters.
@@ -59,8 +78,8 @@ For SSH operation:
 - restrict the key with a forced command and `no-agent-forwarding,no-port-forwarding,no-pty`;
 - run the application and the MCP server as the same least-privileged user, or configure the same static token
   on both sides (or a shared token directory);
-- keep the SSH wrapper's `SWINGPILOT_DANGEROUS=false` unless closing windows or files outside the working
-  directory are explicitly required.
+- keep the SSH wrapper's `SWINGPILOT_DANGEROUS=false` and `SWINGPILOT_HOTRELOAD=false` unless closing windows,
+  files outside the working directory or code reload are explicitly required.
 
 SSH access is equivalent to sitting at the application's keyboard. Treat the key and the remote account with
 the same care as the desktop session.

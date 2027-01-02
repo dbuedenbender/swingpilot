@@ -82,6 +82,20 @@ public class RunMojo extends AbstractMojo {
     private String strictSelectors;
 
     /**
+     * Separate permission for hot reload of compiled classes; defaults to false and is always rejected in
+     * read-only mode. Set to true explicitly to allow class redefinition.
+     */
+    @Parameter(property = "swingpilot.hotreload")
+    private String hotreload;
+
+    /**
+     * Comma-separated class folders from which hot reload may load compiled classes. Relative paths are resolved
+     * against the project folder and passed to the application as {@code -Dswingpilot.hotreloadFolders}.
+     */
+    @Parameter(property = "swingpilot.hotreloadFolders")
+    private String hotreloadFolders;
+
+    /**
      * Optional JSONL audit log for write requests. Relative paths are resolved against the project folder and
      * the file is written by the application's SwingPilot agent.
      */
@@ -97,7 +111,8 @@ public class RunMojo extends AbstractMojo {
         if (project == null) {
             throw new MojoExecutionException("The Maven project was not injected; run this goal through Maven.");
         }
-        AgentOptions options = AgentOptions.forRun(readonly, deny, strictSelectors, auditFile, project.getBasedir());
+        AgentOptions options = AgentOptions.forRun(readonly, deny, strictSelectors, auditFile, hotreload,
+                hotreloadFolders, project.getBasedir());
         Toolchain toolchain = null;
         if (toolchainManager != null && session != null) {
             toolchain = toolchainManager.getToolchainFromBuildContext("jdk", session);

@@ -125,7 +125,41 @@ public class SwingPilotServerTest {
         assertEquals(false, health.get("token"));
         assertEquals(false, health.get("audit"));
         assertEquals(false, health.get("strictSelectors"));
+        assertEquals(false, health.get("hotreload"));
+        assertEquals(Arrays.asList(), health.get("hotreloadFolders"));
         assertEquals(200, RawHttp.get("/").status);
+    }
+
+    @Test
+    public void hotReloadStateIsReportedAndFollowsThePolicy() throws Exception {
+        Path folder = temp.newFolder("classes").toPath();
+        System.setProperty("swingpilot.hotreload", "true");
+        System.setProperty("swingpilot.hotreloadFolders", folder.toString());
+        try {
+            SwingPilotServer.start(0, "none");
+            Map<?, ?> health = (Map<?, ?>) Json.parse(RawHttp.get("/health").body);
+            assertEquals(true, health.get("hotreload"));
+            assertEquals(Arrays.asList(folder.toAbsolutePath().normalize().toString()),
+                    health.get("hotreloadFolders"));
+            assertEquals(true, HotReload.enabled());
+            SwingPilotServer.stop();
+
+            System.setProperty("swingpilot.readonly", "true");
+            SwingPilotServer.start(0, "none");
+            health = (Map<?, ?>) Json.parse(RawHttp.get("/health").body);
+            assertEquals(true, health.get("readonly"));
+            assertEquals(false, health.get("hotreload"));
+            try {
+                HotReload.readClass("example.Allowed");
+                throw new AssertionError("read-only must reject hot reload");
+            } catch (SwingPilotException e) {
+                assertEquals(Codes.READ_ONLY, e.code);
+            }
+        } finally {
+            System.clearProperty("swingpilot.hotreload");
+            System.clearProperty("swingpilot.hotreloadFolders");
+            System.clearProperty("swingpilot.readonly");
+        }
     }
 
     @Test

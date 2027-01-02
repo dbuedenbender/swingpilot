@@ -2,7 +2,7 @@
 
 | Tool | Profile | What it does |
 |---|---|---|
-| `swing_health` | core | Java version, look and feel, window titles, app notes |
+| `swing_health` | core | Java version, look and feel, window titles, app notes, and the effective `readonly`, `dangerous`, `hotreload`, `strictSelectors`, `hotreloadFolders`, `token` and `audit` state |
 | `swing_list_apps` | standard | Running JVMs with pid, main class or jar, Java version, agent status, port and attachability (never command-line arguments) |
 | `swing_connect_app` | standard | Attach the agent to an open Java process by `pid` and use it for later calls without a port; direct if the agent is already running; attached endpoints default to `readonly=true` and receive the MCP server's deny/notes/audit settings |
 | `swing_launch_app` | standard | Start a command (java, script, Maven, Gradle) with `workingDir`/`javaVersion`, attach the agent to the application JVM and wait for the endpoint; failure returns the last output lines |
