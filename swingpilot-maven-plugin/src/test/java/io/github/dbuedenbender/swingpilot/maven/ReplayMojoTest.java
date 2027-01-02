@@ -91,6 +91,7 @@ class ReplayMojoTest {
         set(mojo, "project", project);
         set(mojo, "session", session);
         set(mojo, "mainClass", HealthApp.class.getName());
+        set(mojo, "readonly", "false");
         set(mojo, "javaHome", new File(System.getProperty("java.home")));
         set(mojo, "mcpJavaHome", new File(System.getProperty("java.home")));
         set(mojo, "startupTimeout", 10);
@@ -418,6 +419,67 @@ class ReplayMojoTest {
     }
 
     @Test
+    void requiresAnExplicitSettingThatAllowsActions(@TempDir Path temp) throws Exception {
+        MavenProject project = project("app", "jar", temp);
+        project.getBuild().setOutputDirectory(appClasses().toString());
+        Path plan = plan(temp, "health.json", "{\"steps\":[]}");
+
+        ReplayMojo unset = mojo(temp, project, session(project), new ArrayList<String>());
+        set(unset, "readonly", null);
+        set(unset, "plans", Arrays.asList(plan.toString()));
+        MojoExecutionException error = assertThrows(MojoExecutionException.class, unset::execute);
+        assertTrue(error.getMessage().contains("swingpilot:replay needs actions"), error.getMessage());
+        assertTrue(error.getMessage().contains("-Dswingpilot.readonly=false"), error.getMessage());
+
+        ReplayMojo readOnly = mojo(temp, project, session(project), new ArrayList<String>());
+        set(readOnly, "readonly", "true");
+        set(readOnly, "plans", Arrays.asList(plan.toString()));
+        error = assertThrows(MojoExecutionException.class, readOnly::execute);
+        assertTrue(error.getMessage().contains("readonly=true rejects actions"), error.getMessage());
+        assertTrue(error.getMessage().contains("-Dswingpilot.readonly=false"), error.getMessage());
+
+        ReplayMojo invalid = mojo(temp, project, session(project), new ArrayList<String>());
+        set(invalid, "readonly", "yes");
+        set(invalid, "plans", Arrays.asList(plan.toString()));
+        error = assertThrows(MojoExecutionException.class, invalid::execute);
+        assertTrue(error.getMessage().contains("readonly"), error.getMessage());
+        assertTrue(error.getMessage().contains("true or false"), error.getMessage());
+        assertFalse(Files.exists(temp.resolve("replay-app.txt")), "the application must not start");
+    }
+
+    @Test
+    void forwardsProtectionSettingsToTheApplication(@TempDir Path temp) throws Exception {
+        String previousTokenDir = System.getProperty("swingpilot.tokenDir");
+        setTokenDir(temp.resolve("tokens").toString());
+        try {
+            Path plan = plan(temp, "health.json", "{\"steps\":[{\"tool\":\"swing_health\",\"args\":{}}]}");
+            MavenProject project = project("app", "jar", temp);
+            project.getBuild().setOutputDirectory(appClasses().toString());
+            List<String> lines = new ArrayList<String>();
+            ReplayMojo mojo = mojo(temp, project, session(project), lines);
+            set(mojo, "plans", Arrays.asList(plan.toString()));
+            set(mojo, "readonly", "false");
+            set(mojo, "deny", "printButton, text=Delete all");
+            set(mojo, "strictSelectors", "true");
+            set(mojo, "auditFile", "target/swingpilot-audit.jsonl");
+            mojo.execute();
+
+            String marker = new String(Files.readAllBytes(temp.resolve("replay-app.txt")),
+                    StandardCharsets.UTF_8);
+            assertTrue(marker.contains("readonly=false,strictSelectors=true"), marker);
+            assertTrue(marker.contains("-Dswingpilot.deny=printButton,text=Delete all"), marker);
+            assertTrue(marker.contains("-Dswingpilot.auditFile="
+                    + temp.resolve("target/swingpilot-audit.jsonl").toAbsolutePath().normalize()), marker);
+            assertTrue(contains(lines, "SwingPilot mode: readonly=false, strictSelectors=true, denyPatterns=2, "
+                    + "auditFile=" + temp.resolve("target/swingpilot-audit.jsonl").toAbsolutePath().normalize()),
+                    String.valueOf(lines));
+            assertTrue(contains(lines, "Actions are allowed (readonly=false)"), String.valueOf(lines));
+        } finally {
+            restoreTokenDirValue(previousTokenDir);
+        }
+    }
+
+    @Test
     void planNamesAreSanitizedAndUnique() {
         Set<String> used = new HashSet<String>();
         assertEquals("demo-save", ReplayMojo.planBaseName(new File("demo-save.json"), used));
@@ -459,7 +521,9 @@ class ReplayMojoTest {
             int at = name.indexOf('@');
             String pid = at > 0 ? name.substring(0, at) : name;
             Files.write(Paths.get("replay-app.txt"),
-                    ("pid=" + pid + "\nwindow=" + created[0] + "\n").getBytes(StandardCharsets.UTF_8));
+                    ("pid=" + pid + "\nwindow=" + created[0] + "\nargs="
+                            + ManagementFactory.getRuntimeMXBean().getInputArguments() + "\n")
+                            .getBytes(StandardCharsets.UTF_8));
             Thread.sleep(Long.MAX_VALUE);
         }
     }

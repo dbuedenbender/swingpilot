@@ -118,12 +118,15 @@ The MCP server runs outside your application. If it or the AI client stops, the 
 the application itself gains no dependency on any AI vendor.
 
 Projects built with Maven can add one `swingpilot-maven-plugin` entry and run `mvn swingpilot:run` to compile
-and start the application with the agent, or `mvn swingpilot:help` to list the goals and parameters. The
-application can run on its own JDK through `javaHome` / `-Dswingpilot.javaHome` or a Maven toolchain, so Maven on
-a newer Java can start a Java 7 app. `mvn swingpilot:replay` (default phase `integration-test`) starts the
-application, waits for the endpoint, replays the configured plans from environment or file variables without
-printing their values, writes a JUnit report and failure screenshots for each plan, always stops the application
-and fails `verify` on a failed plan. `mvn swingpilot:setup` copies the bundled MCP server to a fixed per-user
+and start the application with the agent, or `mvn swingpilot:help` to list the goals and parameters. The plugin
+starts read-only by default (`readonly=true` in `swing_health`); `readonly=false`, `deny`, `strictSelectors` and
+`auditFile` can be put in the POM so the rules apply to the whole team, and invalid values stop the build before
+the application starts. The application can run on its own JDK through `javaHome` / `-Dswingpilot.javaHome` or
+a Maven toolchain, so Maven on a newer Java can start a Java 7 app. `mvn swingpilot:replay` (default phase
+`integration-test`, requires an explicit `<readonly>false</readonly>`) starts the application, waits for the
+endpoint, replays the configured plans from environment or file variables without printing their values, writes
+a JUnit report and failure screenshots for each plan, always stops the application and fails `verify` on a failed
+plan. `mvn swingpilot:setup` copies the bundled MCP server to a fixed per-user
 folder and configures Claude Code, Claude Desktop, Cursor, Codex and OpenCode after showing the changes for
 confirmation; `mvn swingpilot:uninstall` removes exactly what setup added while keeping other MCP servers and
 settings. The plugin is compiled for Java 8 and bundles the matching agent and MCP server versions; a single app

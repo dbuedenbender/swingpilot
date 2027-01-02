@@ -137,6 +137,40 @@ below the Windows limit. The class folder and jar order is kept in the jar manif
 |---|---|---|---|
 | `mainClass` | `swingpilot.mainClass` | automatic | Overrides the main class found in the jar, assembly or exec plugin settings |
 | `javaHome` | `swingpilot.javaHome` | automatic | Java home for the application JVM; overrides the Maven toolchain and Maven's JVM |
+| `readonly` | `swingpilot.readonly` | `true` | Reject actions; set `false` explicitly to allow them |
+| `deny` | `swingpilot.deny` | none | Comma-separated selectors of components that must not be driven |
+| `strictSelectors` | `swingpilot.strictSelectors` | `false` | Reject actions whose selector matches several components |
+| `auditFile` | `swingpilot.auditFile` | none | Optional JSONL audit log for write requests; relative paths use the project folder |
+
+### Safe defaults and project rules
+
+Without any setting `swingpilot:run` starts the application read-only: the agent keeps accepting reads, and
+`swing_health` reports `readonly: true`. Before the application starts the goal prints the active mode (readonly,
+strict selectors, deny pattern count and audit file) and, while actions are rejected, how to allow them with
+`<readonly>false</readonly>` or `-Dswingpilot.readonly=false`.
+
+Put the rules in the POM so they apply to the whole team and every start:
+
+```xml
+<plugin>
+  <groupId>io.github.dbuedenbender</groupId>
+  <artifactId>swingpilot-maven-plugin</artifactId>
+  <version>0.3.0</version>
+  <configuration>
+    <readonly>false</readonly>
+    <strictSelectors>true</strictSelectors>
+    <deny>printButton,text=Delete all</deny>
+    <auditFile>target/swingpilot-audit.jsonl</auditFile>
+  </configuration>
+</plugin>
+```
+
+The deny list and audit file are passed to the application JVM as `-Dswingpilot.deny=...` and
+`-Dswingpilot.auditFile=...`, so they are active in the agent before the first action. `readonly` and
+`strictSelectors` accept only `true` or `false`; an invalid value, an invalid deny pattern (for example `ref=` or
+`uid=`, or one without a value) and an unusable `auditFile` (for example a directory) stop the goal with a clear
+message before the application starts. The properties `swingpilot.readonly`, `swingpilot.deny`,
+`swingpilot.strictSelectors` and `swingpilot.auditFile` override the POM values from the command line.
 
 The demo in this repository declares the plugin and starts with:
 
@@ -150,7 +184,10 @@ The demo in this repository declares the plugin and starts with:
 `swingpilot:replay` turns recorded plans into regression tests in a Maven build. It starts the application
 with the bundled agent on a free loopback port, waits until the endpoint answers, runs the chosen plans through
 the bundled MCP replay CLI and always stops the application again, also after a failed plan or a timeout. A
-failed plan fails the build.
+failed plan fails the build. Plans perform actions, so replay does not lift the read-only default on its own:
+the goal stops with a clear message unless `<readonly>false</readonly>` or `-Dswingpilot.readonly=false` is set
+explicitly. The active mode is printed before the application starts, and `deny`, `strictSelectors` and
+`auditFile` apply exactly as for `swingpilot:run`.
 
 The goal's default phase is `integration-test`; binding an execution without a `<phase>` to `verify` or running
 `mvn verify` therefore runs it as part of the lifecycle. You can also bind it explicitly to `integration-test`
@@ -170,6 +207,7 @@ or `verify`:
         <goal>replay</goal>
       </goals>
       <configuration>
+        <readonly>false</readonly>
         <plans>
           <plan>src/test/swingpilot/login.json</plan>
           <plan>src/test/swingpilot/orders.json</plan>
@@ -219,6 +257,10 @@ failed plan leaves no application process behind.
 | `mainClass` | `swingpilot.mainClass` | automatic | Overrides the main class found in the jar, assembly or exec plugin settings |
 | `javaHome` | `swingpilot.javaHome` | automatic | Java home for the application JVM; overrides the Maven toolchain and Maven's JVM |
 | `mcpJavaHome` | `swingpilot.mcpJavaHome` | automatic | Java 11+ home or java executable for the bundled replay CLI |
+| `readonly` | `swingpilot.readonly` | none | Must be `false` explicitly; replay stops when it is unset, `true` or invalid |
+| `deny` | `swingpilot.deny` | none | Comma-separated selectors of components that must not be driven |
+| `strictSelectors` | `swingpilot.strictSelectors` | `false` | Reject actions whose selector matches several components |
+| `auditFile` | `swingpilot.auditFile` | none | Optional JSONL audit log for write requests; relative paths use the project folder |
 | `port` | `swingpilot.replayPort` | `0` | Fixed loopback port for the application endpoint; `0` picks a free port |
 | `startupTimeout` | `swingpilot.startupTimeout` | `60` | Seconds to wait for the endpoint to answer before failing |
 | `planTimeout` | `swingpilot.planTimeout` | `300` | Seconds a single plan may run; `0` waits without limit |
@@ -334,19 +376,22 @@ The module is part of the Maven reactor:
 
 Unit tests check the plugin descriptor, the help output, main class discovery, class path order, the Windows
 pathing jar, stopping the application process, JDK selection order and validation, the printed Java version,
+the safe read-only default and forwarding or validation of `readonly`, `deny`, `strictSelectors` and `auditFile`,
 setup and uninstall for every supported client (including a repeated setup and uninstall and unchanged other
 MCP servers), confirmation prompts and Java discovery; they also check the bundled jars. Replay unit tests
-start a real sample application with the agent and cover success, report and failure screenshot writing,
-environment and file variables without leaking their values, failed plans, plan startup timeout, always
-stopping the application and skipping parent POMs and library modules. Integration tests in
-`swingpilot-maven-plugin/src/it` run `swingpilot:help`, `swingpilot:run`, `swingpilot:replay`,
+start a real sample application with the agent and cover the explicit action setting, success, report and
+failure screenshot writing, environment and file variables without leaking their values, failed plans, plan
+startup timeout, always stopping the application and skipping parent POMs and library modules. Integration tests
+in `swingpilot-maven-plugin/src/it` run `swingpilot:help`, `swingpilot:run`, `swingpilot:replay`,
 `swingpilot:setup` and `swingpilot:uninstall` against small sample projects with the plugin entry from above,
 including a multi-module project, a sample that selects the application JDK with the `javaHome` parameter, a
-setup sample for every client and a repeated setup/uninstall sample; replay samples cover a successful
-lifecycle-bound run with a plan directory and file variable, and a failed plan that breaks `verify` and stops
-the application. CI also runs `swingpilot:help` with Maven on Java 8, 11 and 21, and starts a Java 7 sample
-application from Maven on Java 17 with both `javaHome` and a Maven toolchain (sample in
-`swingpilot-maven-plugin/src/it-toolchain`).
+sample that checks the default read-only `swing_health` answer, a sample with POM deny/strict/audit rules, an
+invalid setting that breaks the build before start, a setup sample for every client and a repeated
+setup/uninstall sample; replay samples cover a successful lifecycle-bound run with a plan directory and file
+variable, a failed plan that breaks `verify` and stops the application, and a build without the explicit
+action setting that stops before starting the application. CI also runs `swingpilot:help` with Maven on Java 8,
+11 and 21, and starts a Java 7 sample application from Maven on Java 17 with both `javaHome` and a Maven
+toolchain (sample in `swingpilot-maven-plugin/src/it-toolchain`).
 
 The plugin is published to Maven Central together with the parent POM, the agent and the MCP server; see
 [Maven Central publishing](maven-central.md) and [Release](release.md).

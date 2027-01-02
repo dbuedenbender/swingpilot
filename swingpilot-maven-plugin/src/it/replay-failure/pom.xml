@@ -41,6 +41,7 @@
                             <goal>replay</goal>
                         </goals>
                         <configuration>
+                            <readonly>false</readonly>
                             <plans>
                                 <plan>plans/fail.json</plan>
                             </plans>
