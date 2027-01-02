@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>io.github.dbuedenbender.swingpilot.it</groupId>
+    <artifactId>setup-repeat-uninstall</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+
+    <properties>
+        <maven.compiler.release>8</maven.compiler.release>
+    </properties>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>io.github.dbuedenbender</groupId>
+                <artifactId>swingpilot-maven-plugin</artifactId>
+                <version>${swingpilot.version}</version>
+                <configuration>
+                    <clients>claude-code,claude-desktop,cursor,codex,opencode</clients>
+                    <yes>true</yes>
+                    <userHome>${project.basedir}/home</userHome>
+                    <installDir>${project.basedir}/home/.swingpilot</installDir>
+                    <javaHome>${java.home}</javaHome>
+                    <url>http://127.0.0.1:8766</url>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

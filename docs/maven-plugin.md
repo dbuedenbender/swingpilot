@@ -1,8 +1,8 @@
 # Maven plugin
 
 `swingpilot-maven-plugin` connects Maven projects to SwingPilot. It is compiled for Java 8 and runs inside Maven
-on Java 8, 11 and 21. The module is the base for the application, replay and setup goals; at this stage it
-provides the `help` and `run` goals.
+on Java 8, 11 and 21. It provides the `help`, `run`, `setup` and `uninstall` goals. The module is the base for
+the application, replay and setup goals.
 
 ## Add the plugin
 
@@ -146,6 +146,62 @@ The demo in this repository declares the plugin and starts with:
 ./mvnw -pl examples/swing-demo swingpilot:run
 ```
 
+## Setup and uninstall goals
+
+```bash
+mvn swingpilot:setup
+mvn swingpilot:setup -Dswingpilot.clients=cursor,codex -Dswingpilot.yes=true
+mvn swingpilot:uninstall
+mvn swingpilot:uninstall -Dswingpilot.clients=opencode -Dswingpilot.yes=true
+```
+
+`swingpilot:setup` connects the chosen clients to the MCP server bundled in this plugin:
+
+| Client | Configuration file | Format |
+|---|---|---|
+| Claude Code | `~/.claude.json`, top-level `mcpServers` | JSON, `type: stdio` |
+| Claude Desktop | Windows `%APPDATA%\Claude\claude_desktop_config.json`; macOS `~/Library/Application Support/Claude/claude_desktop_config.json`; Linux `~/.config/Claude/claude_desktop_config.json` | JSON `mcpServers` |
+| Cursor | `~/.cursor/mcp.json` | JSON `mcpServers` |
+| Codex | `~/.codex/config.toml` (or `CODEX_HOME`) | TOML `[mcp_servers.swingpilot]` and `.env` |
+| OpenCode | `~/.config/opencode/opencode.json` (or `OPENCODE_CONFIG_DIR`) | JSON `mcp.servers` |
+
+The goal first shows every planned change, including the Java executable, the server jar path and the
+configuration files it will create or update, and waits for confirmation. `<file>.bak` is written before an
+existing file is replaced, files are written atomically, and an unreadable or invalid configuration file is
+reported and left unchanged. Other MCP servers and settings in the same files stay untouched. Configurations
+are updated idempotently: running setup again with the same settings changes nothing.
+
+The bundled `swingpilot.jar` is copied to a fixed per-user folder: `%LOCALAPPDATA%\SwingPilot\swingpilot.jar` on
+Windows and `${XDG_CACHE_HOME:-~/.cache}/swingpilot/swingpilot.jar` elsewhere. Setup also writes
+`swingpilot-setup.json` next to the jar to remember which configuration files and folders it created, so
+uninstall can remove them again without touching files that existed before.
+
+The MCP server needs Java 11 or newer. `swingpilot:setup` uses the `javaHome` parameter (a Java home or a
+`java` executable) when set; otherwise it searches `JAVA_HOME`, `JDK_HOME`, Maven's JVM, versioned JDK
+variables, `PATH` and the common JDK install folders. If none is at least Java 11, the goal asks for the path
+of a suitable Java. The Java executable is written as an absolute path into the client configuration, so a
+desktop client with another `PATH` still starts the server.
+
+`swingpilot:uninstall` removes the `swingpilot` entry from the chosen clients, deletes configuration files and
+folders that setup created when nothing else remains in them, and deletes the copied `swingpilot.jar` when no
+client still uses it. Existing files are backed up before the entry is removed, other MCP servers and settings
+stay unchanged, and running uninstall again is a no-op. For both goals, `-Dswingpilot.yes=true` skips the
+confirmation prompt for scripts; `-Dswingpilot.userHome` and `-Dswingpilot.installDir` override the profile
+folder and the jar folder.
+
+| Parameter | Property | Default | Meaning |
+|---|---|---|---|
+| `clients` | `swingpilot.clients` | all five | Comma-separated clients: `claude-code`, `claude-desktop`, `cursor`, `codex`, `opencode`; `all` selects every client |
+| `javaHome` | `swingpilot.javaHome` | automatic | Setup only: Java 11+ home or java executable for the MCP server |
+| `url` | `swingpilot.url` | `http://127.0.0.1:8766` | Setup only: endpoint passed as `SWINGPILOT_URL` |
+| `token` | `swingpilot.token` | none | Setup only: optional endpoint token passed as `SWINGPILOT_TOKEN` |
+| `userHome` | `swingpilot.userHome` | `${user.home}` | Home folder used to locate the client configuration files |
+| `installDir` | `swingpilot.installDir` | per-user cache folder | Folder for the copied `swingpilot.jar` and setup state |
+| `yes` | `swingpilot.yes` | `false` | Skip the confirmation prompt |
+
+The `token` value is masked in the change preview. The setup state and the copied jar are only touched by
+these goals; your application, builds and MCP server calls are unaffected.
+
 ## Help goal
 
 ```bash
@@ -175,12 +231,15 @@ The module is part of the Maven reactor:
 ```
 
 Unit tests check the plugin descriptor, the help output, main class discovery, class path order, the Windows
-pathing jar, stopping the application process, JDK selection order and validation, and the printed Java version;
-they also check the bundled jars. Integration tests in `swingpilot-maven-plugin/src/it` run `swingpilot:help` and
-`swingpilot:run` against small sample projects with the plugin entry from above, including a multi-module project
-and a sample that selects the application JDK with the `javaHome` parameter. CI also runs `swingpilot:help` with
-Maven on Java 8, 11 and 21, and starts a Java 7 sample application from Maven on Java 17 with both `javaHome` and
-a Maven toolchain (sample in `swingpilot-maven-plugin/src/it-toolchain`).
+pathing jar, stopping the application process, JDK selection order and validation, the printed Java version,
+setup and uninstall for every supported client (including a repeated setup and uninstall and unchanged other
+MCP servers), confirmation prompts and Java discovery; they also check the bundled jars. Integration tests in
+`swingpilot-maven-plugin/src/it` run `swingpilot:help`, `swingpilot:run`, `swingpilot:setup` and
+`swingpilot:uninstall` against small sample projects with the plugin entry from above, including a multi-module
+project, a sample that selects the application JDK with the `javaHome` parameter, a setup sample for every
+client and a repeated setup/uninstall sample. CI also runs `swingpilot:help` with Maven on Java 8, 11 and 21,
+and starts a Java 7 sample application from Maven on Java 17 with both `javaHome` and a Maven toolchain (sample
+in `swingpilot-maven-plugin/src/it-toolchain`).
 
 The plugin is published to Maven Central together with the parent POM, the agent and the MCP server; see
 [Maven Central publishing](maven-central.md) and [Release](release.md).

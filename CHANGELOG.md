@@ -43,6 +43,15 @@
 
 ### New
 
+- New `swingpilot:setup` and `swingpilot:uninstall` Maven goals configure Claude Code, Claude Desktop, Cursor,
+  Codex and OpenCode for the bundled MCP server. Setup copies the server jar to the fixed per-user SwingPilot
+  folder, finds a Java 11+ executable (or asks for its path), previews every change and waits for confirmation
+  (`-Dswingpilot.yes=true` for scripts), keeps other MCP servers and settings, writes `<file>.bak` backups and
+  writes files atomically. A repeated setup is a no-op. Uninstall removes the `swingpilot` entries, deletes
+  configuration files and folders created by setup when they are otherwise empty, and removes the copied jar
+  when no client uses it, leaving other MCP servers unchanged. Unit tests cover setup, repeated setup and
+  uninstall for every client; invoker samples run the same flow through Maven. See
+  [docs/maven-plugin.md](docs/maven-plugin.md#setup-and-uninstall-goals).
 - `swingpilot:run` can start the application with its own JDK instead of the one running Maven. It chooses the
   JDK in this order: the new `javaHome` parameter (property `swingpilot.javaHome`), the JDK toolchain selected
   by `maven-toolchains-plugin`, then Maven's JVM. The goal validates the chosen Java home and reports a missing

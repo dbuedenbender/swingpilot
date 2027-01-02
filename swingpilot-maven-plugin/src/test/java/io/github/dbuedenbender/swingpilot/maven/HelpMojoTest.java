@@ -67,9 +67,13 @@ class HelpMojoTest {
         assertEquals("swingpilot", descriptor.getGoalPrefix());
         boolean sawHelp = false;
         boolean sawRun = false;
+        boolean sawSetup = false;
+        boolean sawUninstall = false;
         for (org.apache.maven.plugin.descriptor.MojoDescriptor mojo : descriptor.getMojos()) {
             sawHelp |= "help".equals(mojo.getGoal());
             sawRun |= "run".equals(mojo.getGoal());
+            sawSetup |= "setup".equals(mojo.getGoal());
+            sawUninstall |= "uninstall".equals(mojo.getGoal());
             for (org.apache.maven.plugin.descriptor.Parameter parameter : mojo.getParameters()) {
                 assertFalse(parameter.getDescription() == null || parameter.getDescription().trim().isEmpty(),
                         mojo.getGoal() + " parameter " + parameter.getName());
@@ -77,6 +81,8 @@ class HelpMojoTest {
         }
         assertTrue(sawHelp, "help goal is missing");
         assertTrue(sawRun, "run goal is missing");
+        assertTrue(sawSetup, "setup goal is missing");
+        assertTrue(sawUninstall, "uninstall goal is missing");
     }
 
     @Test
@@ -85,10 +91,12 @@ class HelpMojoTest {
         assertTrue(text.contains("SwingPilot Maven plugin"), text);
         assertTrue(text.contains("swingpilot:help"), text);
         assertTrue(text.contains("swingpilot:run"), text);
-        assertTrue(text.contains("This plugin has 2 goals:"), text);
+        assertTrue(text.contains("swingpilot:setup"), text);
+        assertTrue(text.contains("swingpilot:uninstall"), text);
+        assertTrue(text.contains("This plugin has 4 goals:"), text);
         assertTrue(text.contains("Available parameters:"), text);
         for (String parameter : new String[]{"detail", "goal", "indentSize", "lineLength", "mainClass",
-                "javaHome"}) {
+                "javaHome", "clients", "userHome", "installDir", "yes", "url", "token"}) {
             assertTrue(text.contains(parameter), parameter + "\n" + text);
         }
         assertTrue(text.contains("show the type, default value"), text);
@@ -96,6 +104,8 @@ class HelpMojoTest {
         assertTrue(text.contains("Number of spaces per indentation level"), text);
         assertTrue(text.contains("Maximum line length"), text);
         assertTrue(text.contains("Overrides the main class"), text);
+        assertTrue(text.contains("Comma-separated clients"), text);
+        assertTrue(text.contains("Skip the confirmation prompt"), text);
         assertFalse(text.contains("plugin (type"), "the injected descriptor is not a user parameter");
         assertFalse(text.contains("(type:"), text);
     }
@@ -107,6 +117,28 @@ class HelpMojoTest {
         assertTrue(text.contains("mainClass (type: java.lang.String, property: ${swingpilot.mainClass})"), text);
         assertTrue(text.contains("javaHome (type: java.io.File, property: ${swingpilot.javaHome})"), text);
         assertFalse(text.contains("swingpilot:help"), text);
+    }
+
+    @Test
+    void detailDescribesSetupAndUninstallParameters() throws Exception {
+        String setup = help(descriptor(), true, "setup").render();
+        assertTrue(setup.contains("clients (type: java.lang.String, property: ${swingpilot.clients})"), setup);
+        assertTrue(setup.contains("javaHome (type: java.io.File, property: ${swingpilot.javaHome})"), setup);
+        assertTrue(setup.contains("userHome (type: java.io.File, default: ${user.home}, property: "
+                + "${swingpilot.userHome})"), setup);
+        assertTrue(setup.contains("installDir (type: java.io.File, property: ${swingpilot.installDir})"), setup);
+        assertTrue(setup.contains("yes (type: boolean, default: false, property: ${swingpilot.yes})"), setup);
+        assertTrue(setup.contains("url (type: java.lang.String, default: http://127.0.0.1:8766, property: "
+                + "${swingpilot.url})"), setup);
+        assertTrue(setup.contains("token (type: java.lang.String, property: ${swingpilot.token})"), setup);
+        assertFalse(setup.contains("swingpilot:uninstall"), setup);
+
+        String uninstall = help(descriptor(), true, "uninstall").render();
+        assertTrue(uninstall.contains("clients (type: java.lang.String, property: ${swingpilot.clients})"),
+                uninstall);
+        assertTrue(uninstall.contains("This plugin has 1 goal:"), uninstall);
+        assertTrue(uninstall.contains("swingpilot:uninstall\n"), uninstall);
+        assertFalse(uninstall.contains("swingpilot:setup\n"), uninstall);
     }
 
     @Test

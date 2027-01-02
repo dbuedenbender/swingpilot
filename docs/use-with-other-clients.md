@@ -1,8 +1,14 @@
 # Use SwingPilot with other MCP clients
 
 SwingPilot is a plain stdio MCP server. Any client that can start a local MCP server can use it: VS Code with
-GitHub Copilot, IntelliJ IDEA with Junie or AI Assistant, Cursor, Codex and Gemini CLI. Claude has its own guide
-with a plugin and a one-click bundle: [`use-with-claude.md`](use-with-claude.md).
+GitHub Copilot, IntelliJ IDEA with Junie or AI Assistant, Cursor, Codex, OpenCode and Gemini CLI. Claude has its
+own guide with a plugin and a one-click bundle: [`use-with-claude.md`](use-with-claude.md).
+
+If your project uses Maven, `mvn swingpilot:setup` copies the bundled server jar to a fixed folder and configures
+Claude Code, Claude Desktop, Cursor, Codex and OpenCode for you, keeping existing settings and showing every
+change before asking for confirmation. `mvn swingpilot:uninstall` removes those entries again. See
+[Maven plugin](maven-plugin.md#setup-and-uninstall-goals). The manual steps below work without Maven and show
+the individual configuration formats.
 
 Every client needs the same three things:
 
@@ -127,6 +133,25 @@ SWINGPILOT_URL = "http://127.0.0.1:8766"
 
 `codex mcp list` shows the registration and `codex mcp get swingpilot` prints the effective command, arguments and
 environment.
+
+### OpenCode
+
+Add a local server under `mcp.servers` in `~/.config/opencode/opencode.json` (all projects):
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "swingpilot": {
+        "type": "local",
+        "command": ["java", "-jar", "C:\\Users\\you\\AppData\\Local\\SwingPilot\\swingpilot.jar"],
+        "environment": { "SWINGPILOT_URL": "http://127.0.0.1:8766" }
+      }
+    }
+  }
+}
+```
 
 ### Gemini CLI
 
