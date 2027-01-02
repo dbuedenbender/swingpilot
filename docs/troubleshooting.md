@@ -70,9 +70,10 @@ and click again. This also happens while the window is in the background.
 
 ## The action answers `pending`
 
-The listener did not return within the configured timeout (default 2 s). If `dialogs` is present, answer the modal
-dialog first; otherwise ask `swing_action_status` with the `actionId` until the action is finished. Do not repeat it.
-Increase `swingpilot.actionTimeoutMs` for slow legacy listeners.
+If `dialogs` is present, the listener opened a modal dialog and the answer comes as soon as it is showing; answer
+the dialog first. Without `dialogs`, the listener did not return within the configured timeout (default 2 s); ask
+`swing_action_status` with the `actionId` until the action is finished. Do not repeat it. Increase
+`swingpilot.actionTimeoutMs` for slow legacy listeners.
 
 ## `NODE_HIDDEN`, `NODE_DISABLED` or `NODE_COVERED` after waiting
 

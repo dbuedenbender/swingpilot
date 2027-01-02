@@ -61,7 +61,8 @@ instructions.
   or busy glass panes to clear; on timeout they answer with the reason and `executed=false`. `swing_wait_for` is for
   other conditions.
 - Answer a `status: "pending"` dialog before any other action (`swing_window action=accept|dismiss` or click one of
-  its buttons). `settleMs` catches dialogs the app opens a moment later.
+  its buttons). Actions report a new modal dialog as soon as it is showing; `settleMs` catches dialogs the app
+  opens a moment later.
 - Never repeat an action blindly. `pending` without a dialog: ask `swing_action_status` with the `actionId`.
   `EDT_TIMEOUT` with `executed: false`: it did not run, repeat it later. `RESULT_UNKNOWN`: check the state of the app
   first.

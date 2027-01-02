@@ -111,7 +111,9 @@ Every write operation accepts `settleMs` (0 to 10000, default 0): after a `done`
 for a modal dialog, adds it as `dialogs` and answers as soon as one is open. Dialog entries carry `defaultButton`, the button
 that ENTER and `window action=accept` press.
 
-An action that is still running after `swingpilot.actionTimeoutMs` answers `status: pending` with an `actionId`.
+An action that opens a modal dialog that was not open before answers `status: pending` with an `actionId` as soon
+as the dialog is showing. An action that is still running in a listener without a dialog answers `status: pending`
+after `swingpilot.actionTimeoutMs`.
 `GET /exec?op=actionStatus&id=<actionId>` returns its `state` (`RUNNING`, `DONE` or `FAILED`) and, when finished, a
 short `result` or `error`. It works while the event dispatch thread is blocked. The last 100 pending actions are
 kept; an unknown id answers `ACTION_NOT_FOUND`.
