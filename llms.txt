@@ -71,7 +71,11 @@ is opt-in with `SWINGPILOT_EXEC=true`. Table rows can be addressed by content (`
 Spring `ApplicationContext` by reflection only, without a Spring dependency, through `GET /exec?op=springContext`
 or `GET /spring` (static fields, shutdown hooks and visible windows; bounded by `maxDepth`/`maxObjects`, weak
 references, all contexts reported with the chosen one); an application without Spring answers `found=false` with
-a clear message and no error. `swing_click` and
+a clear message and no error. `swing_spring_beans` (standard) lists the Spring context's beans with name, type and
+scope through `GET /spring/beans` (or `springBeans`), keeping Swing windows and panels separate and marking currently
+showing screens `open`; it supports `filter`, `limit` (default 200, max 2000) and `includeSpring` (Spring's own
+beans are hidden by default), reads bean definitions only so it creates no lazy beans and never returns property
+values. `swing_click` and
 `swing_hover` accept `mode=user` to dispatch mouse events through the window so AWT picks the receiver like a real mouse;
 they move the focus first so `InputVerifier`s and focus listeners run before the action (a refused focus change is
 `FOCUS_REJECTED` and names the field keeping the focus), reject covered targets (`NODE_COVERED`), scroll targets

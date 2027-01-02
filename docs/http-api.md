@@ -17,6 +17,7 @@ then need `X-SwingPilot-Client: swingpilot-mcp`.
 | `/operations` | – | `{"read":[...],"write":[...]}` from the operation registry |
 | `/screenshot` | `window`, `selector`, `within`, `nth`, `x`, `y`, `width`, `height`, `mode` | PNG |
 | `/spring` | `maxDepth`, `maxObjects` | Spring context discovery result (`found`, `springPresent`, `count`, `chosen`, `contexts`, `message`, `scannedObjects`, `truncated`); also available as read operation `/exec?op=springContext` |
+| `/spring/beans` | `filter`, `limit`, `includeSpring`, `maxDepth`, `maxObjects` | Spring bean definitions (`found`, `springPresent`, `readable`, `message`, `context`, `total`, `matched`, `returned`, `truncated`, `springBeansHidden`, `windows`, `panels`, `beans`); also available as read operation `/exec?op=springBeans` |
 
 `/exec` with a READ operation also accepts GET; this is what read-only mode uses.
 
@@ -29,6 +30,14 @@ found=false` when Spring is present but no context was found. Several contexts a
 `chosen` and `chosenReason` report the chosen one (the first active context, preferring static fields over
 shutdown hooks over windows). References to contexts are weak, so a closed context can be collected. See
 [Spring context discovery](configuration.md#spring-context-discovery).
+
+`springBeans` lists the chosen context's bean definitions without creating beans: only definitions and the
+existing singleton registry are read, never `getBean`, property values or attributes. Each entry has `name`,
+`type` and `scope`; Swing windows (`java.awt.Window` beans) are in `windows`, Swing components in `panels` and the
+rest in `beans`. Window and panel entries have `open=true` when their already-created instance is showing. `filter`
+matches name or type case-insensitively, `limit` defaults to 200 (maximum 2000), and Spring's own
+`org.springframework.` beans are hidden unless `includeSpring=true`. `matched` counts matches before the limit and
+`truncated` says whether the limit cut the list. See [Spring beans](configuration.md#spring-beans).
 
 ## Actions
 

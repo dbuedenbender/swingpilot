@@ -62,6 +62,27 @@ When the agent runs without `-javaagent` on Java 9+, inspecting registered shutd
 `--add-opens java.base/java.lang=ALL-UNNAMED` (the agent opens it itself when loaded as an agent or attached).
 The other sources work without it.
 
+### Spring beans
+
+The read operation `springBeans` (`GET /exec?op=springBeans`) and the endpoint `GET /spring/beans` list the bean
+definitions of the chosen Spring context, or the MCP tool `swing_spring_beans` does the same. Parameters are
+`filter` (case-insensitive text matched against bean name or type), `limit` (default 200, maximum 2000),
+`includeSpring` (default `false`, which hides Spring's own infrastructure beans whose name, type or factory starts
+with `org.springframework.`), and `maxDepth`/`maxObjects` for finding the context as in `springContext`.
+
+The answer reports `found`, `springPresent`, `readable`, `message`, `context`, `total`, `matched`, `returned`,
+`truncated`, `springBeansHidden`, and three lists: `windows` (beans whose type extends `java.awt.Window`),
+`panels` (Swing `JComponent` beans) and `beans` (all other beans). Each entry has `name`, `type` and `scope`
+(`singleton`, `prototype` or a custom scope such as `request`), plus `lazy`/`abstract` when true; entries in
+`windows` and `panels` also have `open`, which is true when an already-created singleton instance is showing at the
+moment. A lazy or uncreated screen reports `open=false`; a bean is never created to check it.
+
+The listing reads only bean definition metadata (`getBeanDefinitionNames`, `getBeanDefinition` and the
+definition's class, scope and flags) and the existing singleton registry. It never calls `getBean` or reads
+property values or bean attributes, so listing the beans creates no new bean instance and passwords or other
+property values cannot appear in the answer. Without Spring or a context the answer is clear and has no error,
+as for `springContext`.
+
 ## Process registry
 
 Every running endpoint writes one registry file per process ID, `<pid>.json`, next to the token files

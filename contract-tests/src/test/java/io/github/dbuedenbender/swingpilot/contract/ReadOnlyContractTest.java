@@ -46,6 +46,8 @@ class ReadOnlyContractTest {
         assertEquals(200, t.get("/exec?op=idle").statusCode());
         assertEquals(200, t.get("/exec?op=springContext").statusCode());
         assertEquals(200, t.get("/spring").statusCode());
+        assertEquals(200, t.get("/exec?op=springBeans").statusCode());
+        assertEquals(200, t.get("/spring/beans").statusCode());
         assertEquals(200, t.get("/exec?op=tableRows&selector=ordersTable").statusCode());
         assertEquals(200, t.get("/screenshot").statusCode());
     }

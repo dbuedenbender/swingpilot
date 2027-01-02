@@ -51,6 +51,13 @@
 
 ### New
 
+- New `swing_spring_beans` tool (`springBeans` operation, `GET /exec?op=springBeans` or `GET /spring/beans`) lists
+  the chosen Spring context's bean definitions with name, type and scope, separating Swing windows and panels from
+  other beans and marking currently showing screens `open`. It supports a case-insensitive `filter` on name or
+  type, a `limit` (default 200, max 2000) and `includeSpring` (Spring's own beans are hidden by default). It reads
+  bean definitions and existing singletons only, never calls `getBean` and never reads property values, so listing
+  creates no lazy bean instance and passwords or other property values never appear. See
+  [Spring beans](docs/configuration.md#spring-beans).
 - The agent finds the Spring `ApplicationContext` of an application without a Spring dependency and without any
   change to the application, using reflection only. The bounded search (`maxDepth` default 8, maximum 32;
   `maxObjects` default 5000, maximum 100000) looks in static fields of application classes, registered shutdown

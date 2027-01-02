@@ -274,6 +274,24 @@ final class Operations {
                 });
             }
         });
+        read("springBeans", new Handler() {
+            @Override
+            public Map<String, Object> apply(final Map<String, String> p) {
+                final int maxDepth = Params.intParam(p, "maxDepth", SpringContexts.DEFAULT_MAX_DEPTH, 1,
+                        SpringContexts.MAX_DEPTH);
+                final int maxObjects = Params.intParam(p, "maxObjects", SpringContexts.DEFAULT_MAX_OBJECTS, 1,
+                        SpringContexts.MAX_OBJECTS);
+                final int limit = Params.intParam(p, "limit", SpringBeans.DEFAULT_LIMIT, 1, SpringBeans.MAX_LIMIT);
+                final String filter = p.get("filter");
+                final boolean includeSpring = Params.bool(p, "includeSpring", false);
+                return Edt.query(new Callable<Map<String, Object>>() {
+                    @Override
+                    public Map<String, Object> call() {
+                        return SpringBeans.list(filter, limit, includeSpring, maxDepth, maxObjects);
+                    }
+                });
+            }
+        });
     }
 
     private interface ComponentAction {

@@ -133,6 +133,17 @@ class ToolHandlersTest {
     }
 
     @Test
+    void springBeansToolSendsFilterLimitAndIncludeSpring() throws Exception {
+        try (StubEndpoint stub = new StubEndpoint()) {
+            stub.node(200, "{\"found\":true,\"beans\":[]}");
+            Map<String, Object> result = ToolCatalog.invoke("swing_spring_beans",
+                    Map.of("filter", "customer", "limit", 5, "includeSpring", true, "ignored", "x"), stub.base());
+            assertEquals("{\"found\":true,\"beans\":[]}", Results.textOf(result));
+            assertEquals(List.of("/spring/beans?filter=customer&limit=5&includeSpring=true"), stub.gets);
+        }
+    }
+
+    @Test
     void selectorAndPickHelpersKeepOnlyPresentArguments() {
         Map<String, Object> source = Map.of("selector", "#x", "within", "#p", "nth", 2, "extra", "v");
         Map<String, Object> selected = ToolHandlers.withSelector(source, "extra", "missing");

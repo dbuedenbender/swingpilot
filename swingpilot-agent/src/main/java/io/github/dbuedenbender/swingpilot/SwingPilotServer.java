@@ -439,6 +439,9 @@ public final class SwingPilotServer {
                 case "/spring":
                     sendJson(ex, 200, Settle.apply(Operations.get("springContext"), p));
                     break;
+                case "/spring/beans":
+                    sendJson(ex, 200, Settle.apply(Operations.get("springBeans"), p));
+                    break;
                 case "/exec": {
                     Operations.Operation op = Operations.get(Params.req(p, "op"));
                     actionAnswer = true;
