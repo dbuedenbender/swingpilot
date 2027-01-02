@@ -59,7 +59,9 @@
   `-Dswingpilot.notes=...`, optional `-Dswingpilot.auditFile=...`; dangerous operations are off by default.
   Hot reload has its own switch `swingpilot.hotreload` (default off, always rejected in read-only mode), loads
   classes only from `swingpilot.hotreloadFolders`, writes `reload` audit entries with class names, and is shown
-  as `hotreload`/`hotreloadFolders` in `swing_health` and at startup; an MCP client cannot enable it alone.
+  as `hotreload`/`hotreloadFolders` in `swing_health` and at startup; it snapshots loaded classes in the
+  background and detects rebuilt classes by method, ignoring line numbers and constant pool order and marking
+  added/removed methods, fields and lambdas as structural changes. An MCP client cannot enable it alone.
 
 ## First call
 

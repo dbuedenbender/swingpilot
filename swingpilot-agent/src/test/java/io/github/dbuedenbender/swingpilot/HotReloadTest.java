@@ -23,7 +23,10 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,6 +35,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -218,6 +223,7 @@ public class HotReloadTest {
         assertNotNull(seen.get());
         assertEquals(2, seen.get().size());
         assertArrayEquals(new byte[]{1, 2, 3}, seen.get().get("example.Allowed"));
+        assertArrayEquals(new byte[]{1, 2, 3}, ClassSnapshots.recorded("example.Allowed"));
         List<String> lines = Files.readAllLines(auditFile, StandardCharsets.UTF_8);
         assertEquals(1, lines.size());
         Map<?, ?> entry = (Map<?, ?>) Json.parse(lines.get(0));
@@ -324,6 +330,214 @@ public class HotReloadTest {
             fail("invalid path must be rejected");
         } catch (IllegalArgumentException e) {
             assertTrue(e.getMessage().contains("invalid hotreloadFolders"));
+        }
+    }
+
+    private static void writeClass(Path folder, String className, byte[] bytes) throws IOException {
+        Path file = folder.resolve(className.replace('.', File.separatorChar) + ".class");
+        Files.createDirectories(file.getParent());
+        Files.write(file, bytes);
+    }
+
+    private static byte[] valueClass(String className, int value) {
+        TestClassFiles.Builder b = TestClassFiles.builder(className);
+        TestClassFiles.Code init = b.code();
+        init.op(TestClassFiles.ALOAD_0);
+        init.invokespecial("java.lang.Object", "<init>", "()V");
+        init.op(TestClassFiles.RETURN);
+        b.method("<init>", "()V", TestClassFiles.ACC_PUBLIC, init);
+        TestClassFiles.Code method = b.code();
+        method.iconst(value);
+        method.ireturn();
+        b.method("value", "()I", TestClassFiles.ACC_PUBLIC, method);
+        return b.build();
+    }
+
+    @Test
+    public void detectChangesDistinguishesUnchangedMethodBodyAndStructure() throws Exception {
+        Path folder = temp.newFolder("detect").toPath();
+        TestClassFiles.Builder baseline = TestClassFiles.builder("example.Detect");
+        TestClassFiles.Code run = baseline.code();
+        run.iconst(1);
+        run.ireturn();
+        baseline.method("run", "()I", TestClassFiles.ACC_PUBLIC, run);
+        byte[] baselineBytes = baseline.build();
+        writeClass(folder, "example.Detect", baselineBytes);
+        ClassSnapshots.record("example.Detect", baselineBytes);
+        allow(folder);
+
+        Map<String, Object> result = HotReload.detectChanges(classes("example.Detect"));
+        assertEquals(Boolean.FALSE, result.get("anyChanged"));
+        assertEquals(0, ((Number) result.get("changedCount")).intValue());
+        assertEquals(1, ((Number) result.get("checkedCount")).intValue());
+        assertEquals(Collections.singletonList("example.Detect"), result.get("unchanged"));
+        assertEquals(Collections.<String>emptyList(), result.get("changed"));
+        Map<?, ?> detail = (Map<?, ?>) ((List<?>) result.get("classes")).get(0);
+        assertEquals("example.Detect", detail.get("className"));
+        assertEquals("unchanged", detail.get("status"));
+        assertEquals("No changes in class 'example.Detect'.", detail.get("message"));
+        assertTrue(((List<?>) detail.get("changedMethods")).isEmpty());
+        assertTrue(((List<?>) detail.get("structuralChanges")).isEmpty());
+
+        TestClassFiles.Builder bodyChanged = TestClassFiles.builder("example.Detect");
+        TestClassFiles.Code changedRun = bodyChanged.code();
+        changedRun.iconst(2);
+        changedRun.ireturn();
+        bodyChanged.method("run", "()I", TestClassFiles.ACC_PUBLIC, changedRun);
+        writeClass(folder, "example.Detect", bodyChanged.build());
+        result = HotReload.detectChanges(classes("example.Detect"));
+        assertEquals(Boolean.TRUE, result.get("anyChanged"));
+        assertEquals(Collections.singletonList("example.Detect"), result.get("changed"));
+        detail = (Map<?, ?>) ((List<?>) result.get("classes")).get(0);
+        assertEquals("methodBodyChanged", detail.get("status"));
+        Map<?, ?> changed = (Map<?, ?>) ((List<?>) detail.get("changedMethods")).get(0);
+        assertEquals("run", changed.get("name"));
+        assertEquals("()I", changed.get("descriptor"));
+        assertEquals("run()I", changed.get("display"));
+        assertTrue(((String) detail.get("message")).contains("run()I"));
+        assertTrue(((List<?>) detail.get("structuralChanges")).isEmpty());
+
+        TestClassFiles.Builder structural = TestClassFiles.builder("example.Detect");
+        structural.field("count", "I", TestClassFiles.ACC_PRIVATE);
+        TestClassFiles.Code structuralRun = structural.code();
+        structuralRun.iconst(1);
+        structuralRun.ireturn();
+        structural.method("run", "()I", TestClassFiles.ACC_PUBLIC, structuralRun);
+        writeClass(folder, "example.Detect", structural.build());
+        result = HotReload.detectChanges(classes("example.Detect"));
+        assertEquals(Boolean.TRUE, result.get("anyChanged"));
+        detail = (Map<?, ?>) ((List<?>) result.get("classes")).get(0);
+        assertEquals("structureChanged", detail.get("status"));
+        assertTrue(((List<?>) detail.get("structuralChanges")).contains("added field count:I"));
+        assertTrue(((String) detail.get("message")).contains("Structure changed"));
+        assertTrue(((String) detail.get("message")).contains("added field count:I"));
+    }
+
+    @Test
+    public void rebuildWithoutCodeChangesReportsNoChangedClass() throws Exception {
+        Path folder = temp.newFolder("rebuild").toPath();
+        TestClassFiles.Builder baseline = TestClassFiles.builder("example.Rebuilt");
+        TestClassFiles.Code run = baseline.code();
+        run.getstatic("java.lang.System", "out", "Ljava/io/PrintStream;");
+        run.ldcString("same");
+        run.invokevirtual("java.io.PrintStream", "println", "(Ljava/lang/String;)V");
+        run.op(TestClassFiles.RETURN);
+        run.lineNumber(10);
+        baseline.method("run", "()V", TestClassFiles.ACC_PUBLIC, run);
+        byte[] baselineBytes = baseline.build();
+        ClassSnapshots.record("example.Rebuilt", baselineBytes);
+        allow(folder);
+
+        TestClassFiles.Builder rebuilt = TestClassFiles.builder("example.Rebuilt");
+        rebuilt.preloadMethod("java.io.PrintStream", "println", "(Ljava/lang/String;)V");
+        rebuilt.preloadField("java.lang.System", "out", "Ljava/io/PrintStream;");
+        rebuilt.preloadString("same");
+        rebuilt.wideLdc(true);
+        TestClassFiles.Code newRun = rebuilt.code();
+        newRun.getstatic("java.lang.System", "out", "Ljava/io/PrintStream;");
+        newRun.ldcString("same");
+        newRun.invokevirtual("java.io.PrintStream", "println", "(Ljava/lang/String;)V");
+        newRun.op(TestClassFiles.RETURN);
+        newRun.lineNumber(250);
+        rebuilt.method("run", "()V", TestClassFiles.ACC_PUBLIC, newRun);
+        writeClass(folder, "example.Rebuilt", rebuilt.build());
+
+        Map<String, Object> result = HotReload.detectChanges(classes("example.Rebuilt"));
+        assertEquals(Boolean.FALSE, result.get("anyChanged"));
+        assertEquals(Collections.singletonList("example.Rebuilt"), result.get("unchanged"));
+        assertTrue(((List<?>) result.get("changed")).isEmpty());
+    }
+
+    @Test
+    public void detectChangesReadsOriginalFromJarWhenNothingWasRecorded() throws Exception {
+        byte[] original = valueClass("example.JarDetect", 1);
+        Path jar = temp.newFile("jar-detect.jar").toPath();
+        JarOutputStream out = new JarOutputStream(new FileOutputStream(jar.toFile()));
+        try {
+            out.putNextEntry(new JarEntry("example/JarDetect.class"));
+            out.write(original);
+            out.closeEntry();
+        } finally {
+            out.close();
+        }
+        URLClassLoader loader = new URLClassLoader(new URL[]{jar.toUri().toURL()}, null);
+        ClassLoader previous = Thread.currentThread().getContextClassLoader();
+        try {
+            Thread.currentThread().setContextClassLoader(loader);
+            assertNotNull(loader.loadClass("example.JarDetect"));
+            Path folder = temp.newFolder("jar-detect-classes").toPath();
+            writeClass(folder, "example.JarDetect", valueClass("example.JarDetect", 2));
+            allow(folder);
+            Map<String, Object> result = HotReload.detectChanges(classes("example.JarDetect"));
+            assertEquals(Boolean.TRUE, result.get("anyChanged"));
+            Map<?, ?> detail = (Map<?, ?>) ((List<?>) result.get("classes")).get(0);
+            assertEquals("methodBodyChanged", detail.get("status"));
+            assertEquals(Collections.singletonList("example.JarDetect"), result.get("changed"));
+        } finally {
+            Thread.currentThread().setContextClassLoader(previous);
+            loader.close();
+        }
+    }
+
+    @Test
+    public void detectChangesRequiresPermissionOriginalAndValidClassFiles() throws Exception {
+        Path folder = temp.newFolder("detect-errors").toPath();
+        byte[] baseline = valueClass("example.DetectError", 1);
+        writeClass(folder, "example.DetectError", baseline);
+        try {
+            HotReload.detectChanges(classes("example.DetectError"));
+            fail("detection must respect the hot reload switch");
+        } catch (SwingPilotException e) {
+            assertEquals(403, e.status);
+            assertEquals(Codes.HOTRELOAD_DISABLED, e.code);
+        }
+        allow(folder);
+        try {
+            HotReload.detectChanges(classes("example.DetectError"));
+            fail("without recorded state and original class an error is required");
+        } catch (SwingPilotException e) {
+            assertEquals(409, e.status);
+            assertEquals(Codes.HOTRELOAD_REJECTED, e.code);
+            assertTrue(e.getMessage().contains("no recorded state"));
+        }
+        ClassSnapshots.record("example.DetectError", baseline);
+        writeClass(folder, "example.DetectError", new byte[]{1, 2, 3});
+        try {
+            HotReload.detectChanges(classes("example.DetectError"));
+            fail("malformed class files must be rejected");
+        } catch (SwingPilotException e) {
+            assertEquals(409, e.status);
+            assertEquals(Codes.HOTRELOAD_REJECTED, e.code);
+            assertTrue(e.getMessage().contains("could not be compared"));
+        }
+        writeClass(folder, "example.DetectError", baseline);
+        DenyList.setDenyPatterns(Collections.singletonList("class=example.DetectError"));
+        try {
+            HotReload.detectChanges(classes("example.DetectError"));
+            fail("denied classes must not be compared");
+        } catch (SwingPilotException e) {
+            assertEquals(Codes.NODE_DENIED, e.code);
+        }
+        DenyList.setDenyPatterns(Collections.<String>emptyList());
+        Policy.setReadOnly(true);
+        try {
+            HotReload.detectChanges(classes("example.DetectError"));
+            fail("read-only mode must reject detection");
+        } catch (SwingPilotException e) {
+            assertEquals(Codes.READ_ONLY, e.code);
+        }
+        Policy.setReadOnly(false);
+        try {
+            HotReload.detectChanges(Collections.<String>emptyList());
+            fail("empty list must be rejected");
+        } catch (SwingPilotException e) {
+            assertEquals(Codes.INVALID_VALUE, e.code);
+        }
+        try {
+            HotReload.detectChanges(classes("example/Bad"));
+            fail("invalid class name must be rejected");
+        } catch (SwingPilotException e) {
+            assertEquals(Codes.INVALID_VALUE, e.code);
         }
     }
 }

@@ -38,7 +38,7 @@ filter copies only `internal/**` and leaves the endpoint out. If this contract g
 | Read model | `NodeInfo`, `TreeInfo`, `CellText`, `WindowInfo`, `Screenshots` |
 | Actions | `Actions`, `InputOps`, `MenuOps`, `TableOps`, `WindowOps` |
 | Spring | `SpringContexts` (reflection only, weak references, bounded search), `SpringBeans` (bean definitions only, no creation, no property values), `OpenScreen` (opens window/panel beans or classes on the EDT, reuses open screens) |
-| Security | `DenyList`, `Policy`, `HotReload`, `TokenFile`, `AuditLog` |
+| Security | `DenyList`, `Policy`, `HotReload`, `ClassFile`, `ClassChanges`, `ClassSnapshots`, `TokenFile`, `AuditLog` |
 | Shared | `internal/Json`, `internal/TokenFiles` (token and PID registry files) |
 
 The agent package is intentionally flat: most classes are package-private, which keeps the API surface small.

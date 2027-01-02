@@ -223,6 +223,9 @@ public final class SwingPilotServer {
             Policy.setReadOnly(readOnly);
             Policy.setHotReloadAllowed(hotReload);
             HotReload.setClassFolders(hotReloadFolders);
+            if (HotReload.enabled()) {
+                ClassSnapshots.startBackgroundSnapshot(JdkAccess.instrumentation());
+            }
             instance.startAsDaemon();
             UncaughtExceptions.install();
             final int bound = instance.server.getAddress().getPort();

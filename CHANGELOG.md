@@ -68,6 +68,13 @@
 
 ### New
 
+- Hot reload now records the loaded application class files in the background when the agent starts and detects
+  rebuilt classes by method with a dependency-free Java 7 class file reader. Rebuilds without code changes
+  report no changed class even with different line numbers, constant pool order or `ldc`/`ldc_w` widths;
+  changed method bodies list the method signatures, while new or removed methods and fields, changed class
+  details, modifiers or constants, and new lambdas are reported as structural changes. Classes loaded after
+  startup fall back to their original class file from the jar or class folder. See
+  [Changed class detection](docs/configuration.md#changed-class-detection).
 - New `swing_open_screen` tool (`openScreen` write operation, `POST /exec?op=openScreen` or `POST /screen/open`)
   opens a window or Swing panel on the event dispatch thread. With Spring it opens a window or panel bean by
   `bean` through the reflection-only context discovery (only calling `getBean` when no screen instance exists);
