@@ -8,7 +8,7 @@ then need `X-SwingPilot-Client: swingpilot-mcp`.
 
 | Path | Query | Result |
 |---|---|---|
-| `/health` | – | Status, version, Java, look and feel, windows, notes, uptime, request count and the `readonly`, `dangerous`, `hotreload`, `hotreloadFolders`, `strictSelectors`, `token` and `audit` switches, and the effective `actionTimeoutMs` |
+| `/health` | – | Status, version, Java, look and feel, windows, notes, uptime, request count and the `readonly`, `dangerous`, `hotreload`, `hotreloadFolders`, `structuralChanges`, `strictSelectors`, `token` and `audit` switches, and the effective `actionTimeoutMs` |
 | `/windows` | – | Showing windows with index, uid, type, title, owner, bounds |
 | `/tree` | `window`, `selector`, `within`, `nth`, `full`, `maxDepth`, `limit` | Component tree; `truncated` when the node budget is reached |
 | `/view` | `window`, `maxDepth`, `limit` | Compact flat component list |
@@ -49,10 +49,12 @@ created or initialised. It returns `status`, `created`/`reused`, `source`, `bean
 
 `hotReload` (write operation) applies compiled classes listed in `classes` (comma separated binary class names)
 from `swingpilot.hotreloadFolders` through class redefinition. It returns `applied` or `unchanged`, the changed
-classes and their `changedMethods`; when any class has a structural change or cannot be compared, the whole batch
-is rejected with `409 HOTRELOAD_REJECTED` before anything is applied, with `details.applied=false`,
-`details.executed=false`, `details.reason`, the structural differences, `details.restartRequired=true` and a
-`details.restartWarning` that restarting loses unsaved input. The MCP `swing_hot_reload` tool can restart an app
+classes and their `changedMethods`; on JetBrains Runtime with `-XX:+AllowEnhancedClassRedefinition`
+(`structuralChanges: true` in `/health`) structural changes are applied and listed in `structuralChanges`. On a
+standard JVM, when any class has a structural change or cannot be compared, the whole batch is rejected with
+`409 HOTRELOAD_REJECTED` before anything is applied, with `details.applied=false`, `details.executed=false`,
+`details.reason`, the structural differences, `details.restartRequired=true` and a `details.restartWarning` that
+restarting loses unsaved input. The MCP `swing_hot_reload` tool can restart an app
 started with `swing_launch_app` after confirmation and replay a plan marked `"returnPlan": true`; see
 [Restart and return with a return plan](configuration.md#restart-and-return-with-a-return-plan). `details.executed=false` also applies
 when redefinition fails or the Java agent is missing, so repeating a rejected request is safe. Requires

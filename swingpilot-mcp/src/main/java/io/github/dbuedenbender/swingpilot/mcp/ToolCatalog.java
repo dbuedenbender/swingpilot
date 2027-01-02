@@ -516,11 +516,12 @@ final class ToolCatalog {
                 "description", "Delay between return plan steps in ms"));
         t.add(tool("swing_hot_reload", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> ToolHandlers.hotReload(a, base),
-                "Reload compiled classes from hotreloadFolders: applies changed method bodies in one step or rejects "
-                + "structural changes; mode automatic/never/all rebuilds affected screens; needs hotreload=true. "
-                + "For a structural change of an app started with swing_launch_app, restart is offered: pass "
-                + "returnPlan=<plan with returnPlan=true> and confirm=true (unsaved input is lost) to restart, wait "
-                + "until ready and replay it; stops at the first failure and reports the current screen.",
+                "Reload compiled classes from hotreloadFolders: applies changed method bodies in one step; applies "
+                + "structural changes on JetBrains Runtime with -XX:+AllowEnhancedClassRedefinition (structuralChanges "
+                + "in swing_health) or rejects them; mode automatic/never/all rebuilds screens; needs hotreload=true. "
+                + "For a rejected structural change of an app started with swing_launch_app, restart is offered: "
+                + "returnPlan=<plan with returnPlan=true> and confirm=true (unsaved input is lost); stops at first "
+                + "failure.",
                 hotReload, "classes"));
 
         t.add(tool("swing_batch", Profile.CORE, Kind.WRITE, NOT_RECORDED,

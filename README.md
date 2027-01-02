@@ -98,8 +98,10 @@ own code instead, see [Connect your own application](docs/getting-started.md#con
   folders of all Maven reactor modules when started with `swingpilot:run`/`swingpilot:replay` (including sibling
   modules found through the parent POM, with the used folders printed and duplicate classes reported). It snapshots loaded
   classes in the background, detects real changes by method (ignoring line numbers and constant pool order) and
-  `swing_hot_reload` applies changed method bodies in one step or rejects new methods, fields or lambdas as
-  structural changes before anything is applied. It rebuilds affected open screens automatically (`mode=automatic`,
+  `swing_hot_reload` applies changed method bodies in one step. On a standard JVM it rejects new methods, fields
+  or lambdas as structural changes before anything is applied; on JetBrains Runtime with
+  `-XX:+AllowEnhancedClassRedefinition` it applies them (`structuralChanges: true` in `swing_health`), except that
+  static initialisers do not run again. It rebuilds affected open screens automatically (`mode=automatic`,
   `never` or `all`), leaving other screens and their input alone; listeners registered outside a rebuilt screen
   may be registered twice. A structural rejection offers a confirmed restart of an application started with
   `swing_launch_app` that waits until ready and replays an explicitly marked return plan (`"returnPlan": true`),

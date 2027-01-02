@@ -64,10 +64,10 @@ folder. A class outside every
 configured folder is rejected with `HOTRELOAD_REJECTED`, as is a class file whose symbolic link resolves outside
 its configured folder; no folder configured rejects every reload. A `class=<name>` deny pattern also blocks hot
 reload of that class (`NODE_DENIED`). The permission is reported by `swing_health` as `hotreload` (effective
-state) and `hotreloadFolders` (the configured folders), and at startup on stderr, including a warning when hot
-reload is enabled; with `hotreload=false` the answer is `HOTRELOAD_DISABLED`. An MCP client cannot turn the
-switch on by itself: attaching only forwards explicit operator settings, and the default read-only attach rejects
-hot reload anyway.
+state), `hotreloadFolders` (the configured folders) and `structuralChanges` (whether the running JVM can apply
+structural changes; see below), and at startup on stderr, including a warning when hot reload is enabled; with
+`hotreload=false` the answer is `HOTRELOAD_DISABLED`. An MCP client cannot turn the switch on by itself:
+attaching only forwards explicit operator settings, and the default read-only attach rejects hot reload anyway.
 
 Every reload attempt writes a `reload` entry to the audit log with outcome `applied`, `unchanged` or `rejected`,
 the class names and, when rejected, the error code. Enabling hot reload allows code from the configured folders
@@ -108,16 +108,19 @@ instance. The operation compares every requested class with its recorded state f
   or none is. Classes without changes are not passed to `redefineClasses`; when no class changed the answer is
   `outcome: "unchanged"` and nothing is applied.
 - If any requested class has a structural change (added or removed methods or fields, changed modifiers,
-  constants, class header or interfaces, or a new lambda), the whole batch is rejected before anything is applied
-  with `409 HOTRELOAD_REJECTED`. The message names the class and the structural differences, and `details`
-  carries `applied: false`, `executed: false`, `reason: "structuralChange"`, `changedMethods`,
-  `structuralChanges`, `restartRequired: true` and a `restartWarning`. A standard JVM class redefinition cannot
-  apply structural changes; restart the application for those, or use the return plan restart below.
+  constants, class header or interfaces, or a new lambda), then on a standard JVM the whole batch is rejected
+  before anything is applied with `409 HOTRELOAD_REJECTED`. The message names the class and the structural
+  differences, and `details` carries `applied: false`, `executed: false`, `reason: "structuralChange"`,
+  `changedMethods`, `structuralChanges`, `restartRequired: true` and a `restartWarning`. A standard JVM class
+  redefinition cannot apply structural changes; restart the application for those, or use the return plan restart
+  below. On JetBrains Runtime with `-XX:+AllowEnhancedClassRedefinition` the structural changes are applied
+  instead; see [Structural changes on JetBrains Runtime](#structural-changes-on-jetbrains-runtime).
 - A missing original class file or a malformed class file is also rejected before anything is applied, with
   `applied: false` and `executed: false`.
 - On success the answer carries `outcome: "applied"`, `applied: true`, the requested `classes`, the `changed` and
   `unchanged` class names, `changedMethods` (each with `className`, `name`, `descriptor` and `display`), the
-  per-class `changes` and a readable `message`. The recorded state is updated to the applied bytes.
+  per-class `changes` and a readable `message`; when structural changes were applied, `structuralChanges` lists
+  their explanations as well. The recorded state is updated to the applied bytes.
 - The permission (`HOTRELOAD_DISABLED`, `READ_ONLY`), deny list (`NODE_DENIED`) and configured class folders
   (`HOTRELOAD_REJECTED`) are enforced as described above, and the attempt is written to the audit log. The MCP
   tool `swing_hot_reload` accepts `classes` as an array or a comma-separated string; SwingPilot itself does not
@@ -126,6 +129,39 @@ instance. The operation compares every requested class with its recorded state f
 The contract tests exercise the full path on Java 7, 8 and 21: a changed button action works without a restart,
 entered field values and the open window are kept, a structural change is rejected without changing the class,
 and a mixed batch with a valid method change and a structural change applies neither.
+
+### Structural changes on JetBrains Runtime
+
+JetBrains Runtime (JBR) can apply structural changes when it is started with
+`-XX:+AllowEnhancedClassRedefinition`. SwingPilot detects this from the running JVM (`java.vendor` contains
+`JetBrains` and the flag is enabled) and reports it as `structuralChanges: true` in `swing_health` and at startup;
+on every other JVM the field is `false` and nothing changes. With support enabled, a `swing_hot_reload` batch with
+added or removed methods or fields, changed modifiers, or a new lambda is passed to `redefineClasses` instead of
+being rejected before anything is applied. The response still lists the per-class `structuralChanges`, and the
+snapshot is updated to the applied bytes. The pinned JBR CI job uses JBR 21.0.13.1 and verifies a new method, a new
+field and a new lambda.
+
+Start the application on JBR with the flag:
+
+```bash
+/path/to/jbr/bin/java -XX:+AllowEnhancedClassRedefinition \
+    -javaagent:swingpilot-agent.jar=port=8766,hotreload=true,hotreloadFolders=target/classes \
+    -jar app.jar
+```
+
+Remaining limits:
+
+- Already initialised classes are not initialised again: static initialisers (`<clinit>`) do not run again, so
+  the initialiser of a new static field does not give it a value. New fields start with their default value
+  (`0`, `false`, `null`) until your code sets them, including new fields on existing instances.
+- When a class cannot be redefined even by JBR (for example an unsupported class-file change), the whole batch
+  fails with `409 HOTRELOAD_REJECTED`, `applied: false`, `executed: false` and `reason: "redefinitionFailed"`;
+  the recorded snapshot stays as it was, so nothing was changed.
+- The flag only exists in JetBrains Runtime. On other JVMs keep restarting for structural changes or use the
+  return plan restart below; the MCP tool still offers that restart after a structural rejection.
+- Hot reload permission, read-only mode, deny patterns, configured class folders and audit logging apply
+  unchanged. See [Compatibility](compatibility.md#hot-reload-on-jetbrains-runtime) for the tested runtime and how
+  to repeat the CI check.
 
 ### Rebuilding affected screens
 
@@ -160,7 +196,8 @@ deliberately for such screens; if only a listener, painting or business logic ch
 
 ### Restart and return with a return plan
 
-When `swing_hot_reload` rejects a structural change, the answer offers a restart. SwingPilot only restarts an
+When `swing_hot_reload` rejects a structural change (on a standard JVM, or when the JVM refuses the structural
+redefinition), the answer offers a restart. SwingPilot only restarts an
 application that it started itself with `swing_launch_app` in the same MCP session; attached applications and
 applications started outside SwingPilot are refused and must be restarted manually. A restart stops the old
 application process and starts the same command, working directory and Java home again, then waits until the new

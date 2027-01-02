@@ -401,8 +401,10 @@ The help text is generated from the plugin descriptor, so goals added to the mod
 
 Hot reload restart: `swing_hot_reload` can restart an application after a structural change only when the same
 MCP session started it with `swing_launch_app`; an application started by `swingpilot:run` is not restarted by
-that tool. Stop `swingpilot:run` and start it again after a structural change. See
-[Restart and return with a return plan](configuration.md#restart-and-return-with-a-return-plan).
+that tool. Stop `swingpilot:run` and start it again after a structural change on a standard JVM, or run the
+application on JetBrains Runtime with `-XX:+AllowEnhancedClassRedefinition` to apply structural changes without a
+restart (see [Structural changes on JetBrains Runtime](configuration.md#structural-changes-on-jetbrains-runtime)).
+See also [Restart and return with a return plan](configuration.md#restart-and-return-with-a-return-plan).
 
 The module is part of the Maven reactor:
 

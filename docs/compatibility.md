@@ -12,6 +12,43 @@ supported but not continuously verified.
 | Maven plugin | 8+ | Compiled with `--release 8`; `mvn swingpilot:help` is tested with Maven on Java 8, 11 and 21; `mvn swingpilot:run` compiles and starts the demo and a multi-module sample project and can run the application on a separate JDK chosen by `javaHome` or a Maven toolchain (tested with Maven on Java 17 starting a Java 7 sample) |
 | Build | 11–19 | Enforced by `maven-enforcer-plugin`; JDK 20+ cannot compile for 7. With `-Pjdk11-toolchain` Maven may run on 20+ while the compiler uses a JDK 11 toolchain; see [Build with a JDK 11 toolchain](build-toolchain.md) |
 
+## Hot reload on JetBrains Runtime
+
+Structural class changes (new or removed methods and fields, new lambdas) are applied only when the application
+runs on JetBrains Runtime started with `-XX:+AllowEnhancedClassRedefinition`. `swing_health` reports
+`structuralChanges: true` only then; on every other JVM it is `false` and structural batches are rejected before
+anything is changed, as described in [Applying changed classes](configuration.md#applying-changed-classes).
+
+| Runtime | Flag | Structural changes | CI job |
+|---|---|---|---|
+| Java 7, 8, 21 (standard JVMs) | – | rejected before applying | `contract` |
+| JetBrains Runtime 21.0.13.1 | `-XX:+AllowEnhancedClassRedefinition` | applied | `jbr-hotreload` |
+
+The `jbr-hotreload` job downloads the pinned JetBrains Runtime 21.0.13.1 build 1163.136 for Linux x64
+(`jbr-21.0.13.1-linux-x64-b1163.136.tar.gz`, SHA-256
+`83386265609fe0d2d3cac26e06c99df83aadafa4ec78f7f4549e184a35882b64`), starts the demo with
+`-XX:+AllowEnhancedClassRedefinition` and the agent, and verifies a new method, a new field and a new lambda
+through `swing_hot_reload`.
+
+Remaining limits: static initialisers do not run again for already loaded classes, so new static fields start
+with their default value until application code sets them (existing instances likewise get the default for new
+instance fields); and a structural batch that the JVM still refuses fails with `HOTRELOAD_REJECTED` and
+`reason: "redefinitionFailed"` without changing the snapshot. See
+[Structural changes on JetBrains Runtime](configuration.md#structural-changes-on-jetbrains-runtime).
+
+To repeat the check locally, set `JAVA_HOME` to JDK 11 and `JBR_HOME` to a JetBrains Runtime 21 installation:
+
+```sh
+JAVA_HOME=/path/to/jdk-11 JBR_HOME=/path/to/jbr-21 bash contract-tests/run-jbr-hotreload.sh
+```
+
+On Windows PowerShell:
+
+```powershell
+$env:JAVA_HOME = 'C:\path\to\jdk-11'
+powershell -File contract-tests\run-jbr-hotreload.ps1 -JbrHome 'C:\path\to\jbr-21'
+```
+
 ## Spring
 
 Spring support uses reflection only and keeps no Spring dependency or Spring classes in the published
