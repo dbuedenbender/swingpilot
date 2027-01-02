@@ -144,65 +144,77 @@ public final class DemoApp {
     }
 
     private static JPanel customerPanel(final JLabel status) {
-        JPanel panel = new JPanel(new GridBagLayout());
-        panel.setName("customerPanel");
-        GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(4, 8, 4, 8);
-        c.anchor = GridBagConstraints.WEST;
+        return new CustomerPanel(status);
+    }
 
-        final JTextField name = new JTextField(20);
-        name.setName("nameField");
-        JLabel nameLabel = new JLabel("Name:");
-        nameLabel.setLabelFor(name);
+    /** The customer form keeps its input widgets in Java fields, like an older hand-written panel. */
+    private static final class CustomerPanel extends JPanel {
+        private static final long serialVersionUID = 1L;
+        private final JTextField name;
+        private final JPasswordField password;
+        private final JComboBox<String> country;
+        private final JCheckBox newsletter;
 
-        // no setName: reachable only through its label, as in many older apps
-        final JPasswordField password = new JPasswordField(20);
-        JLabel passwordLabel = new JLabel("Password:");
-        passwordLabel.setLabelFor(password);
+        CustomerPanel(final JLabel status) {
+            super(new GridBagLayout());
+            setName("customerPanel");
+            GridBagConstraints c = new GridBagConstraints();
+            c.insets = new Insets(4, 8, 4, 8);
+            c.anchor = GridBagConstraints.WEST;
 
-        final JComboBox<String> country = new JComboBox<>(new String[]{"Germany", "Austria", "Switzerland"});
-        country.setName("countryCombo");
-        JLabel countryLabel = new JLabel("Country:");
-        countryLabel.setLabelFor(country);
+            name = new JTextField(20);
+            name.setName("nameField");
+            JLabel nameLabel = new JLabel("Name:");
+            nameLabel.setLabelFor(name);
 
-        final JCheckBox newsletter = new JCheckBox("Newsletter");
-        newsletter.setName("newsletterCheck");
+            // no setName: reachable through its label and its Java field, as in many older apps
+            password = new JPasswordField(20);
+            JLabel passwordLabel = new JLabel("Password:");
+            passwordLabel.setLabelFor(password);
 
-        JButton save = new JButton("Save");
-        save.setName("saveButton");
-        save.setMnemonic(KeyEvent.VK_S);
-        save.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                status.setText("Saved " + name.getText() + " (" + country.getSelectedItem() + ")"
-                        + (newsletter.isSelected() ? " with newsletter" : ""));
-            }
-        });
+            country = new JComboBox<>(new String[]{"Germany", "Austria", "Switzerland"});
+            country.setName("countryCombo");
+            JLabel countryLabel = new JLabel("Country:");
+            countryLabel.setLabelFor(country);
 
-        final JLabel hotReloadResult = new JLabel(HotReloadAction.message());
-        hotReloadResult.setName("hotReloadResult");
-        JButton hotReload = new JButton("Hot reload");
-        hotReload.setName("hotReloadButton");
-        hotReload.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                hotReloadResult.setText(HotReloadAction.message());
-            }
-        });
+            newsletter = new JCheckBox("Newsletter");
+            newsletter.setName("newsletterCheck");
 
-        addRow(panel, c, 0, nameLabel, name);
-        addRow(panel, c, 1, passwordLabel, password);
-        addRow(panel, c, 2, countryLabel, country);
-        c.gridx = 1;
-        c.gridy = 3;
-        panel.add(newsletter, c);
-        c.gridy = 4;
-        panel.add(save, c);
-        c.gridy = 5;
-        panel.add(hotReload, c);
-        c.gridx = 0;
-        panel.add(hotReloadResult, c);
-        return panel;
+            JButton save = new JButton("Save");
+            save.setName("saveButton");
+            save.setMnemonic(KeyEvent.VK_S);
+            save.addActionListener(new ActionListener() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    status.setText("Saved " + name.getText() + " (" + country.getSelectedItem() + ")"
+                            + (newsletter.isSelected() ? " with newsletter" : ""));
+                }
+            });
+
+            final JLabel hotReloadResult = new JLabel(HotReloadAction.message());
+            hotReloadResult.setName("hotReloadResult");
+            JButton hotReload = new JButton("Hot reload");
+            hotReload.setName("hotReloadButton");
+            hotReload.addActionListener(new ActionListener() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    hotReloadResult.setText(HotReloadAction.message());
+                }
+            });
+
+            addRow(this, c, 0, nameLabel, name);
+            addRow(this, c, 1, passwordLabel, password);
+            addRow(this, c, 2, countryLabel, country);
+            c.gridx = 1;
+            c.gridy = 3;
+            add(newsletter, c);
+            c.gridy = 4;
+            add(save, c);
+            c.gridy = 5;
+            add(hotReload, c);
+            c.gridx = 0;
+            add(hotReloadResult, c);
+        }
     }
 
     private static void addRow(JPanel panel, GridBagConstraints c, int row, JLabel label, java.awt.Component field) {
@@ -264,27 +276,34 @@ public final class DemoApp {
 
     /** A form where ENTER fires a default button; the contract tests lock that button with the deny list. */
     private static JRootPane postingPanel(final JLabel status) {
-        JTextField amount = new JTextField(10);
-        amount.setName("amountField");
-        JButton post = new JButton("Post");
-        post.setName("postButton");
-        post.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                status.setText("Posted");
-            }
-        });
-        JPanel form = new JPanel();
-        form.setName("postingForm");
-        form.add(new JLabel("Amount:"));
-        form.add(amount);
-        form.add(post);
+        PostingForm form = new PostingForm(status);
         // its own root pane, so the default button applies to this tab only
         JRootPane pane = new JRootPane();
         pane.setName("postingPane");
         pane.setContentPane(form);
-        pane.setDefaultButton(post);
+        pane.setDefaultButton(form.post);
         return pane;
+    }
+
+    private static final class PostingForm extends JPanel {
+        private static final long serialVersionUID = 1L;
+        private final JTextField amount = new JTextField(10);
+        private final JButton post = new JButton("Post");
+
+        PostingForm(final JLabel status) {
+            setName("postingForm");
+            amount.setName("amountField");
+            post.setName("postButton");
+            post.addActionListener(new ActionListener() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    status.setText("Posted");
+                }
+            });
+            add(new JLabel("Amount:"));
+            add(amount);
+            add(post);
+        }
     }
 
     /**
@@ -293,50 +312,57 @@ public final class DemoApp {
      * blocked the click or committed its value before the action ran.
      */
     private static JPanel focusPanel(final JLabel status) {
-        JPanel panel = new JPanel(new GridBagLayout());
-        panel.setName("focusPanel");
-        GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(4, 8, 4, 8);
-        c.anchor = GridBagConstraints.WEST;
-
-        final JTextField code = new JTextField(12);
-        code.setName("verifiedField");
-        code.setText("OK");
-        code.setInputVerifier(new InputVerifier() {
-            @Override
-            public boolean verify(JComponent input) {
-                return "OK".equals(((JTextField) input).getText().trim());
-            }
-        });
-        JLabel codeLabel = new JLabel("Code (OK):");
-        codeLabel.setLabelFor(code);
-
-        NumberFormatter formatter = new NumberFormatter(
-                new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.ROOT)));
-        formatter.setValueClass(Double.class);
-        final JFormattedTextField amount = new JFormattedTextField(formatter);
-        amount.setName("formattedField");
-        amount.setColumns(10);
-        JLabel amountLabel = new JLabel("Amount:");
-        amountLabel.setLabelFor(amount);
-
-        JButton save = new JButton("Save focus");
-        save.setName("focusSaveButton");
-        save.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                status.setText("Focus saved " + code.getText().trim() + " / " + amount.getText());
-            }
-        });
-
-        addRow(panel, c, 0, codeLabel, code);
-        addRow(panel, c, 1, amountLabel, amount);
-        c.gridx = 1;
-        c.gridy = 2;
-        panel.add(save, c);
-        return panel;
+        return new FocusPanel(status);
     }
 
+    private static final class FocusPanel extends JPanel {
+        private static final long serialVersionUID = 1L;
+        private final JTextField code = new JTextField(12);
+        private final JFormattedTextField formattedAmount;
+
+        FocusPanel(final JLabel status) {
+            super(new GridBagLayout());
+            setName("focusPanel");
+            GridBagConstraints c = new GridBagConstraints();
+            c.insets = new Insets(4, 8, 4, 8);
+            c.anchor = GridBagConstraints.WEST;
+
+            code.setName("verifiedField");
+            code.setText("OK");
+            code.setInputVerifier(new InputVerifier() {
+                @Override
+                public boolean verify(JComponent input) {
+                    return "OK".equals(((JTextField) input).getText().trim());
+                }
+            });
+            JLabel codeLabel = new JLabel("Code (OK):");
+            codeLabel.setLabelFor(code);
+
+            NumberFormatter formatter = new NumberFormatter(
+                    new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.ROOT)));
+            formatter.setValueClass(Double.class);
+            formattedAmount = new JFormattedTextField(formatter);
+            formattedAmount.setName("formattedField");
+            formattedAmount.setColumns(10);
+            JLabel amountLabel = new JLabel("Amount:");
+            amountLabel.setLabelFor(formattedAmount);
+
+            JButton save = new JButton("Save focus");
+            save.setName("focusSaveButton");
+            save.addActionListener(new ActionListener() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    status.setText("Focus saved " + code.getText().trim() + " / " + formattedAmount.getText());
+                }
+            });
+
+            addRow(this, c, 0, codeLabel, code);
+            addRow(this, c, 1, amountLabel, formattedAmount);
+            c.gridx = 1;
+            c.gridy = 2;
+            add(save, c);
+        }
+    }
     /**
      * Fixtures for the deny list tests: a denied button beside a neighbour, a denied button under a visible glass
      * pane, a denied button under a cover label in a higher layer, and drag sources and targets for the drag deny

@@ -279,6 +279,12 @@ final class TextView {
             name = Selectors.textOf(c);
         }
         appendName(line, name);
+        FieldInfo.Info field = FieldInfo.find(c);
+        if (field != null && field.found()) {
+            line.append(" field=").append(field.selectorValue());
+        } else if (field != null && field.error != null) {
+            line.append(" fieldError=").append(quote(truncate(field.error, MAX_TEXT)));
+        }
         String title = TreeInfo.borderTitle(c);
         if (title != null) {
             line.append(" title=").append(quote(truncate(title, MAX_TEXT)));

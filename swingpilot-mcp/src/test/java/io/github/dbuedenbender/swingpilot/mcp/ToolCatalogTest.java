@@ -381,7 +381,7 @@ class ToolCatalogTest {
     @Test
     void theInstructionsExplainEverySelectorKind() {
         String text = SwingPilotMcpServer.instructions();
-        for (String kind : new String[]{"name=", "JButton", "text=", "text*=", "label=", "tooltip=", "title=",
+        for (String kind : new String[]{"name=", "JButton", "text=", "text*=", "label=", "field=", "tooltip=", "title=",
                 "accessible=", "ref=", "uid=", "within=", "nth="}) {
             assertTrue(text.contains(kind), kind);
         }

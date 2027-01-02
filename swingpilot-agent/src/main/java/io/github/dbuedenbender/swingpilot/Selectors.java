@@ -42,7 +42,8 @@ import javax.swing.text.JTextComponent;
  * <p>Selectors: {@code name=<getName()>}, {@code text=<label>} (exact) and {@code text*=<part>}, {@code
  * accessible=} / {@code accessible*=} (accessible name, description or role), {@code label=} / {@code label*=}
  * (the component a JLabel is {@code labelFor}, else the one it stands next to, see {@link InferredLabel}),
- * {@code ref=<path>} as returned by the endpoint, and a type
+ * {@code field=<field>} / {@code field=<Class>.<field>} (the Java field of the application that holds the
+ * component, see {@link FieldInfo}), {@code ref=<path>} as returned by the endpoint, and a type
  * name: simple ({@code JButton}) or fully qualified, matching the class and its superclasses. A bare word that
  * starts with a lower-case letter and has no dot is a name, so {@code saveButton} means {@code name=saveButton}.
  * There are no CSS selectors. Captions written as HTML also match by the text the user sees ({@link VisibleText}).
@@ -137,7 +138,7 @@ final class Selectors {
         }
         String s = selector.trim();
         for (String prefix : new String[]{"name=", "text=", "text*=", "accessible=", "accessible*=",
-                "label=", "label*=", "tooltip=", "tooltip*=", "title=", "title*=", "ref=", "uid=", "type="}) {
+                "label=", "label*=", "field=", "tooltip=", "tooltip*=", "title=", "title*=", "ref=", "uid=", "type="}) {
             if (s.startsWith(prefix)) {
                 return s;
             }
@@ -149,7 +150,7 @@ final class Selectors {
             return "type=" + s;
         }
         throw new SwingPilotException(400, Codes.INVALID_SELECTOR, "Selector '" + selector + "' is not valid. Use "
-                + "name=, text=, text*=, tooltip=, title=, accessible=, label=, ref= or a type name such as JButton; there are no "
+                + "name=, text=, text*=, tooltip=, title=, accessible=, label=, field=, ref= or a type name such as JButton; there are no "
                 + "CSS selectors.");
     }
 
@@ -261,6 +262,8 @@ final class Selectors {
                     }
                 }
                 return hasLabel(root(c), c, value, contains);
+            case "field":
+                return FieldInfo.matches(c, value);
             default:
                 throw new SwingPilotException(400, Codes.INVALID_SELECTOR, "Unknown selector kind '" + kind + "'");
         }
