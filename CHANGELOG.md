@@ -68,6 +68,15 @@
 
 ### New
 
+- New `swing_hot_reload` tool (`hotReload` write operation, `POST /exec?op=hotReload&classes=...`) applies compiled
+  classes from `swingpilot.hotreloadFolders` to the running application through `Instrumentation.redefineClasses`
+  in one step. It compares each class with its recorded state, returns the changed classes and their changed
+  methods, applies all changed method bodies together, and rejects the whole batch before anything is applied when
+  any class has a structural change (a standard JVM class redefinition cannot add or remove methods or fields),
+  with a clear reason, `details.applied=false` and `details.executed=false`. No changed class reports `unchanged`;
+  permission, read-only, deny-list and class-folder checks apply, and every attempt is written to the audit log.
+  The hot reload contract tests run on Java 7, 8 and 21 against the demo and verify that a changed button action
+  works without a restart, keeps entered state and that a rejected batch changes no class.
 - Hot reload now records the loaded application class files in the background when the agent starts and detects
   rebuilt classes by method with a dependency-free Java 7 class file reader. Rebuilds without code changes
   report no changed class even with different line numbers, constant pool order or `ldc`/`ldc_w` widths;

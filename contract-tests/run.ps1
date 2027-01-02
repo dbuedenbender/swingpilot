@@ -1,15 +1,18 @@
 # Runs the contract tests on Windows: builds the jars, starts the demo twice on a Java 7 runtime with the agent
 # (one instance with token=auto and a deny list, one read-only with token=none), runs the contract tests from JDK 11 against
 # them, replays examples/plans and stops the demos again. Needs a desktop session (the demos open windows).
-# With -Java21Home or JAVA21_HOME set, an additional demo runs on Java 21 and replays examples/plans/demo-drag.json too.
+# With -Java8Home/-Java21Home (or JAVA8_HOME/JAVA21_HOME) set, additional demos run on Java 8 and Java 21,
+# test hot reload there too, and Java 21 replays examples/plans/demo-drag.json.
 #
 #   $env:JAVA_HOME = 'C:\path\to\jdk-11'
 #   contract-tests\run.ps1 -Java7Home 'C:\path\to\jdk1.7'
 param(
     [string]$Java7Home = $env:JAVA7_HOME,
+    [string]$Java8Home = $env:JAVA8_HOME,
     [string]$Java21Home = $env:JAVA21_HOME,
     [int]$Port = 18766,
     [int]$ReadOnlyPort = 18767,
+    [int]$Java8Port = 18770,
     [int]$Java21Port = 18769,
     [switch]$SkipBuild
 )
@@ -27,6 +30,8 @@ if (-not $env:JAVA_HOME) {
 }
 $java7 = Join-Path $Java7Home "bin\java.exe"
 $java11 = Join-Path $env:JAVA_HOME "bin\java.exe"
+$java8 = $null
+if ($Java8Home) { $java8 = Join-Path $Java8Home "bin\java.exe" }
 $java21 = $null
 if ($Java21Home) { $java21 = Join-Path $Java21Home "bin\java.exe" }
 $mvnw = Join-Path $root "mvnw.cmd"
@@ -41,22 +46,30 @@ if (-not $SkipBuild) {
 }
 
 $tokenDir = Join-Path ([IO.Path]::GetTempPath()) ("swingpilot-contract-" + [Guid]::NewGuid().ToString("N"))
-New-Item -ItemType Directory -Force $tokenDir | Out-Null
+$hotReload7 = Join-Path $tokenDir "classes7"
+$hotReload8 = Join-Path $tokenDir "classes8"
+$hotReload21 = Join-Path $tokenDir "classes21"
+New-Item -ItemType Directory -Force $hotReload7, $hotReload8, $hotReload21 | Out-Null
 $demos = @()
 $failed = $false
 try {
     $demos += Start-Process -FilePath $java7 -WorkingDirectory $root -PassThru -ArgumentList @(
         "-Dswingpilot.tokenDir=`"$tokenDir`"", "-Dswingpilot.deny=text=Exit,postButton,shieldButton,glassButton,layerButton,deniedDragSource,deniedDragTarget",
-        "-javaagent:`"$agent`"=port=$Port,token=auto", "-jar", "`"$demo`"")
+        "-javaagent:`"$agent`"=port=$Port,token=auto,hotreload=true,hotreloadFolders=`"$hotReload7`"", "-jar", "`"$demo`"")
     $demos += Start-Process -FilePath $java7 -WorkingDirectory $root -PassThru -ArgumentList @(
         "-javaagent:`"$agent`"=port=$ReadOnlyPort,token=none,readonly=true", "-jar", "`"$demo`"")
+    if ($java8) {
+        $demos += Start-Process -FilePath $java8 -WorkingDirectory $root -PassThru -ArgumentList @(
+            "-javaagent:`"$agent`"=port=$Java8Port,token=none,hotreload=true,hotreloadFolders=`"$hotReload8`"", "-jar", "`"$demo`"")
+    }
     if ($java21) {
         $demos += Start-Process -FilePath $java21 -WorkingDirectory $root -PassThru -ArgumentList @(
-            "-javaagent:`"$agent`"=port=$Java21Port,token=none", "-jar", "`"$demo`"")
+            "-javaagent:`"$agent`"=port=$Java21Port,token=none,hotreload=true,hotreloadFolders=`"$hotReload21`"", "-jar", "`"$demo`"")
     }
 
     # up means: the endpoint answers at all (the main one with 401 until a token is sent)
     $healthPorts = @($Port, $ReadOnlyPort)
+    if ($java8) { $healthPorts += $Java8Port }
     if ($java21) { $healthPorts += $Java21Port }
     foreach ($p in $healthPorts) {
         $deadline = (Get-Date).AddSeconds(30)
@@ -72,10 +85,19 @@ try {
         }
     }
 
+    $hotReloadArgs = @(
+        "-Dcontract.hotReloadUrl7=http://127.0.0.1:$Port", "-Dcontract.hotReloadFolder7=$hotReload7"
+    )
+    if ($java8) {
+        $hotReloadArgs += "-Dcontract.hotReloadUrl8=http://127.0.0.1:$Java8Port", "-Dcontract.hotReloadFolder8=$hotReload8"
+    }
+    if ($java21) {
+        $hotReloadArgs += "-Dcontract.hotReloadUrl21=http://127.0.0.1:$Java21Port", "-Dcontract.hotReloadFolder21=$hotReload21"
+    }
     & $mvnw -B -pl contract-tests -am verify "-Dtest=*ContractTest" "-Dsurefire.failIfNoSpecifiedTests=false" `
         "-Dcontract.skip=false" `
         "-Dcontract.url=http://127.0.0.1:$Port" "-Dcontract.readonlyUrl=http://127.0.0.1:$ReadOnlyPort" `
-        "-Dcontract.tokenDir=$tokenDir"
+        "-Dcontract.tokenDir=$tokenDir" @hotReloadArgs
     if ($LASTEXITCODE -ne 0) { $failed = $true }
 
     $env:SWINGPILOT_TOKEN_DIR = $tokenDir

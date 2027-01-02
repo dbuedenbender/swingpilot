@@ -74,6 +74,8 @@ instructions.
   reach the control.
 - Record a workflow with `swing_record_start` / `swing_record_stop` and replay it with `swing_replay` or
   `java -jar swingpilot.jar --replay plan.json`.
+- With `swingpilot.hotreload=true`, compile changed classes and call `swing_hot_reload` with their names to apply
+  changed method bodies without restarting; structural changes are rejected before anything is applied.
 
 ## Troubleshooting
 

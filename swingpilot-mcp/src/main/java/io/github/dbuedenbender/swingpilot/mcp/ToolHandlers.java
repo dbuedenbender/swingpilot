@@ -117,6 +117,25 @@ final class ToolHandlers {
                 : EndpointClient.post("/exec", args, base));
     }
 
+    static Map<String, Object> hotReload(Map<String, Object> a, String base) throws Exception {
+        Map<String, Object> args = new LinkedHashMap<>(a);
+        Object classes = args.get("classes");
+        if (classes instanceof Collection) {
+            StringBuilder joined = new StringBuilder();
+            for (Object item : (Collection<?>) classes) {
+                if (item == null) {
+                    continue;
+                }
+                if (joined.length() > 0) {
+                    joined.append(',');
+                }
+                joined.append(item);
+            }
+            args.put("classes", joined.toString());
+        }
+        return exec("hotReload", args, base);
+    }
+
     static Map<String, Object> selection(Map<String, Object> a, String base) throws Exception {
         return TableTools.selection(a, base);
     }

@@ -64,9 +64,10 @@ reload is enabled; with `hotreload=false` the answer is `HOTRELOAD_DISABLED`. An
 switch on by itself: attaching only forwards explicit operator settings, and the default read-only attach rejects
 hot reload anyway.
 
-Every reload attempt writes a `reload` entry to the audit log with outcome `applied` or `rejected`, the class
-names and, when rejected, the error code. Enabling hot reload allows code from the configured folders to run
-inside the application JVM; see [SECURITY.md](../SECURITY.md) for the risk and keep it off outside development.
+Every reload attempt writes a `reload` entry to the audit log with outcome `applied`, `unchanged` or `rejected`,
+the class names and, when rejected, the error code. Enabling hot reload allows code from the configured folders
+to run inside the application JVM; see [SECURITY.md](../SECURITY.md) for the risk and keep it off outside
+development.
 
 ### Changed class detection
 
@@ -90,6 +91,36 @@ class is reported as:
 
 Each result also carries a readable `message` for the agent. Applied classes update the recorded state, so the
 same class is not reported as changed again until it is rebuilt.
+
+### Applying changed classes
+
+`swing_hot_reload` (`hotReload` write operation, `POST /exec?op=hotReload&classes=com.example.First,com.example.Second`)
+applies compiled classes from the configured class folders to the running application without a restart. The
+agent manifest declares class redefinition (`Can-Redefine-Classes: true`) and keeps the `Instrumentation`
+instance. The operation compares every requested class with its recorded state first:
+
+- All changed method bodies are applied in one `redefineClasses` call, so either every changed class is updated
+  or none is. Classes without changes are not passed to `redefineClasses`; when no class changed the answer is
+  `outcome: "unchanged"` and nothing is applied.
+- If any requested class has a structural change (added or removed methods or fields, changed modifiers,
+  constants, class header or interfaces, or a new lambda), the whole batch is rejected before anything is applied
+  with `409 HOTRELOAD_REJECTED`. The message names the class and the structural differences, and `details`
+  carries `applied: false`, `executed: false`, `reason: "structuralChange"`, `changedMethods`,
+  `structuralChanges` and the per-class `changes`. A standard JVM class redefinition cannot apply structural
+  changes; restart the application for those.
+- A missing original class file or a malformed class file is also rejected before anything is applied, with
+  `applied: false` and `executed: false`.
+- On success the answer carries `outcome: "applied"`, `applied: true`, the requested `classes`, the `changed` and
+  `unchanged` class names, `changedMethods` (each with `className`, `name`, `descriptor` and `display`), the
+  per-class `changes` and a readable `message`. The recorded state is updated to the applied bytes.
+- The permission (`HOTRELOAD_DISABLED`, `READ_ONLY`), deny list (`NODE_DENIED`) and configured class folders
+  (`HOTRELOAD_REJECTED`) are enforced as described above, and the attempt is written to the audit log. The MCP
+  tool `swing_hot_reload` accepts `classes` as an array or a comma-separated string; SwingPilot itself does not
+  compile, so compile the changed source first (for example with `mvn compile`).
+
+The contract tests exercise the full path on Java 7, 8 and 21: a changed button action works without a restart,
+entered field values and the open window are kept, a structural change is rejected without changing the class,
+and a mixed batch with a valid method change and a structural change applies neither.
 
 ## Spring context discovery
 
@@ -206,7 +237,7 @@ when a visible field has two possible labels.
 selector, window, drag source and target, action, and the bean or class name for screen opens, plus an error line
 with the stable code. Screen opens also write a `screen` line with outcome `opened` (source, bean or class name,
 `created`, window `uid`) or `rejected` (source, bean or class name, error code). Hot reload writes a `reload` line
-with outcome `applied` or `rejected`, the class names and the error code when rejected. Tokens, request bodies,
+with outcome `applied`, `unchanged` or `rejected`, the class names and the error code when rejected. Tokens, request bodies,
 text field contents, the data transferred by a drag, dropped file lists and drop contents are never written.
 
 ## Attaching

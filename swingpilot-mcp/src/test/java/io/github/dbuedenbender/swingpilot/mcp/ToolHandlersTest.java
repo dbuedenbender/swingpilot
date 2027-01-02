@@ -163,6 +163,22 @@ class ToolHandlersTest {
     }
 
     @Test
+    void hotReloadToolPostsClassesAsACommaSeparatedList() throws Exception {
+        try (StubEndpoint stub = new StubEndpoint()) {
+            stub.action(200, "{\"outcome\":\"applied\",\"changed\":[\"a.B\"],\"changedMethods\":[]}");
+            Map<String, Object> array = ToolCatalog.invoke("swing_hot_reload",
+                    Map.of("classes", List.of("a.B", "c.D")), stub.base());
+            assertFalse(Boolean.TRUE.equals(array.get("isError")), Results.textOf(array));
+            assertEquals(1, stub.posts.size());
+            assertTrue(stub.posts.get(0).contains("op=hotReload"), stub.posts.get(0));
+            assertTrue(stub.posts.get(0).contains("classes=a.B,c.D"), stub.posts.get(0));
+
+            ToolCatalog.invoke("swing_hot_reload", Map.of("classes", "a.B"), stub.base());
+            assertTrue(stub.posts.get(1).contains("classes=a.B"), stub.posts.get(1));
+        }
+    }
+
+    @Test
     void selectorAndPickHelpersKeepOnlyPresentArguments() {
         Map<String, Object> source = Map.of("selector", "#x", "within", "#p", "nth", 2, "extra", "v");
         Map<String, Object> selected = ToolHandlers.withSelector(source, "extra", "missing");

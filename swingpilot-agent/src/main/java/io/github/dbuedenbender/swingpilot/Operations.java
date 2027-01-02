@@ -306,6 +306,12 @@ final class Operations {
                 return OpenScreen.open(p.get("bean"), className, maxDepth, maxObjects);
             }
         });
+        write("hotReload", new Handler() {
+            @Override
+            public Map<String, Object> apply(Map<String, String> p) {
+                return HotReload.applyChanges(HotReload.parseClassList(p.get("classes")));
+            }
+        });
     }
 
     private interface ComponentAction {

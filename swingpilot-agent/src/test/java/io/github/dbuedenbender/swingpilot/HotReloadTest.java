@@ -354,6 +354,196 @@ public class HotReloadTest {
     }
 
     @Test
+    public void applyChangesAppliesOnlyChangedMethodBodiesAndReturnsClassesAndMethods() throws Exception {
+        Path folder = temp.newFolder("apply").toPath();
+        byte[] baseline = valueClass("example.Apply", 1);
+        writeClass(folder, "example.Apply", valueClass("example.Apply", 2));
+        writeClass(folder, "example.Unchanged", valueClass("example.Unchanged", 1));
+        ClassSnapshots.record("example.Apply", baseline);
+        ClassSnapshots.record("example.Unchanged", valueClass("example.Unchanged", 1));
+        allow(folder);
+        final AtomicReference<Map<String, byte[]>> seen = new AtomicReference<Map<String, byte[]>>();
+        Map<String, Object> result = HotReload.applyChanges(
+                classes("example.Apply", "example.Unchanged"), new HotReload.Redefiner() {
+                    @Override
+                    public void redefine(Map<String, byte[]> bytes) {
+                        seen.set(bytes);
+                    }
+                });
+        assertEquals("applied", result.get("outcome"));
+        assertEquals(Boolean.TRUE, result.get("applied"));
+        assertEquals(classes("example.Apply", "example.Unchanged"), result.get("classes"));
+        assertEquals(classes("example.Apply"), result.get("changed"));
+        assertEquals(classes("example.Unchanged"), result.get("unchanged"));
+        assertEquals(1, ((Number) result.get("changedCount")).intValue());
+        assertEquals(2, ((Number) result.get("checkedCount")).intValue());
+        assertEquals(Boolean.TRUE, result.get("anyChanged"));
+        List<?> methods = (List<?>) result.get("changedMethods");
+        assertEquals(1, methods.size());
+        Map<?, ?> method = (Map<?, ?>) methods.get(0);
+        assertEquals("example.Apply", method.get("className"));
+        assertEquals("value", method.get("name"));
+        assertEquals("()I", method.get("descriptor"));
+        assertEquals("value()I", method.get("display"));
+        Map<?, ?> change = (Map<?, ?>) ((List<?>) result.get("changes")).get(0);
+        assertEquals("example.Apply", change.get("className"));
+        assertEquals("methodBodyChanged", change.get("status"));
+        assertNotNull(seen.get());
+        assertEquals(1, seen.get().size());
+        assertArrayEquals(valueClass("example.Apply", 2), seen.get().get("example.Apply"));
+        assertArrayEquals(valueClass("example.Apply", 2), ClassSnapshots.recorded("example.Apply"));
+        assertArrayEquals(valueClass("example.Unchanged", 1), ClassSnapshots.recorded("example.Unchanged"));
+    }
+
+    @Test
+    public void applyChangesRejectsStructuralChangesBeforeAnythingIsApplied() throws Exception {
+        Path folder = temp.newFolder("apply-structural").toPath();
+        byte[] baseline = valueClass("example.Structural", 1);
+        TestClassFiles.Builder changed = TestClassFiles.builder("example.Structural");
+        changed.field("count", "I", TestClassFiles.ACC_PRIVATE);
+        TestClassFiles.Code method = changed.code();
+        method.iconst(2);
+        method.ireturn();
+        changed.method("value", "()I", TestClassFiles.ACC_PUBLIC, method);
+        byte[] structural = changed.build();
+        writeClass(folder, "example.Structural", structural);
+        byte[] otherBaseline = valueClass("example.Other", 1);
+        writeClass(folder, "example.Other", valueClass("example.Other", 2));
+        ClassSnapshots.record("example.Structural", baseline);
+        ClassSnapshots.record("example.Other", otherBaseline);
+        allow(folder);
+        final boolean[] called = {false};
+        try {
+            HotReload.applyChanges(classes("example.Structural", "example.Other"), new HotReload.Redefiner() {
+                @Override
+                public void redefine(Map<String, byte[]> bytes) {
+                    called[0] = true;
+                }
+            });
+            fail("structural changes must reject the whole batch");
+        } catch (SwingPilotException e) {
+            assertEquals(409, e.status);
+            assertEquals(Codes.HOTRELOAD_REJECTED, e.code);
+            assertTrue(e.getMessage(), e.getMessage().contains("structural"));
+            assertTrue(e.getMessage(), e.getMessage().contains("added field count:I"));
+            assertTrue(e.getMessage(), e.getMessage().contains("no class was changed"));
+            assertNotNull(e.details);
+            assertEquals(Boolean.FALSE, e.details.get("applied"));
+            assertEquals(Boolean.FALSE, e.details.get("executed"));
+            assertEquals("structuralChange", e.details.get("reason"));
+            assertEquals(classes("example.Structural", "example.Other"), e.details.get("classes"));
+            assertEquals(classes("example.Structural", "example.Other"), e.details.get("changed"));
+            assertTrue(((List<?>) e.details.get("changedMethods")).size() == 2);
+            assertTrue(((List<?>) e.details.get("structuralChanges")).size() == 1);
+        }
+        assertFalse("no redefinition may run when one class has a structural change", called[0]);
+        assertArrayEquals(baseline, ClassSnapshots.recorded("example.Structural"));
+        assertArrayEquals(otherBaseline, ClassSnapshots.recorded("example.Other"));
+    }
+
+    @Test
+    public void applyChangesReportsNoChangesWithoutCallingTheRedefiner() throws Exception {
+        Path folder = temp.newFolder("apply-unchanged").toPath();
+        byte[] baseline = valueClass("example.Same", 1);
+        writeClass(folder, "example.Same", baseline);
+        ClassSnapshots.record("example.Same", baseline);
+        allow(folder);
+        final boolean[] called = {false};
+        Map<String, Object> result = HotReload.applyChanges(classes("example.Same"), new HotReload.Redefiner() {
+            @Override
+            public void redefine(Map<String, byte[]> bytes) {
+                called[0] = true;
+            }
+        });
+        assertEquals("unchanged", result.get("outcome"));
+        assertEquals(Boolean.FALSE, result.get("applied"));
+        assertEquals(Boolean.FALSE, result.get("anyChanged"));
+        assertEquals(classes("example.Same"), result.get("unchanged"));
+        assertTrue(((List<?>) result.get("changed")).isEmpty());
+        assertTrue(((List<?>) result.get("changedMethods")).isEmpty());
+        assertFalse(called[0]);
+    }
+
+    @Test
+    public void applyChangesRejectsMissingOriginalMalformedFilesPermissionAndDenyList() throws Exception {
+        Path folder = temp.newFolder("apply-errors").toPath();
+        byte[] baseline = valueClass("example.ApplyError", 1);
+        writeClass(folder, "example.ApplyError", baseline);
+        try {
+            HotReload.applyChanges(classes("example.ApplyError"));
+            fail("permission is required");
+        } catch (SwingPilotException e) {
+            assertEquals(Codes.HOTRELOAD_DISABLED, e.code);
+        }
+        allow(folder);
+        try {
+            HotReload.applyChanges(classes("example.ApplyError"));
+            fail("missing original state must be rejected");
+        } catch (SwingPilotException e) {
+            assertEquals(Codes.HOTRELOAD_REJECTED, e.code);
+            assertTrue(e.getMessage(), e.getMessage().contains("no recorded state"));
+            assertEquals(Boolean.FALSE, e.details.get("applied"));
+            assertEquals(Boolean.FALSE, e.details.get("executed"));
+            assertEquals("noOriginalState", e.details.get("reason"));
+        }
+        ClassSnapshots.record("example.ApplyError", baseline);
+        writeClass(folder, "example.ApplyError", new byte[]{1, 2, 3});
+        try {
+            HotReload.applyChanges(classes("example.ApplyError"));
+            fail("malformed class file must be rejected");
+        } catch (SwingPilotException e) {
+            assertEquals(Codes.HOTRELOAD_REJECTED, e.code);
+            assertTrue(e.getMessage(), e.getMessage().contains("could not be compared"));
+            assertEquals(Boolean.FALSE, e.details.get("applied"));
+            assertEquals("invalidClassFile", e.details.get("reason"));
+        }
+        writeClass(folder, "example.ApplyError", valueClass("example.ApplyError", 2));
+        DenyList.setDenyPatterns(Collections.singletonList("class=example.ApplyError"));
+        try {
+            HotReload.applyChanges(classes("example.ApplyError"));
+            fail("denied class must be rejected");
+        } catch (SwingPilotException e) {
+            assertEquals(Codes.NODE_DENIED, e.code);
+        }
+        DenyList.setDenyPatterns(Collections.<String>emptyList());
+        Policy.setReadOnly(true);
+        try {
+            HotReload.applyChanges(classes("example.ApplyError"));
+            fail("read-only mode must reject the apply");
+        } catch (SwingPilotException e) {
+            assertEquals(Codes.READ_ONLY, e.code);
+        }
+        Policy.setReadOnly(false);
+        try {
+            HotReload.applyChanges(Collections.<String>emptyList());
+            fail("empty class list must be rejected");
+        } catch (SwingPilotException e) {
+            assertEquals(Codes.INVALID_VALUE, e.code);
+        }
+    }
+
+    @Test
+    public void applyChangesWithoutInstrumentationRejectsWithoutUpdatingTheSnapshot() throws Exception {
+        Path folder = temp.newFolder("apply-no-agent").toPath();
+        byte[] baseline = valueClass("example.NoAgent", 1);
+        writeClass(folder, "example.NoAgent", valueClass("example.NoAgent", 2));
+        ClassSnapshots.record("example.NoAgent", baseline);
+        allow(folder);
+        try {
+            HotReload.applyChanges(classes("example.NoAgent"));
+            fail("without Instrumentation the class cannot be redefined");
+        } catch (SwingPilotException e) {
+            assertEquals(409, e.status);
+            assertEquals(Codes.HOTRELOAD_REJECTED, e.code);
+            assertTrue(e.getMessage(), e.getMessage().contains("Java agent") || e.getMessage().contains("manifest"));
+            assertEquals(Boolean.FALSE, e.details.get("applied"));
+            assertEquals(Boolean.FALSE, e.details.get("executed"));
+        }
+        assertArrayEquals(baseline, ClassSnapshots.recorded("example.NoAgent"));
+        assertEquals(classes("example.A", "example.B"), HotReload.parseClassList(" example.A , example.B, "));
+    }
+
+    @Test
     public void detectChangesDistinguishesUnchangedMethodBodyAndStructure() throws Exception {
         Path folder = temp.newFolder("detect").toPath();
         TestClassFiles.Builder baseline = TestClassFiles.builder("example.Detect");

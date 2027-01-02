@@ -61,7 +61,11 @@
   classes only from `swingpilot.hotreloadFolders`, writes `reload` audit entries with class names, and is shown
   as `hotreload`/`hotreloadFolders` in `swing_health` and at startup; it snapshots loaded classes in the
   background and detects rebuilt classes by method, ignoring line numbers and constant pool order and marking
-  added/removed methods, fields and lambdas as structural changes. An MCP client cannot enable it alone.
+  added/removed methods, fields and lambdas as structural changes. `swing_hot_reload` (standard, `hotReload`
+  write operation) applies all changed method bodies in one `redefineClasses` step, returns changed classes and
+  `changedMethods`, reports `unchanged` when nothing changed, and rejects structural changes for the whole batch
+  before applying anything with `HOTRELOAD_REJECTED`, `applied=false`, `executed=false` and a reason. An MCP
+  client cannot enable hot reload alone.
 
 ## First call
 

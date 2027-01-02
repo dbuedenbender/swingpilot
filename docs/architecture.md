@@ -47,7 +47,7 @@ Subpackages would force public classes and widen the API.
 ## MCP layers
 
 - `SwingPilotMcpServer` – stdio JSON-RPC, lifecycle, read/write scheduling, cancellation.
-- `ToolCatalog` — 46 tool definitions, profiles and annotations.
+- `ToolCatalog` - 47 tool definitions, profiles and annotations.
 - `ToolHandlers` – composite tools (wait, screenshot, batch, retry, menus); read operations go through `/exec`.
 - `ToolSchemas` / `ToolPolicy` – schema helpers and dangerous/path policy.
 - `Recorder` / `NodeAssert` / `Replayer` / `ReplayCli` / `Plan` – recording, assertions, replay and CLI.

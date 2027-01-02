@@ -95,8 +95,9 @@ own code instead, see [Connect your own application](docs/getting-started.md#con
 - Closing windows and file access outside the working directory are off by default.
 - Hot reload has its own permission (`swingpilot.hotreload`, off by default and rejected in read-only mode) and
   only loads classes from the configured class folders (`swingpilot.hotreloadFolders`). It snapshots loaded
-  classes in the background and detects real changes by method, ignoring line numbers and constant pool order
-  and reporting new methods, fields or lambdas as structural changes.
+  classes in the background, detects real changes by method (ignoring line numbers and constant pool order) and
+  `swing_hot_reload` applies changed method bodies in one step or rejects new methods, fields or lambdas as
+  structural changes before anything is applied.
 - An invalid switch or deny pattern keeps the endpoint from starting. Your application starts anyway.
 - When an action answers `pending`, `EDT_TIMEOUT` or an unknown result, do not repeat it blindly; see
   [When an action does not simply answer done](docs/actions.md#when-an-action-does-not-simply-answer-done).

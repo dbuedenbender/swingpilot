@@ -47,6 +47,15 @@ created or initialised. It returns `status`, `created`/`reused`, `source`, `bean
 `uid`) and the window `uid` at the top level. The direct endpoint is `POST /screen/open`; see
 [Opening screens](actions.md#opening-screens).
 
+`hotReload` (write operation) applies compiled classes listed in `classes` (comma separated binary class names)
+from `swingpilot.hotreloadFolders` through class redefinition. It returns `applied` or `unchanged`, the changed
+classes and their `changedMethods`; when any class has a structural change or cannot be compared, the whole batch
+is rejected with `409 HOTRELOAD_REJECTED` before anything is applied, with `details.applied=false`,
+`details.executed=false`, `details.reason` and the structural differences. `details.executed=false` also applies
+when redefinition fails or the Java agent is missing, so repeating a rejected request is safe. Requires
+`swingpilot.hotreload=true`, is rejected in read-only mode with `READ_ONLY`, honours `class=` deny patterns and
+writes a `reload` audit entry. See [Applying changed classes](configuration.md#applying-changed-classes).
+
 ## Actions
 
 Direct endpoints are aliases of `/exec`. They exist for clients that do not want to build an operation `op`:
@@ -62,6 +71,7 @@ Direct endpoints are aliases of `/exec`. They exist for clients that do not want
 /exec?op=window&action=accept
 /exec?op=openScreen&bean=customerFrame
 /exec?op=openScreen&className=example.CustomerPanel
+POST /exec?op=hotReload&classes=example.CustomerPanel,example.CustomerPanel$1
 ```
 
 `POST /screen/open` is the direct alias of the `openScreen` write operation; both need POST and are rejected in

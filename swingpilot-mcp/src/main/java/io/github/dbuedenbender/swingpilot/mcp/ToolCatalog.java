@@ -483,7 +483,8 @@ final class ToolCatalog {
                 + "drag, hover, setText, type, pressKey, hotkey, select, value, check, expand, focus, selectRows, clearSelection, "
                 + "robotClick, robotDrag, tableCell, tableRows, tableClick, tableLookup, tableSelect, tableEdit, "
                 + "tableSort, tableScroll, tree, tab, "
-                + "menu, contextMenu, contextMenuItem, window, actionStatus, idle, springContext, springBeans, openScreen.",
+                + "menu, contextMenu, contextMenuItem, window, actionStatus, idle, springContext, springBeans, "
+                + "openScreen, hotReload.",
                 props("op", "string", "Operation name", "args", "object", "Operation arguments"), "op"));
         t.add(tool("swing_spring_beans", Profile.STANDARD, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/spring/beans",
@@ -499,6 +500,15 @@ final class ToolCatalog {
                 + "returns window uid.",
                 props("bean", "string", "Spring bean name",
                         "className", "string", "Class name (no-arg ctor)")));
+        Map<String, Object> hotReload = new LinkedHashMap<>();
+        hotReload.put("classes", Map.of("type", List.of("string", "array"),
+                "items", Map.of("type", "string"),
+                "description", "Class names in hotreloadFolders (array or comma separated)"));
+        t.add(tool("swing_hot_reload", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
+                (a, base) -> ToolHandlers.hotReload(a, base),
+                "Reload compiled classes from hotreloadFolders: applies changed method bodies in one step or rejects "
+                + "structural changes; needs hotreload=true.",
+                hotReload, "classes"));
 
         t.add(tool("swing_batch", Profile.CORE, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> ToolHandlers.batch(a),
