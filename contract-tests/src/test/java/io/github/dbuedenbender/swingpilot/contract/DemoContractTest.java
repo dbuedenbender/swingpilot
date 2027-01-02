@@ -80,6 +80,22 @@ class DemoContractTest {
     }
 
     @Test
+    void springBeansWithoutSpringAnswersClearly() throws Exception {
+        for (String path : new String[]{"/exec?op=springBeans", "/spring/beans"}) {
+            Map<?, ?> body = (Map<?, ?>) t.read(path);
+            assertEquals(false, body.get("found"), path + ": " + body);
+            assertEquals(false, body.get("springPresent"), path + ": " + body);
+            assertEquals(false, body.get("readable"), path + ": " + body);
+            assertEquals(0L, ((Number) body.get("total")).longValue());
+            assertTrue(String.valueOf(body.get("message")).contains("No Spring"), body.toString());
+            assertFalse(body.containsKey("error"), path + ": " + body);
+            assertTrue(((List<?>) body.get("windows")).isEmpty());
+            assertTrue(((List<?>) body.get("panels")).isEmpty());
+            assertTrue(((List<?>) body.get("beans")).isEmpty());
+        }
+    }
+
+    @Test
     void viewTreeAndNodeAgreeOnRefs() throws Exception {
         String view = Json.write(t.read("/view?window=" + q("title:SwingPilot Demo")));
         assertTrue(view.contains("\"name\":\"saveButton\""), view);

@@ -65,7 +65,7 @@ class ToolCatalogTest {
             assertEquals(e.kind == Kind.READ, annotations.get("readOnlyHint"), e.name);
             assertEquals(false, annotations.get("openWorldHint"));
         }
-        assertEquals(44, ToolCatalog.entries().size(), "tool count changed; update README and the profiles");
+        assertEquals(45, ToolCatalog.entries().size(), "tool count changed; update README and the profiles");
     }
 
     @Test
@@ -74,6 +74,9 @@ class ToolCatalogTest {
         assertEquals(true, health.get("readOnlyHint"));
         assertEquals(false, health.get("destructiveHint"));
         assertEquals(true, annotations("swing_action_status").get("readOnlyHint"));
+        Map<?, ?> springBeans = annotations("swing_spring_beans");
+        assertEquals(true, springBeans.get("readOnlyHint"));
+        assertEquals(false, springBeans.get("destructiveHint"));
         Map<?, ?> replay = annotations("swing_replay");
         assertEquals(false, replay.get("readOnlyHint"));
         assertEquals(true, replay.get("destructiveHint"));
@@ -139,7 +142,7 @@ class ToolCatalogTest {
         assertTrue(names.containsAll(Set.of("swing_health", "swing_list_apps", "swing_connect_app", "swing_launch_app", "swing_stop_app", "swing_list_windows", "swing_wait_for_window", "swing_batch",
                 "swing_record_start", "swing_record_stop", "swing_replay", "swing_retry", "swing_get_view",
                 "swing_get_tree", "swing_get_node", "swing_find", "swing_screenshot", "swing_screenshot_diff",
-                "swing_assert", "swing_wait_for", "swing_drag")),
+                "swing_assert", "swing_wait_for", "swing_drag", "swing_spring_beans")),
                 "default profile is missing everyday tools: " + names);
     }
 
@@ -293,8 +296,8 @@ class ToolCatalogTest {
     @Test
     void theToolListStaysSmall() throws Exception {
         assertListAtMost(18_600, Profile.CORE);
-        assertListAtMost(36_200, Profile.STANDARD);
-        assertListAtMost(37_450, Profile.ALL);
+        assertListAtMost(36_950, Profile.STANDARD);
+        assertListAtMost(38_500, Profile.ALL);
     }
 
     private static void assertListAtMost(int limit, Profile profile) throws Exception {

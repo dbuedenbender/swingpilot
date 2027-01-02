@@ -55,6 +55,8 @@ final class StubEndpoint implements AutoCloseable {
     private final Deque<Answer> nodes = new ArrayDeque<>();
     /** Decoded form bodies of the POST requests received. */
     final List<String> posts = Collections.synchronizedList(new ArrayList<>());
+    /** Request URIs (path and query) of the GET requests received. */
+    final List<String> gets = Collections.synchronizedList(new ArrayList<>());
     volatile String health = "{\"status\":\"ok\"}";
 
     StubEndpoint() throws IOException {
@@ -108,10 +110,16 @@ final class StubEndpoint implements AutoCloseable {
             posts.add(URLDecoder.decode(body, StandardCharsets.UTF_8));
             answer = next(actions);
         } else if ("/health".equals(path)) {
+            gets.add(ex.getRequestURI().toString());
             answer = new Answer(200, health);
         } else if ("/operations".equals(path)) {
-            answer = new Answer(200, "{\"read\":[\"idle\",\"tableCell\",\"tableRows\"],\"write\":[]}");
+            gets.add(ex.getRequestURI().toString());
+            answer = new Answer(200, "{\"read\":[\"idle\",\"tableCell\",\"tableRows\",\"springBeans\"],\"write\":[]}");
+        } else if ("/spring/beans".equals(path)) {
+            gets.add(ex.getRequestURI().toString());
+            answer = next(nodes);
         } else {
+            gets.add(ex.getRequestURI().toString());
             answer = next(nodes);
         }
         if (answer != DROP) {

@@ -49,6 +49,7 @@ public final class SpringApp {
         contextA = null;
         contextB = null;
         root = null;
+        LazyService.created = 0;
     }
 
     public static final class Node {
@@ -113,6 +114,34 @@ public final class SpringApp {
         @Override
         public void actionPerformed(ActionEvent event) {
             // a real listener would use the Spring beans here
+        }
+    }
+
+    public static final class CustomerFrame extends JFrame {
+        private static final long serialVersionUID = 1L;
+
+        public CustomerFrame() {
+            super("Customer");
+            setSize(200, 120);
+        }
+    }
+
+    public static final class CustomerPanel extends JPanel {
+        private static final long serialVersionUID = 1L;
+
+        public CustomerPanel() {
+            setName("customerPanel");
+        }
+    }
+
+    public static final class CustomerService {
+    }
+
+    public static final class LazyService {
+        public static int created;
+
+        public LazyService() {
+            created++;
         }
     }
 

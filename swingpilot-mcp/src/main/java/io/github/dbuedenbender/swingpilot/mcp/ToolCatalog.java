@@ -487,8 +487,16 @@ final class ToolCatalog {
                 + "drag, hover, setText, type, pressKey, hotkey, select, value, check, expand, focus, selectRows, clearSelection, "
                 + "robotClick, robotDrag, tableCell, tableRows, tableClick, tableLookup, tableSelect, tableEdit, "
                 + "tableSort, tableScroll, tree, tab, "
-                + "menu, contextMenu, contextMenuItem, window, actionStatus, idle, springContext.",
+                + "menu, contextMenu, contextMenuItem, window, actionStatus, idle, springContext, springBeans.",
                 props("op", "string", "Operation name", "args", "object", "Operation arguments"), "op"));
+        t.add(tool("swing_spring_beans", Profile.STANDARD, Kind.READ, NOT_RECORDED,
+                (a, base) -> Results.text(EndpointClient.get("/spring/beans",
+                        ToolHandlers.pick(a, "filter", "limit", "includeSpring"), base)),
+                "List Spring beans (name, type, scope); windows and panels separate with open state; filter, limit, "
+                + "includeSpring; reads definitions only, no bean created, no property values.",
+                props("filter", "string", "Name or type filter",
+                        "limit", "integer", "Max beans (default 200, max 2000)",
+                        "includeSpring", "boolean", "Include Spring beans (default false)")));
 
         t.add(tool("swing_batch", Profile.CORE, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> ToolHandlers.batch(a),

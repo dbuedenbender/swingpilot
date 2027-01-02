@@ -15,12 +15,14 @@
  */
 package org.springframework.context.support;
 
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.ApplicationContext;
 
 /** Test-only stand-in for a concrete Spring context; see {@link ApplicationContext}. */
 public class GenericApplicationContext implements ApplicationContext {
 
     private final String id;
+    private final DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
     private volatile boolean active = true;
 
     public GenericApplicationContext(String id) {
@@ -35,6 +37,14 @@ public class GenericApplicationContext implements ApplicationContext {
     @Override
     public boolean isActive() {
         return active;
+    }
+
+    public String[] getBeanDefinitionNames() {
+        return beanFactory.getBeanDefinitionNames();
+    }
+
+    public DefaultListableBeanFactory getBeanFactory() {
+        return beanFactory;
     }
 
     public void close() {
