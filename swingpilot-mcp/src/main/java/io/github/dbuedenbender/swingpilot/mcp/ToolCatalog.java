@@ -506,10 +506,21 @@ final class ToolCatalog {
                 "description", "Class names in hotreloadFolders (array or comma separated)"));
         hotReload.put("mode", Map.of("type", "string",
                 "description", "Screen rebuild mode: automatic (default), never or all"));
+        hotReload.put("returnPlan", Map.of("type", "string",
+                "description", "Return plan path (returnPlan=true) to replay after a restart"));
+        hotReload.put("confirm", Map.of("type", "boolean",
+                "description", "Confirm restart; unsaved input is lost"));
+        hotReload.put("variables", Map.of("type", "object",
+                "description", "Values for ${name} placeholders in the return plan"));
+        hotReload.put("delayMs", Map.of("type", "integer",
+                "description", "Delay between return plan steps in ms"));
         t.add(tool("swing_hot_reload", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> ToolHandlers.hotReload(a, base),
                 "Reload compiled classes from hotreloadFolders: applies changed method bodies in one step or rejects "
-                + "structural changes; mode automatic/never/all rebuilds affected screens; needs hotreload=true.",
+                + "structural changes; mode automatic/never/all rebuilds affected screens; needs hotreload=true. "
+                + "For a structural change of an app started with swing_launch_app, restart is offered: pass "
+                + "returnPlan=<plan with returnPlan=true> and confirm=true (unsaved input is lost) to restart, wait "
+                + "until ready and replay it; stops at the first failure and reports the current screen.",
                 hotReload, "classes"));
 
         t.add(tool("swing_batch", Profile.CORE, Kind.WRITE, NOT_RECORDED,
@@ -520,11 +531,13 @@ final class ToolCatalog {
         t.add(tool("swing_record_start", Profile.STANDARD, Kind.LOCAL, NOT_RECORDED,
                 (a, base) -> Recorder.startRecording(a),
                 "Record mutating tools and passing asserts as plan.",
-                props("name", "string", "Plan name")));
+                props("name", "string", "Plan name",
+                        "returnPlan", "boolean", "Mark as a return plan (replay after restart)")));
         t.add(tool("swing_record_stop", Profile.STANDARD, Kind.LOCAL, NOT_RECORDED,
                 (a, base) -> Recorder.stopRecording(a),
                 "Stop recording; return or write plan JSON.",
-                props("file", "string", "Plan file (optional)", "name", "string", "Plan name override")));
+                props("file", "string", "Plan file (optional)", "name", "string", "Plan name override",
+                        "returnPlan", "boolean", "Mark as a return plan (replay after restart)")));
         t.add(tool("swing_replay", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> Replayer.replay(a),
                 "Replay recorded plan; report steps; stops at first failure.",

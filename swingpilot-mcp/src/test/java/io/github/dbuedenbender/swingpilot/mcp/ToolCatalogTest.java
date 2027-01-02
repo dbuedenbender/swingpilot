@@ -303,8 +303,8 @@ class ToolCatalogTest {
     @Test
     void theToolListStaysSmall() throws Exception {
         assertListAtMost(18_600, Profile.CORE);
-        assertListAtMost(36_950, Profile.STANDARD);
-        assertListAtMost(38_500, Profile.ALL);
+        assertListAtMost(37_800, Profile.STANDARD);
+        assertListAtMost(39_400, Profile.ALL);
     }
 
     private static void assertListAtMost(int limit, Profile profile) throws Exception {

@@ -452,10 +452,14 @@ public class HotReloadTest {
             assertTrue(e.getMessage(), e.getMessage().contains("structural"));
             assertTrue(e.getMessage(), e.getMessage().contains("added field count:I"));
             assertTrue(e.getMessage(), e.getMessage().contains("no class was changed"));
+            assertTrue(e.getMessage(), e.getMessage().contains("Restart the application"));
+            assertTrue(e.getMessage(), e.getMessage().contains("restarting loses unsaved input"));
             assertNotNull(e.details);
             assertEquals(Boolean.FALSE, e.details.get("applied"));
             assertEquals(Boolean.FALSE, e.details.get("executed"));
             assertEquals("structuralChange", e.details.get("reason"));
+            assertEquals(Boolean.TRUE, e.details.get("restartRequired"));
+            assertTrue(String.valueOf(e.details.get("restartWarning")).contains("unsaved input"));
             assertEquals(classes("example.Structural", "example.Other"), e.details.get("classes"));
             assertEquals(classes("example.Structural", "example.Other"), e.details.get("changed"));
             assertTrue(((List<?>) e.details.get("changedMethods")).size() == 2);

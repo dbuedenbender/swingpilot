@@ -1,0 +1,11 @@
+{
+  "swingpilot": "0.3.0",
+  "planVersion": 1,
+  "name": "demo-return",
+  "returnPlan": true,
+  "steps": [
+    {"tool": "swing_tab", "args": {"selector": "tabs", "tab": "Nested"}},
+    {"tool": "swing_click", "args": {"selector": "openDialogButton"}},
+    {"tool": "swing_wait_for_window", "args": {"title": "Demo", "timeoutMs": 5000}}
+  ]
+}

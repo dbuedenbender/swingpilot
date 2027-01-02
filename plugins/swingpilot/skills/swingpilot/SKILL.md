@@ -77,8 +77,10 @@ instructions.
 - With `swingpilot.hotreload=true`, compile changed classes and call `swing_hot_reload` with their names to apply
   method body changes; affected screens are rebuilt with `mode=automatic` (or `never`/`all`) and screens without a
   no-arg constructor or init method are reported so you can open them again. Listeners registered elsewhere may be
-  registered twice when a screen is rebuilt.
-  changed method bodies without restarting; structural changes are rejected before anything is applied.
+  registered twice when a screen is rebuilt. Structural changes are rejected before anything is applied and offer
+  a restart for apps started with `swing_launch_app`: pass `returnPlan=<plan with "returnPlan": true>` and
+  `confirm=true` to restart and replay it (unsaved input is lost; stops at the first failure, reports the current
+  screen). Only explicitly marked return plans are accepted.
 
 ## Troubleshooting
 

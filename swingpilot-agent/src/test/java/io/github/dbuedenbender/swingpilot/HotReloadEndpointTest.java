@@ -155,6 +155,9 @@ public class HotReloadEndpointTest {
         assertTrue(r.body, r.body.contains("\"applied\":false"));
         assertTrue(r.body, r.body.contains("\"executed\":false"));
         assertTrue(r.body, r.body.contains("\"reason\":\"structuralChange\""));
+        assertTrue(r.body, r.body.contains("\"restartRequired\":true"));
+        assertTrue(r.body, r.body.contains("Restart the application"));
+        assertTrue(r.body, r.body.contains("unsaved input"));
         assertTrue(r.body, r.body.contains("\"changedMethods\""));
         assertArrayEquals(baseline, ClassSnapshots.recorded("example.Structural"));
         List<Map<?, ?>> entries = reloadAudit(audit);

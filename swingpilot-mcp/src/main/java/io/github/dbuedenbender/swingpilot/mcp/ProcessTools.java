@@ -35,12 +35,34 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.ConcurrentHashMap;
 
-/** Implements swing_launch_app and swing_stop_app. */
+/** Implements swing_launch_app and swing_stop_app and restarts applications launched in this MCP session. */
 final class ProcessTools {
 
     private static final long FIND_JVM_TIMEOUT_MS = 15_000;
     private static final long STOP_GRACE_MS = 3_000;
+    private static final long WRAPPER_GRACE_MS = 2_000;
+
+    /** Applications started with swing_launch_app, keyed by the application JVM PID. */
+    private static final Map<Long, LaunchRecord> LAUNCHED = new ConcurrentHashMap<>();
+
+    /** What is needed to start a launched application again; never printed, it may contain arguments. */
+    static final class LaunchRecord {
+        final Object rawCommand;
+        final String commandText;
+        final Path workingDir;
+        final Path javaHome;
+        final long wrapperPid;
+
+        LaunchRecord(Object rawCommand, String commandText, Path workingDir, Path javaHome, long wrapperPid) {
+            this.rawCommand = rawCommand;
+            this.commandText = commandText;
+            this.workingDir = workingDir;
+            this.javaHome = javaHome;
+            this.wrapperPid = wrapperPid;
+        }
+    }
 
     private ProcessTools() {
     }
@@ -50,6 +72,22 @@ final class ProcessTools {
         String commandText = commandText(rawCommand);
         Path workingDir = workingDir(a);
         Path javaHome = resolveJavaHome(a.get("javaVersion"));
+        return startApplication(copyCommand(rawCommand), commandText, workingDir, javaHome);
+    }
+
+    private static Object copyCommand(Object rawCommand) {
+        if (rawCommand instanceof List) {
+            List<String> copy = new ArrayList<>();
+            for (Object part : (List<?>) rawCommand) {
+                copy.add(String.valueOf(part));
+            }
+            return copy;
+        }
+        return rawCommand;
+    }
+
+    private static Map<String, Object> startApplication(Object rawCommand, String commandText, Path workingDir,
+            Path javaHome) throws Exception {
         OutputCapture output = new OutputCapture();
         ProcessBuilder builder = builder(rawCommand, commandText);
         builder.directory(workingDir.toFile());
@@ -73,10 +111,75 @@ final class ProcessTools {
             Map<String, Object> result = new LinkedHashMap<>(AppConnector.connect(Map.of("pid", appPid)));
             result.put("status", "started");
             result.put("launchedPid", Long.valueOf(process.pid()));
+            LAUNCHED.put(Long.valueOf(appPid), new LaunchRecord(rawCommand, commandText, workingDir, javaHome,
+                    process.pid()));
             return result;
         } catch (ToolError e) {
             String tail = output.lastLines();
             throw new ToolError(e.getMessage() + (tail.isEmpty() ? "" : "\nLast output:\n" + tail));
+        }
+    }
+
+    /** Record of an application started with swing_launch_app in this MCP session, or null. */
+    static LaunchRecord launchRecord(long pid) {
+        LaunchRecord record = LAUNCHED.get(Long.valueOf(pid));
+        if (record != null && !processAlive(pid)) {
+            LAUNCHED.remove(Long.valueOf(pid), record);
+            return null;
+        }
+        return record;
+    }
+
+    static boolean isLaunched(long pid) {
+        return launchRecord(pid) != null;
+    }
+
+    private static boolean processAlive(long pid) {
+        return pid > 0 && ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false);
+    }
+
+    /**
+     * Stops the application with {@code pid} and starts it again with the command, working directory and Java
+     * home it was launched with. The new application is connected like {@link #launch}. Only applications
+     * launched by this MCP server can be restarted.
+     */
+    static Map<String, Object> restart(long pid) throws Exception {
+        LaunchRecord record = launchRecord(pid);
+        if (record == null) {
+            throw new ToolError("Refusing to restart PID " + pid
+                    + ": SwingPilot did not start this application");
+        }
+        Map<String, Object> stopped = stopPid(pid);
+        LAUNCHED.remove(Long.valueOf(pid));
+        terminateWrapper(record.wrapperPid, pid);
+        Map<String, Object> result = startApplication(record.rawCommand, record.commandText, record.workingDir,
+                record.javaHome);
+        result.put("restartedFromPid", Long.valueOf(pid));
+        result.put("stoppedForced", stopped.get("forced"));
+        return result;
+    }
+
+    private static void terminateWrapper(long wrapperPid, long appPid) throws InterruptedException {
+        if (wrapperPid <= 0 || wrapperPid == appPid) {
+            return;
+        }
+        ProcessHandle wrapper = ProcessHandle.of(wrapperPid).orElse(null);
+        if (wrapper == null || !wrapper.isAlive()) {
+            return;
+        }
+        long deadline = System.currentTimeMillis() + WRAPPER_GRACE_MS;
+        while (wrapper.isAlive() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50);
+        }
+        if (wrapper.isAlive()) {
+            wrapper.destroy();
+            long force = System.currentTimeMillis() + 1_000;
+            while (wrapper.isAlive() && System.currentTimeMillis() < force) {
+                Thread.sleep(50);
+            }
+            if (wrapper.isAlive()) {
+                wrapper.destroyForcibly();
+            }
         }
     }
 
@@ -200,6 +303,18 @@ final class ProcessTools {
         } else {
             pid = parsePid(raw);
         }
+        if (pid == TokenFiles.currentPid()) {
+            throw new ToolError("Refusing to stop the MCP server's own process (" + pid + ")");
+        }
+        Map<String, Object> result = stopPid(pid);
+        LaunchRecord record = LAUNCHED.remove(Long.valueOf(pid));
+        if (record != null) {
+            terminateWrapper(record.wrapperPid, pid);
+        }
+        return result;
+    }
+
+    private static Map<String, Object> stopPid(long pid) throws Exception {
         if (pid == TokenFiles.currentPid()) {
             throw new ToolError("Refusing to stop the MCP server's own process (" + pid + ")");
         }

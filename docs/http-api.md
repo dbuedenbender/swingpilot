@@ -51,7 +51,10 @@ created or initialised. It returns `status`, `created`/`reused`, `source`, `bean
 from `swingpilot.hotreloadFolders` through class redefinition. It returns `applied` or `unchanged`, the changed
 classes and their `changedMethods`; when any class has a structural change or cannot be compared, the whole batch
 is rejected with `409 HOTRELOAD_REJECTED` before anything is applied, with `details.applied=false`,
-`details.executed=false`, `details.reason` and the structural differences. `details.executed=false` also applies
+`details.executed=false`, `details.reason`, the structural differences, `details.restartRequired=true` and a
+`details.restartWarning` that restarting loses unsaved input. The MCP `swing_hot_reload` tool can restart an app
+started with `swing_launch_app` after confirmation and replay a plan marked `"returnPlan": true`; see
+[Restart and return with a return plan](configuration.md#restart-and-return-with-a-return-plan). `details.executed=false` also applies
 when redefinition fails or the Java agent is missing, so repeating a rejected request is safe. Requires
 `swingpilot.hotreload=true`, is rejected in read-only mode with `READ_ONLY`, honours `class=` deny patterns and
 writes a `reload` audit entry. The optional `mode` (or `rebuild`) parameter selects screen rebuilding:

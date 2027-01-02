@@ -253,6 +253,8 @@ final class HotReload {
                 }
                 message.append(structuralMessages.get(i));
             }
+            message.append(" Restart the application to apply the change and replay a return plan to get back to "
+                    + "the screen; restarting loses unsaved input.");
             throw rejectedWithDetails(message.toString(), "structuralChange", names, changed, unchanged, changes,
                     changedMethods, structuralMessages);
         }
@@ -358,6 +360,10 @@ final class HotReload {
         details.put("changes", changes);
         if (!structuralMessages.isEmpty()) {
             details.put("structuralChanges", structuralMessages);
+        }
+        if ("structuralChange".equals(reason)) {
+            details.put("restartRequired", Boolean.TRUE);
+            details.put("restartWarning", "Restarting the application loses unsaved input.");
         }
         return new SwingPilotException(409, Codes.HOTRELOAD_REJECTED, message, details);
     }
