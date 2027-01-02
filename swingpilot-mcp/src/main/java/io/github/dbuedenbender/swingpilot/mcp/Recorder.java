@@ -36,6 +36,7 @@ final class Recorder {
     private static List<Object> recording;
     private static String recordingName;
     private static String recordingStartedAt;
+    private static boolean recordingReturnPlan;
     /** Variable name per JPasswordField and typed text (node ref + NUL + text) that the recording replaced. */
     private static Map<String, String> secrets;
 
@@ -58,6 +59,7 @@ final class Recorder {
         secrets = new LinkedHashMap<>();
         recordingName = name == null || String.valueOf(name).isBlank() ? "recording" : String.valueOf(name);
         recordingStartedAt = Instant.now().toString();
+        recordingReturnPlan = Boolean.TRUE.equals(a.get("returnPlan"));
         return Results.text("Recording '" + recordingName + "' started. Mutating tools and passing swing_assert calls are "
                 + "captured; swing_record_stop returns or writes the JSON plan.");
     }
@@ -67,12 +69,17 @@ final class Recorder {
             return Results.toolError("Not recording. Call swing_record_start first.");
         }
         List<Object> steps = recording;
+        boolean returnPlan = recordingReturnPlan || Boolean.TRUE.equals(a.get("returnPlan"));
         recording = null;
+        recordingReturnPlan = false;
         Map<String, Object> plan = new LinkedHashMap<>();
         plan.put("swingpilot", SwingPilotMcpServer.VERSION);
         plan.put("planVersion", Plan.VERSION);
         plan.put("name", recordingName);
         plan.put("createdAt", recordingStartedAt);
+        if (returnPlan) {
+            plan.put(Plan.RETURN_PLAN, Boolean.TRUE);
+        }
         List<String> secretNames = new ArrayList<>(new LinkedHashSet<>(secrets.values()));
         secrets = null; // its keys hold the typed passwords
         if (!secretNames.isEmpty()) {

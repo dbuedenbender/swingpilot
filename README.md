@@ -101,7 +101,9 @@ own code instead, see [Connect your own application](docs/getting-started.md#con
   `swing_hot_reload` applies changed method bodies in one step or rejects new methods, fields or lambdas as
   structural changes before anything is applied. It rebuilds affected open screens automatically (`mode=automatic`,
   `never` or `all`), leaving other screens and their input alone; listeners registered outside a rebuilt screen
-  may be registered twice.
+  may be registered twice. A structural rejection offers a confirmed restart of an application started with
+  `swing_launch_app` that waits until ready and replays an explicitly marked return plan (`"returnPlan": true`),
+  stopping at the first failure and reporting the current screen; restarting loses unsaved input.
 - An invalid switch or deny pattern keeps the endpoint from starting. Your application starts anyway.
 - When an action answers `pending`, `EDT_TIMEOUT` or an unknown result, do not repeat it blindly; see
   [When an action does not simply answer done](docs/actions.md#when-an-action-does-not-simply-answer-done).

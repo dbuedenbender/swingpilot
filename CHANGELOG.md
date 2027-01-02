@@ -68,6 +68,16 @@
 
 ### New
 
+- Hot reload now offers a restart when a structural change is rejected and can return to the screen being worked on
+  with a return plan. `swing_hot_reload` on an application started with `swing_launch_app` accepts
+  `returnPlan=<plan with "returnPlan": true>` and `confirm=true`: after confirmation it stops and restarts only
+  that SwingPilot-started application, waits until the new endpoint is ready, replays the plan, stops at the first
+  failed step and reports the current screen. Plans without the explicit mark are rejected because a replay repeats
+  real actions such as saving, attached or externally started applications are refused, and the answer names that
+  unsaved input is lost. Structural rejection answers carry `restartRequired` and a restart warning;
+  `swing_record_start`/`swing_record_stop` accept `returnPlan=true` to mark a recorded plan, and
+  `examples/plans/demo-return.json` reopens the demo dialog. See
+  [Restart and return with a return plan](docs/configuration.md#restart-and-return-with-a-return-plan).
 - `swingpilot:run` and `swingpilot:replay` now pass the compiled output folders of all Maven reactor modules to the
   agent automatically, so a change in a shared module reaches a running application without configuring
   `hotreloadFolders`. When only one module is started, sibling modules are found through the parent project; the

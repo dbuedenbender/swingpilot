@@ -111,8 +111,8 @@ instance. The operation compares every requested class with its recorded state f
   constants, class header or interfaces, or a new lambda), the whole batch is rejected before anything is applied
   with `409 HOTRELOAD_REJECTED`. The message names the class and the structural differences, and `details`
   carries `applied: false`, `executed: false`, `reason: "structuralChange"`, `changedMethods`,
-  `structuralChanges` and the per-class `changes`. A standard JVM class redefinition cannot apply structural
-  changes; restart the application for those.
+  `structuralChanges`, `restartRequired: true` and a `restartWarning`. A standard JVM class redefinition cannot
+  apply structural changes; restart the application for those, or use the return plan restart below.
 - A missing original class file or a malformed class file is also rejected before anything is applied, with
   `applied: false` and `executed: false`.
 - On success the answer carries `outcome: "applied"`, `applied: true`, the requested `classes`, the `changed` and
@@ -157,6 +157,49 @@ Rebuilding a screen runs its initialisation code again. The rebuilt screen itsel
 static registry, a parent container or a Spring bean) may be registered twice. Use `mode=never` or `mode=all`
 deliberately for such screens; if only a listener, painting or business logic changed, the default
 `automatic` mode does not rebuild them and the duplication cannot happen.
+
+### Restart and return with a return plan
+
+When `swing_hot_reload` rejects a structural change, the answer offers a restart. SwingPilot only restarts an
+application that it started itself with `swing_launch_app` in the same MCP session; attached applications and
+applications started outside SwingPilot are refused and must be restarted manually. A restart stops the old
+application process and starts the same command, working directory and Java home again, then waits until the new
+endpoint is ready before doing anything else.
+
+A restart only runs a plan that is explicitly marked as a return plan:
+
+```json
+{
+  "planVersion": 1,
+  "name": "return-to-customer-dialog",
+  "returnPlan": true,
+  "steps": [
+    {"tool": "swing_tab", "args": {"selector": "tabs", "tab": "Nested"}},
+    {"tool": "swing_click", "args": {"selector": "openDialogButton"}},
+    {"tool": "swing_wait_for_window", "args": {"title": "Demo", "timeoutMs": 5000}}
+  ]
+}
+```
+
+The mark is required because a replay repeats real actions, including saving, printing or deleting. A plan
+without `"returnPlan": true` (also `false` or a string value) is rejected before the application is stopped. A
+return plan should only navigate and wait, not perform destructive work; `swing_record_start`/`swing_record_stop`
+accept `returnPlan=true` to mark a recorded plan. `examples/plans/demo-return.json` reopens the demo dialog.
+
+After the structural rejection, call `swing_hot_reload` again with the same `classes` plus the return plan and
+explicit confirmation:
+
+```text
+swing_hot_reload classes=com.example.CustomerPanel returnPlan=plans/return.json confirm=true
+```
+
+Without `confirm=true` the call only asks for confirmation and mentions that the restart loses unsaved input;
+nothing is stopped or replayed. With `confirm=true` the application is restarted, the return plan is replayed with
+`stopOnError=true` (it stops at the first failed step) and, when a step fails, the answer reports the current
+screen (showing windows and visible components) together with the failed step. Plan variables can be passed with
+`variables={...}` like for `swing_replay`; plan version, steps, secrets and placeholders are checked before the
+application is stopped. The answer carries `restarted`, `oldPid`, the new `pid` and `port`, `returnPlan`, the
+replay result and, on failure, `currentScreen`.
 
 ## Spring context discovery
 

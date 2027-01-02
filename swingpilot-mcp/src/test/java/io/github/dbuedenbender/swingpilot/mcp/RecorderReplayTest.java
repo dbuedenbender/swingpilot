@@ -83,6 +83,24 @@ class RecorderReplayTest {
     }
 
     @Test
+    void recorderMarksReturnPlansOnlyWhenRequested() throws Exception {
+        Recorder.startRecording(Map.of("name", "return-at-start", "returnPlan", true));
+        Recorder.recordStep("swing_click", Map.of("selector", "next"), Results.text("done"));
+        String marked = Results.textOf(Recorder.stopRecording(Map.of()));
+        assertTrue(marked.contains("\"returnPlan\":true"), marked);
+
+        Recorder.startRecording(Map.of("name", "normal"));
+        Recorder.recordStep("swing_click", Map.of("selector", "save"), Results.text("done"));
+        String normal = Results.textOf(Recorder.stopRecording(Map.of()));
+        assertFalse(normal.contains("returnPlan"), normal);
+
+        Recorder.startRecording(Map.of("name", "return-at-stop"));
+        Recorder.recordStep("swing_click", Map.of("selector", "next"), Results.text("done"));
+        String markedAtStop = Results.textOf(Recorder.stopRecording(Map.of("returnPlan", true)));
+        assertTrue(markedAtStop.contains("\"returnPlan\":true"), markedAtStop);
+    }
+
+    @Test
     void sensitiveFlagRedactsCustomPasswordWidgets() throws Exception {
         Recorder.startRecording(Map.of("name", "custom-password"));
         Recorder.recordStep("swing_set_text", Map.of("selector", "customPw", "text", "s3cret", "sensitive", true),

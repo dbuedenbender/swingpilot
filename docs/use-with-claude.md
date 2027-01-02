@@ -129,7 +129,9 @@ Good follow-ups:
 - Hot reload is off by default (`swingpilot.hotreload=false`), rejected in read-only mode, and only loads classes
   from `swingpilot.hotreloadFolders`. `swing_hot_reload` applies changed method bodies in one step, rebuilds
   affected screens with `mode=automatic` (or `never`/`all`) and rejects
-  structural changes before anything is applied; keep it off outside development. See [SECURITY.md](../SECURITY.md).
+  structural changes before anything is applied; for an app started with `swing_launch_app`, a structural change
+  offers a confirmed restart that replays a plan marked `"returnPlan": true` and reports the current screen on
+  failure. Restarting loses unsaved input; keep hot reload off outside development. See [SECURITY.md](../SECURITY.md).
 - `swingpilot.dangerous=false` and `SWINGPILOT_DANGEROUS=false` turn off closing windows and file tools outside
   the working directory (the default).
 - Optional `-Dswingpilot.auditFile=...` / `SWINGPILOT_AUDIT_FILE` records every write request as JSONL.

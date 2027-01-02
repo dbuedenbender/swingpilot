@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 /** Reads and writes recorded plan files, including the UTF-8 BOM that Windows editors add. */
 final class Plan {
@@ -27,7 +28,17 @@ final class Plan {
     /** Current plan format; plans without the field are version 1 (the first release). */
     static final int VERSION = 1;
 
+    /**
+     * Explicit marker of a plan that only returns to the screen being worked on. A replay repeats real
+     * actions such as saving, so only plans with {@code "returnPlan": true} may run after a restart.
+     */
+    static final String RETURN_PLAN = "returnPlan";
+
     private Plan() {
+    }
+
+    static boolean isReturnPlan(Map<?, ?> plan) {
+        return plan != null && Boolean.TRUE.equals(plan.get(RETURN_PLAN));
     }
 
     static String read(Path path) throws IOException {

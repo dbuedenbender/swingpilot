@@ -95,6 +95,9 @@ class HotReloadContractTest {
         assertError(rejected, 409, "HOTRELOAD_REJECTED");
         assertTrue(rejected.body().contains("structural"), label + ": " + rejected.body());
         assertTrue(rejected.body().contains("\"applied\":false"), label + ": " + rejected.body());
+        assertTrue(rejected.body().contains("\"restartRequired\":true"), label + ": " + rejected.body());
+        assertTrue(rejected.body().contains("Restart the application"), label + ": " + rejected.body());
+        assertTrue(rejected.body().contains("unsaved input"), label + ": " + rejected.body());
         assertTrue(rejected.body().contains("extra()Ljava/lang/String;"), label + ": " + rejected.body());
         t.ok("/click", "selector=hotReloadButton");
         assertEquals("After", result(t), label + ": a rejected class must stay unchanged");

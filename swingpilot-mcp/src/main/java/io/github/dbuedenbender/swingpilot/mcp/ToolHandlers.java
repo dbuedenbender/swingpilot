@@ -119,6 +119,10 @@ final class ToolHandlers {
 
     static Map<String, Object> hotReload(Map<String, Object> a, String base) throws Exception {
         Map<String, Object> args = new LinkedHashMap<>(a);
+        args.remove("returnPlan");
+        args.remove("confirm");
+        args.remove("variables");
+        args.remove("delayMs");
         Object classes = args.get("classes");
         if (classes instanceof Collection) {
             StringBuilder joined = new StringBuilder();
@@ -133,7 +137,18 @@ final class ToolHandlers {
             }
             args.put("classes", joined.toString());
         }
-        return exec("hotReload", args, base);
+        try {
+            return exec("hotReload", args, base);
+        } catch (HttpFailure e) {
+            if ("HOTRELOAD_REJECTED".equals(e.code) && "structuralChange".equals(e.details.get("reason"))) {
+                Object plan = a.get("returnPlan");
+                if (plan == null || String.valueOf(plan).isBlank()) {
+                    return RestartTools.offer(e, base);
+                }
+                return RestartTools.restart(e, a, base);
+            }
+            throw e;
+        }
     }
 
     static Map<String, Object> selection(Map<String, Object> a, String base) throws Exception {

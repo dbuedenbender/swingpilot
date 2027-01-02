@@ -346,7 +346,10 @@ public final class SwingPilotMcpServer {
                 + "such as NODE_NOT_FOUND; use it to decide the next step. After RESULT_UNKNOWN the action may have run: "
                 + "check the state of the app before you repeat it. Use swing_batch to run several calls in one "
                 + "request. For regression checks, record a run with swing_record_start/swing_record_stop and replay "
-                + "it with swing_replay or 'java -jar swingpilot.jar --replay plan.json' in CI.";
+                + "it with swing_replay or 'java -jar swingpilot.jar --replay plan.json' in CI. When swing_hot_reload "
+                + "rejects a structural change of an app started with swing_launch_app, confirm a restart with the "
+                + "same classes, returnPlan=<plan marked \"returnPlan\": true> and confirm=true; restarting loses "
+                + "unsaved input and the plan is replayed after the app is ready.";
         String exec = ToolCatalog.execAllowed()
                 ? " swing_exec also reaches every endpoint operation."
                 : " swing_exec is disabled; set SWINGPILOT_EXEC=true to allow raw endpoint operations.";

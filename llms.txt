@@ -68,8 +68,12 @@
   added/removed methods, fields and lambdas as structural changes. `swing_hot_reload` (standard, `hotReload`
   write operation) applies all changed method bodies in one `redefineClasses` step, returns changed classes and
   `changedMethods`, reports `unchanged` when nothing changed, and rejects structural changes for the whole batch
-  before applying anything with `HOTRELOAD_REJECTED`, `applied=false`, `executed=false` and a reason. An MCP
-  client cannot enable hot reload alone.
+  before applying anything with `HOTRELOAD_REJECTED`, `applied=false`, `executed=false`, a reason and
+  `restartRequired=true`. A structural rejection offers a restart for applications started with `swing_launch_app`:
+  passing `returnPlan=<plan with "returnPlan": true>` and `confirm=true` restarts only that application, waits
+  until ready, replays the plan, stops at the first failed step and reports the current screen; unmarked plans,
+  attached apps and unconfirmed calls are refused, and restarting loses unsaved input. An MCP client cannot
+  enable hot reload alone.
 
 ## First call
 
