@@ -19,6 +19,7 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.instrument.ClassDefinition;
 import java.lang.instrument.Instrumentation;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -28,6 +29,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -104,6 +106,42 @@ final class HotReload {
         return Policy.hotReloadAllowed() && !Policy.readOnly();
     }
 
+    /**
+     * True when the running JVM supports structural class changes (added or removed methods or fields,
+     * new lambdas): JetBrains Runtime started with {@code -XX:+AllowEnhancedClassRedefinition}. On every
+     * other JVM a standard class redefinition cannot change the class structure.
+     */
+    static boolean structuralChangesSupported() {
+        return supportsStructuralChanges(System.getProperty("java.vendor"), inputArguments());
+    }
+
+    static boolean supportsStructuralChanges(String vendor, List<String> inputArguments) {
+        if (vendor == null || !vendor.toLowerCase(Locale.ROOT).contains("jetbrains")) {
+            return false;
+        }
+        boolean enabled = false;
+        if (inputArguments != null) {
+            for (String argument : inputArguments) {
+                if ("-XX:+AllowEnhancedClassRedefinition".equals(argument)) {
+                    enabled = true;
+                } else if ("-XX:-AllowEnhancedClassRedefinition".equals(argument)) {
+                    enabled = false;
+                }
+            }
+        }
+        return enabled;
+    }
+
+    private static List<String> inputArguments() {
+        try {
+            return ManagementFactory.getRuntimeMXBean().getInputArguments();
+        } catch (RuntimeException e) {
+            return Collections.emptyList();
+        } catch (LinkageError e) {
+            return Collections.emptyList();
+        }
+    }
+
     /** Rejects hot reload unless the switch is on and the endpoint is not read-only. */
     static void requireEnabled() {
         if (!Policy.hotReloadAllowed()) {
@@ -177,7 +215,8 @@ final class HotReload {
     /**
      * Compares the compiled classes with the recorded loaded state and applies every changed class in one
      * {@code redefineClasses} step. Structural changes are rejected for the whole batch before anything is
-     * applied, because a standard JVM class redefinition cannot add or remove methods or fields. Returns the
+     * applied on a standard JVM, because its class redefinition cannot add or remove methods or fields; on
+     * JetBrains Runtime with {@code -XX:+AllowEnhancedClassRedefinition} they are applied as well. Returns the
      * changed classes and their changed methods; an error carries a clear reason and {@code applied=false}.
      */
     static Map<String, Object> applyChanges(List<String> requested) {
@@ -192,8 +231,13 @@ final class HotReload {
         return applyChanges(requested, redefiner, mode == null ? null : mode.wire);
     }
 
-    static synchronized Map<String, Object> applyChanges(List<String> requested, Redefiner redefiner,
+    static Map<String, Object> applyChanges(List<String> requested, Redefiner redefiner,
             String rebuildMode) {
+        return applyChanges(requested, redefiner, rebuildMode, structuralChangesSupported());
+    }
+
+    static synchronized Map<String, Object> applyChanges(List<String> requested, Redefiner redefiner,
+            String rebuildMode, boolean structuralSupported) {
         List<String> names = normalizeClassNames(requested);
         requireEnabled();
         ScreenRebuild.Mode mode = ScreenRebuild.parseMode(rebuildMode);
@@ -244,7 +288,7 @@ final class HotReload {
                 unchanged.add(name);
             }
         }
-        if (!structuralMessages.isEmpty()) {
+        if (!structuralMessages.isEmpty() && !structuralSupported) {
             StringBuilder message = new StringBuilder("Hot reload was rejected: structural changes cannot be "
                     + "applied by class redefinition on a standard JVM; no class was changed. ");
             for (int i = 0; i < structuralMessages.size(); i++) {
@@ -269,6 +313,9 @@ final class HotReload {
         result.put("changedMethods", changedMethods);
         result.put("changes", changes);
         result.put("mode", mode.wire);
+        if (!structuralMessages.isEmpty()) {
+            result.put("structuralChanges", structuralMessages);
+        }
         if (changed.isEmpty()) {
             Map<String, Object> screens = ScreenRebuild.rebuild(changedDiffs, mode);
             putScreenResult(result, screens);
@@ -316,7 +363,8 @@ final class HotReload {
         Map<String, Object> screens = ScreenRebuild.rebuild(changedDiffs, mode);
         putScreenResult(result, screens);
         result.put("outcome", "applied");
-        String message = "Applied method body changes to " + changed.size() + " class(es): " + join(changed);
+        String message = (structuralMessages.isEmpty() ? "Applied method body changes to "
+                : "Applied structural changes to ") + changed.size() + " class(es): " + join(changed);
         Object screenMessage = screens.get("message");
         if (screenMessage != null && !"No open screen was rebuilt.".equals(screenMessage)) {
             message = message + " " + screenMessage;

@@ -471,6 +471,62 @@ public class HotReloadTest {
     }
 
     @Test
+    public void detectsStructuralChangeSupportOnlyOnJetBrainsRuntimeWithTheFlag() {
+        assertTrue(HotReload.supportsStructuralChanges("JetBrains s.r.o.",
+                Collections.singletonList("-XX:+AllowEnhancedClassRedefinition")));
+        assertTrue(HotReload.supportsStructuralChanges("jetbrains s.r.o.",
+                Arrays.asList("-Xmx512m", "-XX:+AllowEnhancedClassRedefinition", "-Dfoo=bar")));
+        assertFalse(HotReload.supportsStructuralChanges("JetBrains s.r.o.",
+                Collections.<String>emptyList()));
+        assertFalse(HotReload.supportsStructuralChanges("Eclipse Adoptium",
+                Collections.singletonList("-XX:+AllowEnhancedClassRedefinition")));
+        assertFalse(HotReload.supportsStructuralChanges("Oracle Corporation", null));
+        assertFalse(HotReload.supportsStructuralChanges(null,
+                Collections.singletonList("-XX:+AllowEnhancedClassRedefinition")));
+        assertFalse(HotReload.supportsStructuralChanges("JetBrains s.r.o.",
+                Arrays.asList("-XX:+AllowEnhancedClassRedefinition", "-XX:-AllowEnhancedClassRedefinition")));
+        assertFalse("standard JVMs in this build do not support structural changes",
+                HotReload.structuralChangesSupported());
+    }
+
+    @Test
+    public void applyChangesAppliesStructuralChangesWhenTheJvmSupportsThem() throws Exception {
+        Path folder = temp.newFolder("apply-structural-supported").toPath();
+        byte[] baseline = valueClass("example.StructuralSupported", 1);
+        TestClassFiles.Builder changed = TestClassFiles.builder("example.StructuralSupported");
+        changed.field("count", "I", TestClassFiles.ACC_PRIVATE);
+        TestClassFiles.Code method = changed.code();
+        method.iconst(2);
+        method.ireturn();
+        changed.method("value", "()I", TestClassFiles.ACC_PUBLIC, method);
+        byte[] structural = changed.build();
+        writeClass(folder, "example.StructuralSupported", structural);
+        ClassSnapshots.record("example.StructuralSupported", baseline);
+        allow(folder);
+        final AtomicReference<Map<String, byte[]>> seen = new AtomicReference<Map<String, byte[]>>();
+        Map<String, Object> result = HotReload.applyChanges(
+                classes("example.StructuralSupported"), new HotReload.Redefiner() {
+                    @Override
+                    public void redefine(Map<String, byte[]> bytes) {
+                        seen.set(bytes);
+                    }
+                }, (String) null, true);
+        assertEquals("applied", result.get("outcome"));
+        assertEquals(Boolean.TRUE, result.get("applied"));
+        assertEquals(classes("example.StructuralSupported"), result.get("changed"));
+        assertTrue(String.valueOf(result.get("structuralChanges")).contains("added field count:I"));
+        assertTrue(String.valueOf(result.get("message")), String.valueOf(result.get("message"))
+                .contains("Applied structural changes"));
+        assertTrue(String.valueOf(result.get("message")).contains("example.StructuralSupported"));
+        Map<?, ?> change = (Map<?, ?>) ((List<?>) result.get("changes")).get(0);
+        assertEquals("structureChanged", change.get("status"));
+        assertTrue(((List<?>) change.get("structuralChanges")).contains("added field count:I"));
+        assertNotNull(seen.get());
+        assertArrayEquals(structural, seen.get().get("example.StructuralSupported"));
+        assertArrayEquals(structural, ClassSnapshots.recorded("example.StructuralSupported"));
+    }
+
+    @Test
     public void applyChangesReportsNoChangesWithoutCallingTheRedefiner() throws Exception {
         Path folder = temp.newFolder("apply-unchanged").toPath();
         byte[] baseline = valueClass("example.Same", 1);

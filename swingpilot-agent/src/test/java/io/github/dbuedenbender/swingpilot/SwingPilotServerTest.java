@@ -127,6 +127,7 @@ public class SwingPilotServerTest {
         assertEquals(false, health.get("strictSelectors"));
         assertEquals(false, health.get("hotreload"));
         assertEquals(Arrays.asList(), health.get("hotreloadFolders"));
+        assertEquals(false, health.get("structuralChanges"));
         assertEquals(200, RawHttp.get("/").status);
     }
 

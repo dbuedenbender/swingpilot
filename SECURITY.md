@@ -49,8 +49,10 @@ restarts. Enable `swingpilot.hotreload=true` only for development on a test appl
 `swingpilot.hotreloadFolders` only at the build output folders you control, and keep the audit log enabled to
 record which classes were loaded or rejected. Hot reload can also rebuild affected open screens after applying
 method body changes; this runs their constructor or init method again, so listeners registered outside the screen
-may be registered twice. The `swing_hot_reload` tool applies only method body changes from
-the configured class folders and rejects structural changes before anything is applied. After a structural
+may be registered twice. The `swing_hot_reload` tool applies method body changes from the configured class
+folders and rejects structural changes before anything is applied on a standard JVM; on JetBrains Runtime started
+with `-XX:+AllowEnhancedClassRedefinition` it applies structural changes as well (new methods, fields and lambdas
+from the same configured folders), while static initialisers still do not run again. After a structural
 rejection it can restart an application that the same MCP session started with `swing_launch_app`, only with
 `confirm=true` and only to replay a plan explicitly marked `"returnPlan": true`; attached or externally started
 applications are never stopped or restarted, and the confirmation names that unsaved input is lost. The switch is off by

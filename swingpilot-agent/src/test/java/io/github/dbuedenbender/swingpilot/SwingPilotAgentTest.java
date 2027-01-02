@@ -144,10 +144,11 @@ public class SwingPilotAgentTest {
     @Test
     public void hotReloadIsOffByDefaultAndShownInHealthAndStartup() throws Exception {
         SwingPilotAgent.premain("port=0,token=none,readonly=false", null);
-        assertTrue(err(), err().contains("hotreload=false hotreloadFolders=0"));
+        assertTrue(err(), err().contains("hotreload=false hotreloadFolders=0 structuralChanges=false"));
         Map<?, ?> health = health();
         assertEquals(false, health.get("hotreload"));
         assertEquals(java.util.Arrays.asList(), health.get("hotreloadFolders"));
+        assertEquals(false, health.get("structuralChanges"));
     }
 
     @Test

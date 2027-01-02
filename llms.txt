@@ -63,13 +63,16 @@
   Hot reload has its own switch `swingpilot.hotreload` (default off, always rejected in read-only mode), loads
   classes only from `swingpilot.hotreloadFolders` (the Maven plugin uses reactor class folders automatically),
   reports a class that exists in more than one folder, writes `reload` audit entries with class names, and is shown
-  as `hotreload`/`hotreloadFolders` in `swing_health` and at startup; it snapshots loaded classes in the
-  background and detects rebuilt classes by method, ignoring line numbers and constant pool order and marking
-  added/removed methods, fields and lambdas as structural changes. `swing_hot_reload` (standard, `hotReload`
-  write operation) applies all changed method bodies in one `redefineClasses` step, returns changed classes and
-  `changedMethods`, reports `unchanged` when nothing changed, and rejects structural changes for the whole batch
-  before applying anything with `HOTRELOAD_REJECTED`, `applied=false`, `executed=false`, a reason and
-  `restartRequired=true`. A structural rejection offers a restart for applications started with `swing_launch_app`:
+  as `hotreload`/`hotreloadFolders`/`structuralChanges` in `swing_health` and at startup; it snapshots loaded
+  classes in the background and detects rebuilt classes by method, ignoring line numbers and constant pool order
+  and marking added/removed methods, fields and lambdas as structural changes. `swing_hot_reload` (standard,
+  `hotReload` write operation) applies all changed method bodies in one `redefineClasses` step, returns changed
+  classes and `changedMethods`, reports `unchanged` when nothing changed, and on a standard JVM rejects
+  structural changes for the whole batch before applying anything with `HOTRELOAD_REJECTED`, `applied=false`,
+  `executed=false`, a reason and `restartRequired=true`. On JetBrains Runtime with
+  `-XX:+AllowEnhancedClassRedefinition` (`structuralChanges=true` in `swing_health`) it applies structural changes
+  too (tested with a new method, a new field and a new lambda; static initialisers do not run again). A structural
+  rejection offers a restart for applications started with `swing_launch_app`:
   passing `returnPlan=<plan with "returnPlan": true>` and `confirm=true` restarts only that application, waits
   until ready, replays the plan, stops at the first failed step and reports the current screen; unmarked plans,
   attached apps and unconfirmed calls are refused, and restarting loses unsaved input. An MCP client cannot

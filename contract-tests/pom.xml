@@ -33,6 +33,8 @@
         <contract.hotReloadFolder8></contract.hotReloadFolder8>
         <contract.hotReloadUrl21></contract.hotReloadUrl21>
         <contract.hotReloadFolder21></contract.hotReloadFolder21>
+        <contract.hotReloadUrlJbr></contract.hotReloadUrlJbr>
+        <contract.hotReloadFolderJbr></contract.hotReloadFolderJbr>
     </properties>
 
     <dependencies>
@@ -76,6 +78,8 @@
                         <swingpilot.contract.hotReloadFolder8>${contract.hotReloadFolder8}</swingpilot.contract.hotReloadFolder8>
                         <swingpilot.contract.hotReloadUrl21>${contract.hotReloadUrl21}</swingpilot.contract.hotReloadUrl21>
                         <swingpilot.contract.hotReloadFolder21>${contract.hotReloadFolder21}</swingpilot.contract.hotReloadFolder21>
+                        <swingpilot.contract.hotReloadUrlJbr>${contract.hotReloadUrlJbr}</swingpilot.contract.hotReloadUrlJbr>
+                        <swingpilot.contract.hotReloadFolderJbr>${contract.hotReloadFolderJbr}</swingpilot.contract.hotReloadFolderJbr>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>

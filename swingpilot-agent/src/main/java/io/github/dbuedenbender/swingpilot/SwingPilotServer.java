@@ -256,7 +256,8 @@ public final class SwingPilotServer {
             System.err.println("[swingpilot] readonly=" + readOnly + " dangerous=" + dangerous + " strictSelectors="
                     + strict + " token=" + instance.tokenRequired() + " denyPatterns=" + deny.size()
                     + " hotreload=" + HotReload.enabled() + " hotreloadFolders="
-                    + HotReload.classFolders().size());
+                    + HotReload.classFolders().size() + " structuralChanges="
+                    + HotReload.structuralChangesSupported());
             System.err.println("[swingpilot] listening on http://127.0.0.1:" + bound);
         } catch (IOException | IllegalArgumentException e) {
             if (instance != null) {
@@ -616,6 +617,7 @@ public final class SwingPilotServer {
             hotReloadFolders.add(folder.toString());
         }
         m.put("hotreloadFolders", hotReloadFolders);
+        m.put("structuralChanges", HotReload.structuralChangesSupported());
         m.put("strictSelectors", Edt.strictSelectors());
         m.put("actionTimeoutMs", Edt.actionTimeoutMs());
         m.put("token", tokenRequired());

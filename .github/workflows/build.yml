@@ -344,6 +344,38 @@ jobs:
           JAVA21_HOME: ${{ steps.jdk21.outputs.path }}
         run: ./attach-tests/run.ps1 -SkipBuild
 
+  jbr-hotreload:
+    # Structural hot reload on a pinned JetBrains Runtime (docs/compatibility.md): new method, new field and
+    # new lambda are applied with -XX:+AllowEnhancedClassRedefinition. The JBR tarball is checked against its
+    # pinned SHA-256 before use.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: jdk11
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+      - id: jbr
+        name: Install JetBrains Runtime 21.0.13.1
+        run: |
+          URL="https://cache-redirector.jetbrains.com/intellij-jbr/jbr-21.0.13.1-linux-x64-b1163.136.tar.gz"
+          SHA256="83386265609fe0d2d3cac26e06c99df83aadafa4ec78f7f4549e184a35882b64"
+          curl -fsSL -o "$RUNNER_TEMP/jbr.tar.gz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/jbr.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/jbr"
+          tar -xzf "$RUNNER_TEMP/jbr.tar.gz" -C "$RUNNER_TEMP/jbr"
+          echo "home=$RUNNER_TEMP/jbr/jbr-21.0.13.1-linux-x64-b1163.136" >> "$GITHUB_OUTPUT"
+          "$RUNNER_TEMP/jbr/jbr-21.0.13.1-linux-x64-b1163.136/bin/java" -XX:+AllowEnhancedClassRedefinition -version
+      - name: Build jars
+        run: xvfb-run -a bash .github/retry-downloads.sh ./mvnw -B -q -DskipTests package
+      - name: Structural hot reload on JetBrains Runtime
+        env:
+          JBR_HOME: ${{ steps.jbr.outputs.home }}
+          SKIP_BUILD: '1'
+        run: xvfb-run -a bash contract-tests/run-jbr-hotreload.sh
+
   spring:
     # Spring compatibility matrix (docs/compatibility.md): the spring-tests demo runs with XML and annotation
     # configuration on Spring 3 (Java 7), Spring 4 and 5 (Java 8) and Spring 6 (Java 17). Each combination is

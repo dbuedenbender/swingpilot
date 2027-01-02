@@ -36,8 +36,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * Hot reload on the demo running on Java 7, 8 and 21: a changed button listener works without a restart, state
- * is kept, structural changes are rejected before anything is applied and a mixed batch applies nothing.
+ * Hot reload on the demo running on Java 7, 8 and 21 and on JetBrains Runtime: a changed button listener works
+ * without a restart, state is kept, structural changes are rejected before anything is applied on a standard
+ * JVM (a mixed batch applies nothing), and JetBrains Runtime with {@code -XX:+AllowEnhancedClassRedefinition}
+ * applies a new method, a new field and a new lambda.
  */
 class HotReloadContractTest {
 
@@ -63,6 +65,64 @@ class HotReloadContractTest {
         verify("Java 21", "swingpilot.contract.hotReloadUrl21", "swingpilot.contract.hotReloadFolder21");
     }
 
+    @Test
+    void structuralChangesAreAppliedOnJetBrainsRuntime() throws Exception {
+        String label = "JetBrains Runtime";
+        String url = System.getProperty("swingpilot.contract.hotReloadUrlJbr", "");
+        String folder = System.getProperty("swingpilot.contract.hotReloadFolderJbr", "");
+        assumeTrue(!url.isBlank() && !folder.isBlank(),
+                label + " hot reload target is not configured; start the demo with contract-tests/run-jbr-hotreload.sh");
+        Target t = Target.fromUrl(url);
+        Path classes = Path.of(folder);
+        Map<?, ?> health = (Map<?, ?>) t.read("/health");
+        assertEquals(true, health.get("hotreload"), label + ": " + health);
+        assertEquals(true, health.get("structuralChanges"), label + ": " + health);
+        assertTrue(String.valueOf(health.get("java")).startsWith("21."), label + ": " + health);
+
+        t.ok("/setText", "selector=nameField&text=" + q("Ada"));
+        t.ok("/click", "selector=hotReloadButton");
+        assertEquals("Before", result(t), label);
+
+        compile(ACTION, actionSourceWithNewMethod(), classes, "8");
+        Map<?, ?> added = t.ok("/exec", "op=hotReload&classes=" + q(ACTION));
+        assertEquals("applied", added.get("outcome"), label + " new method: " + added);
+        assertEquals(Boolean.TRUE, added.get("applied"), label + " new method: " + added);
+        assertEquals(List.of(ACTION), added.get("changed"), label + " new method: " + added);
+        assertStructuralChange(added, "added method helper()Ljava/lang/String;", label + " new method");
+        t.ok("/click", "selector=hotReloadButton");
+        assertEquals("New method", result(t), label + ": a new method must run without a restart");
+
+        compile(ACTION, actionSourceWithField(), classes, "8");
+        added = t.ok("/exec", "op=hotReload&classes=" + q(ACTION));
+        assertEquals("applied", added.get("outcome"), label + " new field: " + added);
+        assertEquals(Boolean.TRUE, added.get("applied"), label + " new field: " + added);
+        assertStructuralChange(added, "added field counter:I", label + " new field");
+        t.ok("/click", "selector=hotReloadButton");
+        assertEquals("Field1", result(t), label + ": a new field must be usable after hot reload");
+        t.ok("/click", "selector=hotReloadButton");
+        assertEquals("Field2", result(t), label + ": a new field must keep its value between calls");
+
+        compile(ACTION, actionSourceWithLambda(), classes, "8");
+        added = t.ok("/exec", "op=hotReload&classes=" + q(ACTION));
+        assertEquals("applied", added.get("outcome"), label + " new lambda: " + added);
+        assertEquals(Boolean.TRUE, added.get("applied"), label + " new lambda: " + added);
+        assertStructuralChange(added, "added method lambda$message$0()Ljava/lang/String;", label + " new lambda");
+        t.ok("/click", "selector=hotReloadButton");
+        assertEquals("Lambda", result(t), label + ": a new lambda must run without a restart");
+        assertEquals("Ada", ((Map<?, ?>) t.read("/node?selector=nameField")).get("text"),
+                label + ": state must be kept across structural hot reload");
+        assertTrue(((List<?>) t.read("/windows")).size() >= 1, label + ": window stays open");
+    }
+
+    private static void assertStructuralChange(Map<?, ?> applied, String expected, String label) {
+        assertTrue(String.valueOf(applied.get("structuralChanges")).contains(expected), label + ": " + applied);
+        Map<?, ?> change = (Map<?, ?>) ((List<?>) applied.get("changes")).get(0);
+        assertEquals("structureChanged", change.get("status"), label + ": " + applied);
+        assertTrue(String.valueOf(change.get("structuralChanges")).contains(expected), label + ": " + applied);
+        assertTrue(String.valueOf(((List<?>) applied.get("changedMethods")).toString())
+                .contains("message()Ljava/lang/String;"), label + ": " + applied);
+    }
+
     private void verify(String label, String urlProperty, String folderProperty) throws Exception {
         String url = System.getProperty(urlProperty, "");
         String folder = System.getProperty(folderProperty, "");
@@ -72,6 +132,7 @@ class HotReloadContractTest {
         Path classes = Path.of(folder);
         Map<?, ?> health = (Map<?, ?>) t.read("/health");
         assertEquals(true, health.get("hotreload"), label + ": " + health);
+        assertEquals(false, health.get("structuralChanges"), label + ": " + health);
 
         t.ok("/setText", "selector=nameField&text=" + q("Ada"));
         t.ok("/click", "selector=hotReloadButton");
@@ -116,6 +177,10 @@ class HotReloadContractTest {
     }
 
     private void compile(String className, String source, Path output) throws Exception {
+        compile(className, source, output, "7");
+    }
+
+    private void compile(String className, String source, Path output, String release) throws Exception {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         assertNotNull(compiler, "hot reload contract tests need a JDK with javac");
         Path file = work.resolve("src").resolve(className.replace('.', '/') + ".java");
@@ -123,7 +188,7 @@ class HotReloadContractTest {
         Files.writeString(file, source, StandardCharsets.UTF_8);
         Files.createDirectories(output);
         ByteArrayOutputStream errors = new ByteArrayOutputStream();
-        int code = compiler.run(null, null, errors, "--release", "7", "-d", output.toString(), file.toString());
+        int code = compiler.run(null, null, errors, "--release", release, "-d", output.toString(), file.toString());
         assertEquals(0, code, new String(errors.toByteArray(), StandardCharsets.UTF_8));
     }
 
@@ -160,6 +225,52 @@ class HotReloadContractTest {
                 + "    }\n"
                 + "    public static int value() {\n"
                 + "        return 1;\n"
+                + "    }\n"
+                + "}\n";
+    }
+
+    private static String actionSourceWithNewMethod() {
+        return "package " + PKG + ";\n"
+                + "public final class HotReloadAction {\n"
+                + "    private HotReloadAction() {\n"
+                + "    }\n"
+                + "    private static String helper() {\n"
+                + "        return \"New method\";\n"
+                + "    }\n"
+                + "    public static String message() {\n"
+                + "        return helper();\n"
+                + "    }\n"
+                + "}\n";
+    }
+
+    private static String actionSourceWithField() {
+        return "package " + PKG + ";\n"
+                + "public final class HotReloadAction {\n"
+                + "    private static int counter;\n"
+                + "    private HotReloadAction() {\n"
+                + "    }\n"
+                + "    private static String helper() {\n"
+                + "        return \"New method\";\n"
+                + "    }\n"
+                + "    public static String message() {\n"
+                + "        counter = counter + 1;\n"
+                + "        return \"Field\" + counter;\n"
+                + "    }\n"
+                + "}\n";
+    }
+
+    private static String actionSourceWithLambda() {
+        return "package " + PKG + ";\n"
+                + "public final class HotReloadAction {\n"
+                + "    private static int counter;\n"
+                + "    private HotReloadAction() {\n"
+                + "    }\n"
+                + "    private static String helper() {\n"
+                + "        return \"New method\";\n"
+                + "    }\n"
+                + "    public static String message() {\n"
+                + "        java.util.function.Supplier<String> supplier = () -> \"Lambda\";\n"
+                + "        return supplier.get();\n"
                 + "    }\n"
                 + "}\n";
     }

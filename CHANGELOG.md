@@ -68,6 +68,15 @@
 
 ### New
 
+- Hot reload now applies structural class changes (new or removed methods and fields, changed modifiers and a new
+  lambda) on JetBrains Runtime started with `-XX:+AllowEnhancedClassRedefinition` instead of rejecting them. The
+  running JVM is detected from its vendor and VM arguments, and `swing_health` reports `structuralChanges: true`
+  only when the JVM supports them; on all other JVMs nothing changes and structural batches are still rejected
+  before anything is applied. Response details list the applied `structuralChanges`, static initialisers still do
+  not run again for already loaded classes (new static fields start with their default values), and a new CI job
+  (`jbr-hotreload`) runs a checksum-pinned JetBrains Runtime 21.0.13.1 and verifies a new method, a new field and a
+  new lambda. See [Structural changes on JetBrains Runtime](docs/configuration.md#structural-changes-on-jetbrains-runtime)
+  and [Compatibility](docs/compatibility.md#hot-reload-on-jetbrains-runtime).
 - Hot reload now offers a restart when a structural change is rejected and can return to the screen being worked on
   with a return plan. `swing_hot_reload` on an application started with `swing_launch_app` accepts
   `returnPlan=<plan with "returnPlan": true>` and `confirm=true`: after confirmation it stops and restarts only
@@ -98,7 +107,8 @@
   classes from `swingpilot.hotreloadFolders` to the running application through `Instrumentation.redefineClasses`
   in one step. It compares each class with its recorded state, returns the changed classes and their changed
   methods, applies all changed method bodies together, and rejects the whole batch before anything is applied when
-  any class has a structural change (a standard JVM class redefinition cannot add or remove methods or fields),
+  any class has a structural change on a standard JVM (its class redefinition cannot add or remove methods or
+  fields; JetBrains Runtime with `-XX:+AllowEnhancedClassRedefinition` applies them),
   with a clear reason, `details.applied=false` and `details.executed=false`. No changed class reports `unchanged`;
   permission, read-only, deny-list and class-folder checks apply, and every attempt is written to the audit log.
   The hot reload contract tests run on Java 7, 8 and 21 against the demo and verify that a changed button action
