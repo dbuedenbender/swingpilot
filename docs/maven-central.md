@@ -6,7 +6,8 @@ SwingPilot publishes four artifacts to Maven Central through the Sonatype Centra
 - `io.github.dbuedenbender:swingpilot-parent:<version>` (parent POM)
 - `io.github.dbuedenbender:swingpilot-agent:<version>` (Java 7 agent and library)
 - `io.github.dbuedenbender:swingpilot:<version>` (MCP server and replay CLI)
-- `io.github.dbuedenbender:swingpilot-maven-plugin:<version>` (Maven plugin with goal prefix `swingpilot`)
+- `io.github.dbuedenbender:swingpilot-maven-plugin:<version>` (Maven plugin with goal prefix `swingpilot`; new in
+  0.4.0, and 0.4.0 is not yet published to Maven Central)
 
 The demo and contract-test modules are excluded from the deployment. The release workflow
 (`.github/workflows/release.yml`) deploys on a tag `v<project.version>` when the Central secrets are configured.
@@ -73,18 +74,20 @@ For local signing, put the same token in `~/.m2/settings.xml`:
 For an existing tag:
 
 ```bash
-gh workflow run release.yml --repo dbuedenbender/swingpilot --ref v0.3.0
+gh workflow run release.yml --repo dbuedenbender/swingpilot --ref v<version>
 ```
 
-For a new version, change `project.version` to the release version, update `CHANGELOG.md`, then push a matching tag:
+For a new version, change `project.version` on `main` from `<next>-SNAPSHOT` (currently `0.4.0-SNAPSHOT`) to the
+release version, update `CHANGELOG.md`, then push a matching tag:
 
 ```bash
-git tag -a v0.3.0 -m "SwingPilot 0.3.0"
-git push origin v0.3.0
+git tag -a v<version> -m "SwingPilot <version>"
+git push origin v<version>
 ```
 
-The workflow refuses to publish unless it runs on the tag that matches `project.version` (`v0.3.0` for
-`0.3.0`); a manual dispatch from a branch fails before anything is deployed. If the Central secrets are not
+After the release, set `project.version` to the next `-SNAPSHOT` version again (see [release.md](release.md)).
+The workflow refuses to publish unless it runs on the tag that matches `project.version` (`v<version>` for
+`<version>`); a manual dispatch from a branch fails before anything is deployed. If the Central secrets are not
 configured, the workflow still tests the build and creates the draft GitHub release, but skips the Central
 deployment with a notice.
 
@@ -101,15 +104,17 @@ version instead.
 
 ## 7. Verify the artifacts
 
-Check that all four coordinates are available under
+Check that all four coordinates (the plugin from 0.4.0) are available under
 `https://repo1.maven.org/maven2/io/github/dbuedenbender/` with their POM, jar, sources jar, javadoc jar,
 GPG signatures and checksums. A quick consumer check:
 
 ```bash
 mvn dependency:get -Dartifact=io.github.dbuedenbender:swingpilot-agent:0.3.0
 mvn dependency:get -Dartifact=io.github.dbuedenbender:swingpilot:0.3.0
-mvn dependency:get -Dartifact=io.github.dbuedenbender:swingpilot-maven-plugin:0.3.0
+mvn dependency:get -Dartifact=io.github.dbuedenbender:swingpilot-maven-plugin:0.4.0
 ```
+
+The plugin is new in 0.4.0 and 0.4.0 is not yet on Maven Central; the last line works once 0.4.0 is published.
 
 The GitHub release, the Claude Desktop `.mcpb` bundle and the launcher pin (`scripts/pin-release.ps1` / `.sh`) are
 separate from Maven Central; see [release.md](release.md). The Claude Code plugin downloads `swingpilot-<version>.jar`

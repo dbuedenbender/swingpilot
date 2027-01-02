@@ -1,5 +1,8 @@
 # Build from source
 
+`main` carries the next development version as `-SNAPSHOT` (currently `0.4.0-SNAPSHOT`), so a local build can be
+told apart from a release.
+
 Build with JDK 11 (the reference). JDK 12-19 work as well. The build enforces `11 <= JDK < 20` at `validate`,
 because the agent and the demo are compiled for Java 7 (`--release 7`) and JDK 20 removed that. If `JAVA_HOME`
 points at another JDK, Maven stops early with a hint instead of a compiler error:
@@ -26,7 +29,7 @@ uses JDK 11 directly.
 The normal build skips the contract tests; `contract-tests/run.ps1` and `run.sh` start the demo and pass
 `-Dcontract.skip=false`.
 
-The Spring compatibility matrix is not part of the Maven reactor. `spring-tests/run.ps1` and `run.sh` download
+The Spring compatibility matrix (from 0.4.0) is not part of the Maven reactor. `spring-tests/run.ps1` and `run.sh` download
 the selected Spring version (3.2, 4.3, 5.3 or 6.2) into a temporary directory, compile the small XML/annotation
 demo with the target JDK and start it with the agent on Java 7, 8 or 17. They check context discovery, bean
 listing and opening screens, and keep Spring out of the published artifacts. See
@@ -44,7 +47,7 @@ This produces:
 |---|---|---|
 | `swingpilot-agent/target/swingpilot-agent.jar` | 7 | Java agent and library for the target app |
 | `swingpilot-mcp/target/swingpilot.jar` | 11 | MCP server and replay CLI |
-| `swingpilot-maven-plugin/target/swingpilot-maven-plugin-<version>.jar` | 8 | Maven plugin (bundles the matching agent and MCP server jars) |
+| `swingpilot-maven-plugin/target/swingpilot-maven-plugin-<version>.jar` | 8 | Maven plugin (from 0.4.0; bundles the matching agent and MCP server jars) |
 | `examples/swing-demo/target/swing-demo.jar` | 7 | Demo app |
 
 The Maven plugin's integration tests run `swingpilot:help` and `swingpilot:run` against the sample projects in

@@ -1,5 +1,8 @@
 # Security
 
+The version numbers here name 0.3.0, the latest release. Hot reload, attaching, launching and stopping apps, and
+the `bean=`/`class=` screen deny patterns are *from 0.4.0*, the unreleased next release.
+
 ## Threat model
 
 The agent endpoint runs inside the Swing application and can read and drive its UI. Whoever reaches the

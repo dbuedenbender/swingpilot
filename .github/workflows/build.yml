@@ -25,6 +25,10 @@ jobs:
           distribution: temurin
           java-version: '11'
           cache: maven
+      - name: Check doc artifact versions
+        # Fails when a doc names a Maven artifact version that does not exist on Maven Central unless the doc says
+        # that version is not yet published.
+        run: bash .github/check-doc-versions.sh
       - name: Maven install
         # retries download failures only; a failing test fails the job at once. install also proves that every
         # published module assigns an artifact (verify alone would not catch a broken packaging configuration).

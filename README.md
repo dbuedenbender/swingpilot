@@ -29,6 +29,9 @@ start it as usual. There is no source change, no rebuild and no new framework, a
 [Use with Claude](docs/use-with-claude.md) ·
 [Security model](SECURITY.md)
 
+The version numbers on this page name 0.3.0, the latest release. What needs the unreleased 0.4.0 is marked
+*from 0.4.0*; builds from `main` report `0.4.0-SNAPSHOT`.
+
 ## What you can do with it
 
 - **Build a GUI feature and let the agent test it.** It starts the app, enters data, reads the error dialog and
@@ -93,7 +96,7 @@ own code instead, see [Connect your own application](docs/getting-started.md#con
   real-world effects such as printing or posting (and screens that must not be opened), and the audit log
   (`swingpilot.auditFile`).
 - Closing windows and file access outside the working directory are off by default.
-- Hot reload has its own permission (`swingpilot.hotreload`, off by default and rejected in read-only mode) and
+- *From 0.4.0:* Hot reload has its own permission (`swingpilot.hotreload`, off by default and rejected in read-only mode) and
   only loads classes from the configured class folders (`swingpilot.hotreloadFolders`), or from the output
   folders of all Maven reactor modules when started with `swingpilot:run`/`swingpilot:replay` (including sibling
   modules found through the parent POM, with the used folders printed and duplicate classes reported). It snapshots loaded
@@ -106,6 +109,9 @@ own code instead, see [Connect your own application](docs/getting-started.md#con
   may be registered twice. A structural rejection offers a confirmed restart of an application started with
   `swing_launch_app` that waits until ready and replays an explicitly marked return plan (`"returnPlan": true`),
   stopping at the first failure and reporting the current screen; restarting loses unsaved input.
+- *From 0.4.0:* Attaching to a running JVM, launching and stopping applications, Spring context and bean discovery,
+  opening screens, drag and drop, `mode=user` mouse input and the wait-before-action check are also available;
+  see [Configuration](docs/configuration.md), [Tools](docs/tools.md) and [Actions](docs/actions.md).
 - An invalid switch or deny pattern keeps the endpoint from starting. Your application starts anyway.
 - When an action answers `pending`, `EDT_TIMEOUT` or an unknown result, do not repeat it blindly; see
   [When an action does not simply answer done](docs/actions.md#when-an-action-does-not-simply-answer-done).
@@ -131,7 +137,7 @@ Swing components
 The MCP server runs outside your application. If it or the AI client stops, the application keeps running, and
 the application itself gains no dependency on any AI vendor.
 
-Projects built with Maven can add one `swingpilot-maven-plugin` entry and run `mvn swingpilot:run` to compile
+*From 0.4.0:* Projects built with Maven can add one `swingpilot-maven-plugin` entry and run `mvn swingpilot:run` to compile
 and start the application with the agent, or `mvn swingpilot:help` to list the goals and parameters. The plugin
 starts read-only by default (`readonly=true` in `swing_health`); `readonly=false`, `deny`, `strictSelectors`,
 `hotreload`, `hotreloadFolders` and `auditFile` can be put in the POM so the rules apply to the whole team, and
@@ -154,7 +160,9 @@ started this way is found by the MCP server without a port or token setting. See
 0.3.0 (2026-12-29) addresses table rows by content, clicks into cells, opens lookup editors, diffs table rows,
 reports late dialogs and their default button, and requires a token by default. 0.2.0 added SSH stdio remote
 access, an optional audit log and safer defaults. Contract tests run over HTTP against the demo on a real Java 7
-JVM. Known limitations are listed in [CHANGELOG.md](CHANGELOG.md).
+JVM. The next release, 0.4.0, is on `main` as `0.4.0-SNAPSHOT` and is not published yet; it adds attaching to
+running JVMs, launching and stopping apps, hot reload, Spring context/bean discovery and screen opening, drag and
+drop, user-mode mouse input and the Maven plugin. Known limitations are listed in [CHANGELOG.md](CHANGELOG.md).
 
 [FxPilot](https://github.com/dbuedenbender/fxpilot) does the same for JavaFX. Both are plain Java under the
 Apache License 2.0, with no runtime dependencies in the agent.

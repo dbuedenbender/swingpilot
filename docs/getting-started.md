@@ -1,5 +1,8 @@
 # Getting started
 
+The version numbers here name 0.3.0, the latest release. What needs the unreleased 0.4.0 is marked *from 0.4.0*;
+builds from `main` report `0.4.0-SNAPSHOT`.
+
 ## Try it with the demo
 
 The release package contains a small demo application. Start it with the agent; any Java 7 or newer runtime
@@ -14,7 +17,7 @@ From a source build the jars are `swingpilot-agent/target/swingpilot-agent.jar` 
 
 With `token=auto` (also the default without `token=`) the endpoint writes a random token to `%LOCALAPPDATA%\SwingPilot\ports\8766.token`
 (`~/.swingpilot/ports` elsewhere), and the MCP server reads it from there. The file is deleted when the app exits.
-Next to it the endpoint writes `<pid>.json` with the port, main class, Java version, agent version, start time
+*From 0.4.0*, next to it the endpoint writes `<pid>.json` with the port, main class, Java version, agent version, start time
 and token; `port=0` lets the system pick a free port. A single running app needs no port setting in the MCP
 server, and several apps can run in parallel and be addressed by their `port`. See
 [Process registry](configuration.md#process-registry).
@@ -40,8 +43,8 @@ application; see [Connecting your own application](#connect-your-own-application
 
 ## Connect your own application
 
-Both ways use the same `swingpilot-agent.jar` from the release package. Loading the agent into an already running
-JVM through the Attach API is also tested for Java 7, 8 and 21; see
+Both ways use the same `swingpilot-agent.jar` from the release package. *From 0.4.0*, loading the agent into an
+already running JVM through the Attach API is also supported and tested for Java 7, 8 and 21; see
 [Attaching to a running JVM](compatibility.md#attaching-to-a-running-jvm) for the caveats and the OpenWebStart
 limit.
 
@@ -95,8 +98,11 @@ For Maven, declare the agent from Maven Central like any other dependency:
 ```
 
 The MCP server and replay CLI are published as `io.github.dbuedenbender:swingpilot:0.3.0`.
-Maven projects can instead add `io.github.dbuedenbender:swingpilot-maven-plugin:0.3.0` and run
-`mvn swingpilot:run`; see [Maven plugin](maven-plugin.md#run-goal).
+*From 0.4.0*, Maven projects can instead add `io.github.dbuedenbender:swingpilot-maven-plugin:0.4.0` and run
+`mvn swingpilot:run`; the plugin is new in 0.4.0 and 0.4.0 is not yet published to Maven Central, so build it
+from source on `main` (`0.4.0-SNAPSHOT`) until the release. See [Maven plugin](maven-plugin.md#run-goal).
+From 0.4.0, hot reload, Spring context and bean discovery and opening screens are available as well; see
+[Configuration](configuration.md).
 
 **What the agent can reach.** The endpoint runs inside the application and listens on `127.0.0.1` only. An agent
 gets the Swing UI of this one process, not the desktop: it sees no windows of other applications, and with the

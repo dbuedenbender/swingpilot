@@ -4,11 +4,15 @@ SwingPilot publishes GitHub releases and Maven Central from the same release wor
 `.github/workflows/release.yml` and is triggered by a tag `v<project.version>`. Maven Central setup and secrets
 are described in [maven-central.md](maven-central.md).
 
+`main` always carries the next development version as `-SNAPSHOT` (currently `0.4.0-SNAPSHOT`). A release commit
+on `main` changes `project.version` to the release version (no `-SNAPSHOT`) and is tagged; after the release,
+`main` is set to the next `-SNAPSHOT` version again (for example `0.4.0-SNAPSHOT` after `0.3.0`).
+
 ## Before tagging
 
 - [ ] `CHANGELOG.md` has the release notes and no `Unreleased` leftovers.
 - [ ] `README.md` says the right version/status.
-- [ ] `pom.xml` `<version>` is the release version (no `SNAPSHOT`).
+- [ ] `pom.xml` `<version>` is the release version (no `SNAPSHOT`), with the same version in every module POM.
 - [ ] GitHub secrets for Maven Central are configured (see [maven-central.md](maven-central.md)).
 - [ ] `./mvnw -B clean install` passes with JDK 11 and all window tests.
 - [ ] `./mvnw -B -Psbom verify` passes and writes `target/bom.json`.
@@ -76,7 +80,10 @@ Then publish the GitHub draft and run the installer pin:
 powershell -File scripts\pin-release.ps1 0.3.0
 ```
 
-After publishing, update `README.md` and `CHANGELOG.md` for the next development version.
+After publishing, set `project.version` in `pom.xml` and every module POM to the next `-SNAPSHOT` version (for
+example `0.4.0-SNAPSHOT` after `0.3.0`), update the version numbers in the docs/README that name the latest
+released artifacts and update `CHANGELOG.md` for the next development version. `main` must report a `-SNAPSHOT`
+version except in the release commit that is tagged.
 
 ## If something is wrong
 

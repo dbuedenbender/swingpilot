@@ -17,7 +17,7 @@ Swing components
 
 - `swingpilot-agent` – endpoint, agent and reusable library. Compiled for Java 7, no runtime dependencies.
 - `swingpilot-mcp` – MCP server, tool catalog, record/replay and replay CLI. Compiled for Java 11.
-- `swingpilot-maven-plugin` – Maven plugin with goal prefix `swingpilot`, compiled for Java 8 and bundling
+- `swingpilot-maven-plugin` (from 0.4.0) – Maven plugin with goal prefix `swingpilot`, compiled for Java 8 and bundling
   the matching agent and MCP server jars; provides `help` and `run`. Further Maven goals build on this module.
 - `examples/swing-demo` – Java 7 demo and contract-test target.
 - `contract-tests` – black-box HTTP tests against a running demo.

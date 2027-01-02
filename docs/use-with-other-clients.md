@@ -4,7 +4,7 @@ SwingPilot is a plain stdio MCP server. Any client that can start a local MCP se
 GitHub Copilot, IntelliJ IDEA with Junie or AI Assistant, Cursor, Codex, OpenCode and Gemini CLI. Claude has its
 own guide with a plugin and a one-click bundle: [`use-with-claude.md`](use-with-claude.md).
 
-If your project uses Maven, `mvn swingpilot:setup` copies the bundled server jar to a fixed folder and configures
+*From 0.4.0*, if your project uses Maven, `mvn swingpilot:setup` copies the bundled server jar to a fixed folder and configures
 Claude Code, Claude Desktop, Cursor, Codex and OpenCode for you, keeping existing settings and showing every
 change before asking for confirmation. `mvn swingpilot:uninstall` removes those entries again. See
 [Maven plugin](maven-plugin.md#setup-and-uninstall-goals). The manual steps below work without Maven and show

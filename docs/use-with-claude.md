@@ -1,5 +1,8 @@
 # Use SwingPilot with Claude
 
+The version numbers here name 0.3.0, the latest release. What needs the unreleased 0.4.0 is marked *from 0.4.0*;
+builds from `main` report `0.4.0-SNAPSHOT`.
+
 SwingPilot gives Claude MCP tools for a **running Java Swing application**. The tools are `swing_*`: read the
 component tree, click, type, select, answer dialogs, compare table rows, take screenshots and replay recorded plans.
 
@@ -126,7 +129,7 @@ Good follow-ups:
 - Start read-only (`-Dswingpilot.readonly=true`) when exploring an unfamiliar or production-like application.
 - `-Dswingpilot.deny=text=Exit,postButton` blocks matching components; describe production effects in
   `SwingPilotServer.setNotes(...)` or `-Dswingpilot.notes=...`.
-- Hot reload is off by default (`swingpilot.hotreload=false`), rejected in read-only mode, and only loads classes
+- *From 0.4.0:* Hot reload is off by default (`swingpilot.hotreload=false`), rejected in read-only mode, and only loads classes
   from `swingpilot.hotreloadFolders`. `swing_hot_reload` applies changed method bodies in one step, rebuilds
   affected screens with `mode=automatic` (or `never`/`all`), and applies structural changes (new methods, fields
   and lambdas) on JetBrains Runtime with `-XX:+AllowEnhancedClassRedefinition` (`structuralChanges: true` in

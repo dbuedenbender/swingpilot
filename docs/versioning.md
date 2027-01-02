@@ -3,6 +3,14 @@
 SwingPilot follows semantic versioning. Before 1.0, minor versions may contain breaking changes; patch versions
 should not.
 
+## Development versions
+
+`main` carries the next `-SNAPSHOT` version (currently `0.4.0-SNAPSHOT`), so a build from `main` can be told apart
+from a release. A release commit on `main` uses the release version without `-SNAPSHOT` and is tagged
+`v<version>`; after every release, `main` is set to the next `-SNAPSHOT` version. Documentation names the latest
+released artifact versions and marks features that need the unreleased next version with *from <version>* (for
+example *from 0.4.0*).
+
 ## Public API
 
 - The agent's public Java API is `SwingPilotAgent`, `SwingPilotServer` and the documented configuration

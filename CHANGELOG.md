@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## Unreleased (0.4.0)
+
+### Build
+
+- `main` now carries the next development version, `0.4.0-SNAPSHOT`, instead of the last release version. The
+  documentation names the latest released artifacts (0.3.0) and marks features that need the unreleased 0.4.0 with
+  *from 0.4.0*; a CI check fails when a doc names an artifact version that does not exist on Maven Central unless
+  the doc says it is not yet published.
 
 ### Security
 

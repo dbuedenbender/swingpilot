@@ -1,5 +1,8 @@
 # Compatibility
 
+The version numbers here name 0.3.0, the latest release. Hot reload, Spring support, attaching and the Maven
+plugin are *from 0.4.0*, the unreleased next release; builds from `main` report `0.4.0-SNAPSHOT`.
+
 Tested and expected environments. “Tested” means covered by CI or the contract runner; other combinations are
 supported but not continuously verified.
 
@@ -9,10 +12,10 @@ supported but not continuously verified.
 |---|---|---|
 | Agent / demo | 7+ | Compiled with `--release 7`; CI uses a Java 7 runtime for the contract job |
 | MCP server | 11+ | Uses `java.net.http` and `java.nio.file` |
-| Maven plugin | 8+ | Compiled with `--release 8`; `mvn swingpilot:help` is tested with Maven on Java 8, 11 and 21; `mvn swingpilot:run` compiles and starts the demo and a multi-module sample project and can run the application on a separate JDK chosen by `javaHome` or a Maven toolchain (tested with Maven on Java 17 starting a Java 7 sample) |
+| Maven plugin (from 0.4.0) | 8+ | Compiled with `--release 8`; `mvn swingpilot:help` is tested with Maven on Java 8, 11 and 21; `mvn swingpilot:run` compiles and starts the demo and a multi-module sample project and can run the application on a separate JDK chosen by `javaHome` or a Maven toolchain (tested with Maven on Java 17 starting a Java 7 sample) |
 | Build | 11–19 | Enforced by `maven-enforcer-plugin`; JDK 20+ cannot compile for 7. With `-Pjdk11-toolchain` Maven may run on 20+ while the compiler uses a JDK 11 toolchain; see [Build with a JDK 11 toolchain](build-toolchain.md) |
 
-## Hot reload on JetBrains Runtime
+## Hot reload on JetBrains Runtime (from 0.4.0)
 
 Structural class changes (new or removed methods and fields, new lambdas) are applied only when the application
 runs on JetBrains Runtime started with `-XX:+AllowEnhancedClassRedefinition`. `swing_health` reports
@@ -49,7 +52,7 @@ $env:JAVA_HOME = 'C:\path\to\jdk-11'
 powershell -File contract-tests\run-jbr-hotreload.ps1 -JbrHome 'C:\path\to\jbr-21'
 ```
 
-## Spring
+## Spring (from 0.4.0)
 
 Spring support uses reflection only and keeps no Spring dependency or Spring classes in the published
 artifacts; it recognises `org.springframework.context.ApplicationContext` by name. The following versions are
@@ -73,7 +76,7 @@ agent opens the needed `java.desktop` packages with `Instrumentation.redefineMod
 as a library without `-javaagent` on Java 16+, pass
 `--add-opens java.desktop/javax.swing=ALL-UNNAMED --add-opens java.desktop/java.awt.dnd=ALL-UNNAMED`.
 
-## Attaching to a running JVM
+## Attaching to a running JVM (from 0.4.0)
 
 The agent can be loaded into an application that was started without `-javaagent` through the JDK Attach API
 (`SwingPilotAgent.agentmain`). The matrix below was tested with `attach-tests/AttachAgent.java` (Java 11+
@@ -189,7 +192,7 @@ the same matrices in the `attach` job of `.github/workflows/build.yml` on Linux 
 
 ## Known limits
 
-Current as of 0.3.0; the same list is in [CHANGELOG.md](../CHANGELOG.md#known-limitations).
+Current as of 0.3.0 (0.4.0 changes are listed in the unreleased section of [CHANGELOG.md](../CHANGELOG.md#unreleased)).
 
 - `ref` paths are positional. Use `uid` when popups or dialogs can change the path.
 - Clicks report `done` without checking what they caused. After a click that should close a dialog, check with
