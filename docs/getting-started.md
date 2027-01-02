@@ -95,6 +95,8 @@ For Maven, declare the agent from Maven Central like any other dependency:
 ```
 
 The MCP server and replay CLI are published as `io.github.dbuedenbender:swingpilot:0.3.0`.
+Maven projects can instead add `io.github.dbuedenbender:swingpilot-maven-plugin:0.3.0` and run
+`mvn swingpilot:run`; see [Maven plugin](maven-plugin.md#run-goal).
 
 **What the agent can reach.** The endpoint runs inside the application and listens on `127.0.0.1` only. An agent
 gets the Swing UI of this one process, not the desktop: it sees no windows of other applications, and with the

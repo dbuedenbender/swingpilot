@@ -43,6 +43,13 @@
 
 ### New
 
+- The new `swingpilot:run` Maven goal compiles the project, resolves its runtime class path with reactor class
+  folders before their jars, finds the main class from the jar, assembly or exec plugin settings (with
+  `mainClass` / `-Dswingpilot.mainClass` to override), and starts the application in its own JVM with the bundled
+  agent at `port=0,token=auto`. The agent registers the process so an MCP server finds the single running app
+  without a port or token setting. Long class paths use a pathing jar on Windows, and Maven shutdown or Ctrl+C
+  stops the application. The demo POM includes the plugin and the integration tests start a single-module and a
+  multi-module sample project without plugin parameters. See [docs/maven-plugin.md](docs/maven-plugin.md).
 - New `swingpilot-maven-plugin` module, compiled for Java 8 and published to Maven Central with the parent,
   agent and MCP server. It uses the goal prefix `swingpilot` and bundles the matching `swingpilot-agent` and
   `swingpilot` jars under `META-INF/swingpilot/`. The `help` goal lists every goal and every parameter with its

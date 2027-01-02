@@ -117,9 +117,10 @@ Swing components
 The MCP server runs outside your application. If it or the AI client stops, the application keeps running, and
 the application itself gains no dependency on any AI vendor.
 
-Projects built with Maven can add one `swingpilot-maven-plugin` entry and run `mvn swingpilot:help`. The plugin
-is compiled for Java 8 and bundles the matching agent and MCP server versions; see
-[Maven plugin](docs/maven-plugin.md).
+Projects built with Maven can add one `swingpilot-maven-plugin` entry and run `mvn swingpilot:run` to compile
+and start the application with the agent, or `mvn swingpilot:help` to list the goals and parameters. The plugin
+is compiled for Java 8 and bundles the matching agent and MCP server versions; a single app started this way is
+found by the MCP server without a port or token setting. See [Maven plugin](docs/maven-plugin.md).
 
 ## Status
 

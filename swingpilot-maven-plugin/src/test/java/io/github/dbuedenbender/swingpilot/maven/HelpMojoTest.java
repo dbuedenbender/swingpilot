@@ -65,11 +65,18 @@ class HelpMojoTest {
     void descriptorUsesTheSwingPilotGoalPrefixAndDescribesEveryParameter() throws Exception {
         PluginDescriptor descriptor = descriptor();
         assertEquals("swingpilot", descriptor.getGoalPrefix());
-        assertEquals("help", descriptor.getMojos().get(0).getGoal());
-        for (org.apache.maven.plugin.descriptor.Parameter parameter : descriptor.getMojos().get(0).getParameters()) {
-            assertEquals(false, parameter.getDescription() == null || parameter.getDescription().trim().isEmpty(),
-                    parameter.getName());
+        boolean sawHelp = false;
+        boolean sawRun = false;
+        for (org.apache.maven.plugin.descriptor.MojoDescriptor mojo : descriptor.getMojos()) {
+            sawHelp |= "help".equals(mojo.getGoal());
+            sawRun |= "run".equals(mojo.getGoal());
+            for (org.apache.maven.plugin.descriptor.Parameter parameter : mojo.getParameters()) {
+                assertFalse(parameter.getDescription() == null || parameter.getDescription().trim().isEmpty(),
+                        mojo.getGoal() + " parameter " + parameter.getName());
+            }
         }
+        assertTrue(sawHelp, "help goal is missing");
+        assertTrue(sawRun, "run goal is missing");
     }
 
     @Test
@@ -77,16 +84,27 @@ class HelpMojoTest {
         String text = help(descriptor(), false, null).render();
         assertTrue(text.contains("SwingPilot Maven plugin"), text);
         assertTrue(text.contains("swingpilot:help"), text);
+        assertTrue(text.contains("swingpilot:run"), text);
+        assertTrue(text.contains("This plugin has 2 goals:"), text);
         assertTrue(text.contains("Available parameters:"), text);
-        for (String parameter : new String[]{"detail", "goal", "indentSize", "lineLength"}) {
+        for (String parameter : new String[]{"detail", "goal", "indentSize", "lineLength", "mainClass"}) {
             assertTrue(text.contains(parameter), parameter + "\n" + text);
         }
         assertTrue(text.contains("show the type, default value"), text);
         assertTrue(text.contains("The goal to describe"), text);
         assertTrue(text.contains("Number of spaces per indentation level"), text);
         assertTrue(text.contains("Maximum line length"), text);
+        assertTrue(text.contains("Overrides the main class"), text);
         assertFalse(text.contains("plugin (type"), "the injected descriptor is not a user parameter");
         assertFalse(text.contains("(type:"), text);
+    }
+
+    @Test
+    void detailDescribesTheRunGoalParameters() throws Exception {
+        String text = help(descriptor(), true, "run").render();
+        assertTrue(text.contains("swingpilot:run"), text);
+        assertTrue(text.contains("mainClass (type: java.lang.String, property: ${swingpilot.mainClass})"), text);
+        assertFalse(text.contains("swingpilot:help"), text);
     }
 
     @Test
