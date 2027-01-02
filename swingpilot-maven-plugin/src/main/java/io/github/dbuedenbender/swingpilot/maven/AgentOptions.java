@@ -20,12 +20,17 @@ import org.apache.maven.plugin.logging.Log;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Validates the safety switches of the {@code run} and {@code replay} goals and forwards them to the bundled agent
  * before the application starts. The {@code run} goal is read-only unless {@code readonly=false} is set
- * explicitly; the {@code replay} goal requires that explicit setting because plans perform actions.
+ * explicitly; the {@code replay} goal requires that explicit setting because plans perform actions. Hot reload is
+ * off unless {@code hotreload=true} is set and is always rejected in read-only mode.
  */
 final class AgentOptions {
 
@@ -37,14 +42,18 @@ final class AgentOptions {
 
     final boolean readOnly;
     final Boolean strictSelectors;
+    final Boolean hotReload;
+    final List<File> hotReloadFolders;
     final String deny;
     final int denyPatternCount;
     final File auditFile;
 
-    private AgentOptions(boolean readOnly, Boolean strictSelectors, String deny, int denyPatternCount,
-                         File auditFile) {
+    private AgentOptions(boolean readOnly, Boolean strictSelectors, Boolean hotReload, List<File> hotReloadFolders,
+                         String deny, int denyPatternCount, File auditFile) {
         this.readOnly = readOnly;
         this.strictSelectors = strictSelectors;
+        this.hotReload = hotReload;
+        this.hotReloadFolders = hotReloadFolders;
         this.deny = deny;
         this.denyPatternCount = denyPatternCount;
         this.auditFile = auditFile;
@@ -53,14 +62,28 @@ final class AgentOptions {
     /** Parses the {@code run} settings; without an explicit value the application starts read-only. */
     static AgentOptions forRun(String readonly, String deny, String strictSelectors, String auditFile,
                                File basedir) throws MojoExecutionException {
+        return forRun(readonly, deny, strictSelectors, auditFile, null, null, basedir);
+    }
+
+    /** Parses the {@code run} settings including the separate hot reload permission and its class folders. */
+    static AgentOptions forRun(String readonly, String deny, String strictSelectors, String auditFile,
+                               String hotreload, String hotreloadFolders, File basedir)
+            throws MojoExecutionException {
         Boolean configuredReadOnly = parseFlag(readonly, "readonly");
         boolean readOnly = configuredReadOnly == null || configuredReadOnly.booleanValue();
-        return create(readOnly, deny, strictSelectors, auditFile, basedir);
+        return create(readOnly, deny, strictSelectors, auditFile, hotreload, hotreloadFolders, basedir);
     }
 
     /** Parses the {@code replay} settings; replay needs an explicit {@code readonly=false} to allow actions. */
     static AgentOptions forReplay(String readonly, String deny, String strictSelectors, String auditFile,
                                   File basedir) throws MojoExecutionException {
+        return forReplay(readonly, deny, strictSelectors, auditFile, null, null, basedir);
+    }
+
+    /** Parses the {@code replay} settings including the separate hot reload permission and its class folders. */
+    static AgentOptions forReplay(String readonly, String deny, String strictSelectors, String auditFile,
+                                  String hotreload, String hotreloadFolders, File basedir)
+            throws MojoExecutionException {
         Boolean configuredReadOnly = parseFlag(readonly, "readonly");
         if (configuredReadOnly == null) {
             throw new MojoExecutionException("swingpilot:replay needs actions to run plans. "
@@ -72,15 +95,19 @@ final class AgentOptions {
                     + "Set <readonly>false</readonly> in the plugin configuration or pass "
                     + "-Dswingpilot.readonly=false.");
         }
-        return create(false, deny, strictSelectors, auditFile, basedir);
+        return create(false, deny, strictSelectors, auditFile, hotreload, hotreloadFolders, basedir);
     }
 
     private static AgentOptions create(boolean readOnly, String deny, String strictSelectors, String auditFile,
-                                       File basedir) throws MojoExecutionException {
+                                       String hotreload, String hotreloadFolders, File basedir)
+            throws MojoExecutionException {
         Boolean strict = parseFlag(strictSelectors, "strictSelectors");
+        Boolean hot = parseFlag(hotreload, "hotreload");
+        List<File> folders = resolveHotReloadFolders(hotreloadFolders, basedir);
         DenyPatterns patterns = parseDeny(deny);
         File resolvedAuditFile = resolveAuditFile(auditFile, basedir);
-        return new AgentOptions(readOnly, strict, patterns.joined, patterns.count, resolvedAuditFile);
+        return new AgentOptions(readOnly, strict, hot, folders, patterns.joined, patterns.count,
+                resolvedAuditFile);
     }
 
     private static Boolean parseFlag(String raw, String name) throws MojoExecutionException {
@@ -156,6 +183,38 @@ final class AgentOptions {
         return new MojoExecutionException("Invalid deny pattern '" + pattern + "': " + reason);
     }
 
+    private static List<File> resolveHotReloadFolders(String raw, File basedir) throws MojoExecutionException {
+        if (raw == null || raw.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        Set<File> folders = new LinkedHashSet<File>();
+        String separators = "," + Pattern.quote(File.pathSeparator);
+        for (String part : raw.split("[" + separators + "]")) {
+            String value = part.trim();
+            if (value.isEmpty()) {
+                continue;
+            }
+            try {
+                File folder = new File(value);
+                if (!folder.isAbsolute() && basedir != null) {
+                    folder = new File(basedir, value);
+                }
+                folder = folder.toPath().toAbsolutePath().normalize().toFile();
+                if (folder.exists() && !folder.isDirectory()) {
+                    throw new MojoExecutionException("Invalid hotreloadFolders entry '" + value + "': " + folder
+                            + " is not a directory");
+                }
+                folders.add(folder);
+            } catch (MojoExecutionException e) {
+                throw e;
+            } catch (RuntimeException e) {
+                throw new MojoExecutionException("Invalid hotreloadFolders entry '" + value + "': "
+                        + e.getMessage(), e);
+            }
+        }
+        return Collections.unmodifiableList(new ArrayList<File>(folders));
+    }
+
     private static File resolveAuditFile(String raw, File basedir) throws MojoExecutionException {
         if (raw == null || raw.trim().isEmpty()) {
             return null;
@@ -189,17 +248,23 @@ final class AgentOptions {
         if (strictSelectors != null) {
             args.append(",strictSelectors=").append(strictSelectors.booleanValue());
         }
+        if (hotReload != null) {
+            args.append(",hotreload=").append(hotReload.booleanValue());
+        }
         return args.toString();
     }
 
-    /** Adds the deny list and audit file as JVM system properties before the class path and main class. */
+    /** Adds the deny list, audit file and hot reload class folders as JVM system properties. */
     void addSystemProperties(List<String> command) {
         int index = 2;
         if (deny != null) {
             command.add(index++, "-Dswingpilot.deny=" + deny);
         }
         if (auditFile != null) {
-            command.add(index, "-Dswingpilot.auditFile=" + auditFile.getAbsolutePath());
+            command.add(index++, "-Dswingpilot.auditFile=" + auditFile.getAbsolutePath());
+        }
+        if (!hotReloadFolders.isEmpty()) {
+            command.add(index, "-Dswingpilot.hotreloadFolders=" + joinFolders(hotReloadFolders));
         }
     }
 
@@ -211,16 +276,43 @@ final class AgentOptions {
         return env != null && "true".equalsIgnoreCase(env.trim());
     }
 
+    /** Effective hot reload permission: switched on and not read-only. */
+    boolean hotReloadEnabled() {
+        return hotReload != null && hotReload.booleanValue() && !readOnly;
+    }
+
+    private static String joinFolders(List<File> folders) {
+        StringBuilder joined = new StringBuilder();
+        for (File folder : folders) {
+            if (joined.length() > 0) {
+                joined.append(',');
+            }
+            joined.append(folder.getAbsolutePath());
+        }
+        return joined.toString();
+    }
+
     /** Prints the active safety mode and, in read-only mode, how the developer can allow actions. */
     void logMode(Log log) {
         log.info("SwingPilot mode: readonly=" + readOnly + ", strictSelectors=" + strictSelectorsEnabled()
                 + ", denyPatterns=" + denyPatternCount + ", auditFile="
-                + (auditFile == null ? "none" : auditFile.getAbsolutePath()));
+                + (auditFile == null ? "none" : auditFile.getAbsolutePath())
+                + ", hotreload=" + hotReloadEnabled() + ", hotreloadFolders=" + hotReloadFolders.size());
         if (readOnly) {
             log.info("Read-only mode: actions are rejected. To allow actions set <readonly>false</readonly> in the "
                     + "plugin configuration or pass -Dswingpilot.readonly=false.");
         } else {
             log.info("Actions are allowed (readonly=false)");
+        }
+        if (Boolean.TRUE.equals(hotReload) && readOnly) {
+            log.info("Hot reload is configured but rejected in read-only mode.");
+        } else if (hotReloadEnabled()) {
+            if (hotReloadFolders.isEmpty()) {
+                log.warn("Hot reload is enabled but no class folders are configured; every reload will be rejected.");
+            } else {
+                log.warn("Hot reload is enabled (hotreload=true): compiled classes from "
+                        + hotReloadFolders.size() + " class folder(s) can be loaded into the application.");
+            }
         }
     }
 

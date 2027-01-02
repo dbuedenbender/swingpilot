@@ -8,7 +8,7 @@ then need `X-SwingPilot-Client: swingpilot-mcp`.
 
 | Path | Query | Result |
 |---|---|---|
-| `/health` | – | Status, version, Java, look and feel, windows, notes, uptime, request count and the `readonly`, `dangerous`, `strictSelectors`, `token` and `audit` switches, and the effective `actionTimeoutMs` |
+| `/health` | – | Status, version, Java, look and feel, windows, notes, uptime, request count and the `readonly`, `dangerous`, `hotreload`, `hotreloadFolders`, `strictSelectors`, `token` and `audit` switches, and the effective `actionTimeoutMs` |
 | `/windows` | – | Showing windows with index, uid, type, title, owner, bounds |
 | `/tree` | `window`, `selector`, `within`, `nth`, `full`, `maxDepth`, `limit` | Component tree; `truncated` when the node budget is reached |
 | `/view` | `window`, `maxDepth`, `limit` | Compact flat component list |
@@ -118,7 +118,7 @@ ready after `waitMs` also answers with `executed: false` and the reason in `deta
 
 Codes are stable; see `Codes.java`. Common ones: `BAD_REQUEST`, `INVALID_SELECTOR`, `NODE_NOT_FOUND`,
 `NODE_AMBIGUOUS`, `STALE_UID`, `NODE_DENIED`, `NODE_COVERED`, `NODE_OFFSCREEN`, `FILE_NOT_FOUND`, `NATIVE_DRAG`, `READ_ONLY`,
-`DANGEROUS_DISABLED`, `UNAUTHORIZED`, `EDT_TIMEOUT`, `ACTION_NOT_FOUND`, `HOST_REJECTED`, `ORIGIN_REJECTED`,
+`DANGEROUS_DISABLED`, `HOTRELOAD_DISABLED`, `HOTRELOAD_REJECTED`, `UNAUTHORIZED`, `EDT_TIMEOUT`, `ACTION_NOT_FOUND`, `HOST_REJECTED`, `ORIGIN_REJECTED`,
 `BODY_TOO_LARGE`, `UNKNOWN_ENDPOINT`, `INTERNAL_ERROR`.
 
 ## Limits

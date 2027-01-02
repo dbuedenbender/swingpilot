@@ -126,6 +126,8 @@ Good follow-ups:
 - Start read-only (`-Dswingpilot.readonly=true`) when exploring an unfamiliar or production-like application.
 - `-Dswingpilot.deny=text=Exit,postButton` blocks matching components; describe production effects in
   `SwingPilotServer.setNotes(...)` or `-Dswingpilot.notes=...`.
+- Hot reload is off by default (`swingpilot.hotreload=false`), rejected in read-only mode, and only loads classes
+  from `swingpilot.hotreloadFolders`; keep it off outside development. See [SECURITY.md](../SECURITY.md).
 - `swingpilot.dangerous=false` and `SWINGPILOT_DANGEROUS=false` turn off closing windows and file tools outside
   the working directory (the default).
 - Optional `-Dswingpilot.auditFile=...` / `SWINGPILOT_AUDIT_FILE` records every write request as JSONL.

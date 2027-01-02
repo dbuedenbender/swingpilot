@@ -37,6 +37,8 @@
                     <readonly>false</readonly>
                     <deny>printButton,text=Delete all</deny>
                     <strictSelectors>true</strictSelectors>
+                    <hotreload>true</hotreload>
+                    <hotreloadFolders>target/classes</hotreloadFolders>
                     <auditFile>target/swingpilot-audit.jsonl</auditFile>
                 </configuration>
             </plugin>

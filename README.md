@@ -93,6 +93,8 @@ own code instead, see [Connect your own application](docs/getting-started.md#con
   real-world effects such as printing or posting (and screens that must not be opened), and the audit log
   (`swingpilot.auditFile`).
 - Closing windows and file access outside the working directory are off by default.
+- Hot reload has its own permission (`swingpilot.hotreload`, off by default and rejected in read-only mode) and
+  only loads classes from the configured class folders (`swingpilot.hotreloadFolders`).
 - An invalid switch or deny pattern keeps the endpoint from starting. Your application starts anyway.
 - When an action answers `pending`, `EDT_TIMEOUT` or an unknown result, do not repeat it blindly; see
   [When an action does not simply answer done](docs/actions.md#when-an-action-does-not-simply-answer-done).
@@ -120,9 +122,9 @@ the application itself gains no dependency on any AI vendor.
 
 Projects built with Maven can add one `swingpilot-maven-plugin` entry and run `mvn swingpilot:run` to compile
 and start the application with the agent, or `mvn swingpilot:help` to list the goals and parameters. The plugin
-starts read-only by default (`readonly=true` in `swing_health`); `readonly=false`, `deny`, `strictSelectors` and
-`auditFile` can be put in the POM so the rules apply to the whole team, and invalid values stop the build before
-the application starts. The application can run on its own JDK through `javaHome` / `-Dswingpilot.javaHome` or
+starts read-only by default (`readonly=true` in `swing_health`); `readonly=false`, `deny`, `strictSelectors`,
+`hotreload`, `hotreloadFolders` and `auditFile` can be put in the POM so the rules apply to the whole team, and
+invalid values stop the build before the application starts. The application can run on its own JDK through `javaHome` / `-Dswingpilot.javaHome` or
 a Maven toolchain, so Maven on a newer Java can start a Java 7 app. `mvn swingpilot:replay` (default phase
 `integration-test`, requires an explicit `<readonly>false</readonly>`) starts the application, waits for the
 endpoint, replays the configured plans from environment or file variables without printing their values, writes

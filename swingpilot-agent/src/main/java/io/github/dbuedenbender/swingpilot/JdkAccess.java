@@ -49,6 +49,11 @@ final class JdkAccess {
         openLang();
     }
 
+    /** The instrumentation instance of the agent, or null when the endpoint runs as a library. */
+    static Instrumentation instrumentation() {
+        return instrumentation;
+    }
+
     /**
      * Java 9+ module access to {@code java.lang.Thread.target}, which {@link SpringContexts} reads to inspect
      * shutdown hooks and their runnables. On Java 7 and 8 reflection needs no opening.

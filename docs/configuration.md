@@ -9,36 +9,64 @@ Endpoint (system property or environment variable):
 | `swingpilot.tokenDir` | `SWINGPILOT_TOKEN_DIR` | Directory of the token and process registry files |
 | `swingpilot.readonly` | `SWINGPILOT_READONLY` | `true` rejects every POST |
 | `swingpilot.dangerous` | `SWINGPILOT_DANGEROUS` | `true` enables dangerous operations (closing windows, file tools and `swing_drag` file drops outside the working directory); default `false` |
+| `swingpilot.hotreload` | `SWINGPILOT_HOTRELOAD` | Separate permission for hot reload of compiled classes; default `false`, and always rejected in read-only mode |
+| `swingpilot.hotreloadFolders` | `SWINGPILOT_HOTRELOAD_FOLDERS` | Comma or path-separator separated class folders from which hot reload may load classes; empty rejects every class |
 | `swingpilot.auditFile` | `SWINGPILOT_AUDIT_FILE` | Optional JSONL audit log for write requests; blank disables it |
 | `swingpilot.notes` | | Notes for the agent, returned by `/health` |
 | `swingpilot.deny` | `SWINGPILOT_DENY` | Comma-separated selectors of components that must not be driven, or `bean=`/`class=` screen patterns |
 | `swingpilot.strictSelectors` | `SWINGPILOT_STRICT` | `true` rejects actions whose selector matches several components |
 | `swingpilot.actionTimeoutMs` | `SWINGPILOT_ACTION_TIMEOUT_MS` | How long an action may take before it answers `pending`, or `EDT_TIMEOUT` when it has not started (default 2000, 100–60000) |
 
-`readonly`, `dangerous` and `strictSelectors` accept only `true` and `false` (in any case). Any other value, for
-example `yes`, keeps the endpoint off and is reported on stderr; the application itself runs on.
+`readonly`, `dangerous`, `strictSelectors` and `hotreload` accept only `true` and `false` (in any case). Any other
+value, for example `yes`, keeps the endpoint off and is reported on stderr; the application itself runs on.
 
 The Java agent takes the same switches as arguments, separated by commas:
 `-javaagent:swingpilot-agent.jar=port=8766,readonly=true`. Valid arguments are `port`, `token`, `readonly`,
-`dangerous`, `strictSelectors` and `config`. An unknown or repeated argument also keeps the endpoint off.
-`deny` and `notes` may contain commas and are therefore set with `-Dswingpilot.deny=...`,
-`-Dswingpilot.notes=...` or a `config` file only.
+`dangerous`, `strictSelectors`, `hotreload`, `hotreloadFolders` and `config`. An unknown or repeated argument also
+keeps the endpoint off. `deny`, `notes` and multiple `hotreloadFolders` may contain commas and are therefore set
+with `-Dswingpilot.deny=...`, `-Dswingpilot.notes=...`, `-Dswingpilot.hotreloadFolders=...` or a `config` file.
 
 `config=<path>` names a small owner-only JSON object with the attach settings `readonly`, `dangerous`,
-`strictSelectors`, `deny`, `notes` and `auditFile` (strings or booleans). The agent reads it during start and
-deletes it immediately, also when a setting is invalid; an invalid file or setting keeps the endpoint off.
-`swing_connect_app` writes this file for attaching, so values with commas (deny lists, notes) arrive intact.
+`strictSelectors`, `hotreload`, `hotreloadFolders`, `deny`, `notes` and `auditFile` (strings or booleans). The
+agent reads it during start and deletes it immediately, also when a setting is invalid; an invalid file or setting
+keeps the endpoint off. `swing_connect_app` writes this file for attaching, so values with commas (deny lists,
+notes, class folders) arrive intact.
 
 An agent argument wins over the system property, which wins over the environment variable. `readonly` is the
 exception: `true` from any of them wins. At the start the endpoint prints the effective switches to stderr, and
 `swing_health` reports them.
 
 When the Maven plugin starts the application, `swingpilot:run` uses `readonly=true` unless `<readonly>false</readonly>`
-or `-Dswingpilot.readonly=false` is set. The plugin parameters `readonly`, `deny`, `strictSelectors` and
-`auditFile` map to the same properties and environment names above; deny and audit settings are passed to the
-application JVM before the application starts, so they are active before the first action. The plugin rejects
-invalid values before starting the application, prints the active mode, and `swingpilot:replay` requires an
-explicit `readonly=false` to allow actions. See [Maven plugin](maven-plugin.md#safe-defaults-and-project-rules).
+or `-Dswingpilot.readonly=false` is set. The plugin parameters `readonly`, `deny`, `strictSelectors`, `hotreload`,
+`hotreloadFolders` and `auditFile` map to the same properties and environment names above; deny, audit and class
+folder settings are passed to the application JVM before the application starts, so they are active before the
+first action. The plugin rejects invalid values before starting the application, prints the active mode, and
+`swingpilot:replay` requires an explicit `readonly=false` to allow actions.
+See [Maven plugin](maven-plugin.md#safe-defaults-and-project-rules).
+
+## Hot reload permission
+
+Hot reload loads compiled classes into the running application. It has its own switch, separate from
+`dangerous`: `swingpilot.hotreload` (environment `SWINGPILOT_HOTRELOAD`, agent argument `hotreload`, config or
+plugin parameter `hotreload`) is `false` by default. Without it no class can be loaded or changed. It is also
+always rejected in read-only mode, even when the switch is on (`READ_ONLY`), and an explicit `hotreload=true`
+with `readonly=true` reports `hotreload=false` in `swing_health`.
+
+Classes are only accepted from the configured class folders in `swingpilot.hotreloadFolders` (environment
+`SWINGPILOT_HOTRELOAD_FOLDERS`, agent argument or config key `hotreloadFolders`, plugin parameter
+`hotreloadFolders`). The value is a comma or path-separator separated list; the Maven plugin resolves relative
+folders against the project folder and passes them as `-Dswingpilot.hotreloadFolders=...`. A class outside every
+configured folder is rejected with `HOTRELOAD_REJECTED`, as is a class file whose symbolic link resolves outside
+its configured folder; no folder configured rejects every reload. A `class=<name>` deny pattern also blocks hot
+reload of that class (`NODE_DENIED`). The permission is reported by `swing_health` as `hotreload` (effective
+state) and `hotreloadFolders` (the configured folders), and at startup on stderr, including a warning when hot
+reload is enabled; with `hotreload=false` the answer is `HOTRELOAD_DISABLED`. An MCP client cannot turn the
+switch on by itself: attaching only forwards explicit operator settings, and the default read-only attach rejects
+hot reload anyway.
+
+Every reload attempt writes a `reload` entry to the audit log with outcome `applied` or `rejected`, the class
+names and, when rejected, the error code. Enabling hot reload allows code from the configured folders to run
+inside the application JVM; see [SECURITY.md](../SECURITY.md) for the risk and keep it off outside development.
 
 ## Spring context discovery
 
@@ -154,8 +182,9 @@ when a visible field has two possible labels.
 `swingpilot.auditFile` is optional: it appends one JSONL line per write request with time, path, operation,
 selector, window, drag source and target, action, and the bean or class name for screen opens, plus an error line
 with the stable code. Screen opens also write a `screen` line with outcome `opened` (source, bean or class name,
-`created`, window `uid`) or `rejected` (source, bean or class name, error code). Tokens, request bodies, text field
-contents, the data transferred by a drag, dropped file lists and drop contents are never written.
+`created`, window `uid`) or `rejected` (source, bean or class name, error code). Hot reload writes a `reload` line
+with outcome `applied` or `rejected`, the class names and the error code when rejected. Tokens, request bodies,
+text field contents, the data transferred by a drag, dropped file lists and drop contents are never written.
 
 ## Attaching
 
@@ -164,10 +193,11 @@ file. If the MCP server runs on a JRE without the Attach API, it starts the atta
 found through `JAVA_HOME`, `JAVA_HOME_<version>_X64`, `JDK<version>_HOME` or common JDK folders. Attaching is
 read-only by default (`readonly=true`); a developer can allow actions with
 `SWINGPILOT_READONLY=false` or `SWINGPILOT_DANGEROUS=true`. The same settings `swingpilot.readonly`,
-`swingpilot.dangerous`, `swingpilot.strictSelectors` (`SWINGPILOT_STRICT`), `swingpilot.deny` (`SWINGPILOT_DENY`),
-`swingpilot.notes` (`SWINGPILOT_NOTES`) and `swingpilot.auditFile` (`SWINGPILOT_AUDIT_FILE`) are forwarded; a tool
-call cannot change or lift them. An existing agent is connected directly without reloading or changing its
-settings.
+`swingpilot.dangerous`, `swingpilot.strictSelectors` (`SWINGPILOT_STRICT`), `swingpilot.hotreload`
+(`SWINGPILOT_HOTRELOAD`), `swingpilot.hotreloadFolders` (`SWINGPILOT_HOTRELOAD_FOLDERS`), `swingpilot.deny`
+(`SWINGPILOT_DENY`), `swingpilot.notes` (`SWINGPILOT_NOTES`) and `swingpilot.auditFile`
+(`SWINGPILOT_AUDIT_FILE`) are forwarded; hot reload is omitted unless the operator sets it and a tool call cannot
+change or lift any of them. An existing agent is connected directly without reloading or changing its settings.
 
 ## Launch and stop
 

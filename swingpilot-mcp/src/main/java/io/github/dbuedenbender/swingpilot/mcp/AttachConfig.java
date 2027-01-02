@@ -33,7 +33,9 @@ import java.util.Map;
 /**
  * Creates the owner-only JSON settings file handed to {@code SwingPilotAgent} while attaching. The agent reads
  * and deletes it; attaching prefers {@code readonly=true} unless the developer explicitly allows actions in the
- * MCP server configuration ({@code SWINGPILOT_READONLY=false} or {@code SWINGPILOT_DANGEROUS=true}).
+ * MCP server configuration ({@code SWINGPILOT_READONLY=false} or {@code SWINGPILOT_DANGEROUS=true}). Hot reload
+ * stays off unless the developer explicitly sets {@code SWINGPILOT_HOTRELOAD=true}; it is never enabled by a tool
+ * call and read-only attach still rejects it.
  */
 final class AttachConfig {
 
@@ -71,6 +73,9 @@ final class AttachConfig {
         settings.put("readonly", readonly);
         settings.put("dangerous", dangerous);
         putIfPresent(settings, "strictSelectors", setting("swingpilot.strictSelectors", "SWINGPILOT_STRICT"));
+        putIfPresent(settings, "hotreload", setting("swingpilot.hotreload", "SWINGPILOT_HOTRELOAD"));
+        putIfPresent(settings, "hotreloadFolders", setting("swingpilot.hotreloadFolders",
+                "SWINGPILOT_HOTRELOAD_FOLDERS"));
         putIfPresent(settings, "deny", setting("swingpilot.deny", "SWINGPILOT_DENY"));
         putIfPresent(settings, "notes", setting("swingpilot.notes", "SWINGPILOT_NOTES"));
         putIfPresent(settings, "auditFile", setting("swingpilot.auditFile", "SWINGPILOT_AUDIT_FILE"));

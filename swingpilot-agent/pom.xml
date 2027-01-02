@@ -81,6 +81,7 @@
                         <manifestEntries>
                             <Premain-Class>io.github.dbuedenbender.swingpilot.SwingPilotAgent</Premain-Class>
                             <Agent-Class>io.github.dbuedenbender.swingpilot.SwingPilotAgent</Agent-Class>
+                            <Can-Redefine-Classes>true</Can-Redefine-Classes>
                             <Automatic-Module-Name>io.github.dbuedenbender.swingpilot</Automatic-Module-Name>
                             <Implementation-Version>${project.version}</Implementation-Version>
                         </manifestEntries>

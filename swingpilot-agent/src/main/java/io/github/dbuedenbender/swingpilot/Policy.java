@@ -17,13 +17,16 @@
 package io.github.dbuedenbender.swingpilot;
 
 /**
- * Switch for the dangerous operations ({@code swingpilot.dangerous}), such as closing windows. Disabled by
- * default; {@code -Dswingpilot.dangerous=true} (or {@code SWINGPILOT_DANGEROUS=true}) opts in. Also holds the
- * {@code swingpilot.strictSelectors} switch of the running endpoint.
+ * Switch for the dangerous operations ({@code swingpilot.dangerous}), such as closing windows, and the separate
+ * permission for hot reload ({@code swingpilot.hotreload}), both disabled by default. Also holds the
+ * {@code swingpilot.strictSelectors} switch and the read-only state of the running endpoint, so hot reload can
+ * reject code changes in read-only mode even when the hot reload switch is on.
  */
 final class Policy {
 
     private static volatile boolean dangerousAllowed = false;
+    private static volatile boolean hotReloadAllowed = false;
+    private static volatile boolean readOnly = true;
 
     /** null while no endpoint runs. */
     private static volatile Boolean strictSelectors;
@@ -37,6 +40,22 @@ final class Policy {
 
     static boolean dangerousAllowed() {
         return dangerousAllowed;
+    }
+
+    static void setHotReloadAllowed(boolean allowed) {
+        hotReloadAllowed = allowed;
+    }
+
+    static boolean hotReloadAllowed() {
+        return hotReloadAllowed;
+    }
+
+    static void setReadOnly(boolean value) {
+        readOnly = value;
+    }
+
+    static boolean readOnly() {
+        return readOnly;
     }
 
     static void setStrictSelectors(Boolean strict) {

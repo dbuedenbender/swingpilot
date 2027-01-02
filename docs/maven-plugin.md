@@ -140,14 +140,18 @@ below the Windows limit. The class folder and jar order is kept in the jar manif
 | `readonly` | `swingpilot.readonly` | `true` | Reject actions; set `false` explicitly to allow them |
 | `deny` | `swingpilot.deny` | none | Comma-separated selectors of components that must not be driven, or `bean=`/`class=` screen patterns |
 | `strictSelectors` | `swingpilot.strictSelectors` | `false` | Reject actions whose selector matches several components |
+| `hotreload` | `swingpilot.hotreload` | `false` | Separate permission for hot reload; always rejected in read-only mode |
+| `hotreloadFolders` | `swingpilot.hotreloadFolders` | none | Comma-separated class folders from which hot reload may load classes; relative paths use the project folder; empty rejects every class |
 | `auditFile` | `swingpilot.auditFile` | none | Optional JSONL audit log for write requests and opened/rejected screens; relative paths use the project folder |
 
 ### Safe defaults and project rules
 
 Without any setting `swingpilot:run` starts the application read-only: the agent keeps accepting reads, and
 `swing_health` reports `readonly: true`. Before the application starts the goal prints the active mode (readonly,
-strict selectors, deny pattern count and audit file) and, while actions are rejected, how to allow them with
-`<readonly>false</readonly>` or `-Dswingpilot.readonly=false`.
+strict selectors, deny pattern count, audit file, hot reload state and class folder count) and, while actions are
+rejected, how to allow them with `<readonly>false</readonly>` or `-Dswingpilot.readonly=false`. Hot reload is off
+unless `<hotreload>true</hotreload>` (or `-Dswingpilot.hotreload=true`) is set; it is still rejected in read-only
+mode and classes are accepted only from `<hotreloadFolders>`.
 
 Put the rules in the POM so they apply to the whole team and every start:
 
@@ -160,17 +164,21 @@ Put the rules in the POM so they apply to the whole team and every start:
     <readonly>false</readonly>
     <strictSelectors>true</strictSelectors>
     <deny>printButton,text=Delete all</deny>
+    <hotreload>true</hotreload>
+    <hotreloadFolders>target/classes</hotreloadFolders>
     <auditFile>target/swingpilot-audit.jsonl</auditFile>
   </configuration>
 </plugin>
 ```
 
-The deny list and audit file are passed to the application JVM as `-Dswingpilot.deny=...` and
-`-Dswingpilot.auditFile=...`, so they are active in the agent before the first action. `readonly` and
-`strictSelectors` accept only `true` or `false`; an invalid value, an invalid deny pattern (for example `ref=` or
-`uid=`, an unknown prefix, or one without a value including `bean=`/`class=`) and an unusable `auditFile` (for
-example a directory) stop the goal with a clear message before the application starts. The properties `swingpilot.readonly`, `swingpilot.deny`,
-`swingpilot.strictSelectors` and `swingpilot.auditFile` override the POM values from the command line.
+The deny list, class folders and audit file are passed to the application JVM as `-Dswingpilot.deny=...`,
+`-Dswingpilot.hotreloadFolders=...` and `-Dswingpilot.auditFile=...`, so they are active in the agent before the
+first action. `readonly`, `strictSelectors` and `hotreload` accept only `true` or `false`; an invalid value, an
+invalid deny pattern (for example `ref=` or `uid=`, an unknown prefix, or one without a value including
+`bean=`/`class=`), a `hotreloadFolders` entry that is a file, and an unusable `auditFile` (for example a directory)
+stop the goal with a clear message before the application starts. The properties `swingpilot.readonly`,
+`swingpilot.deny`, `swingpilot.strictSelectors`, `swingpilot.hotreload`, `swingpilot.hotreloadFolders` and
+`swingpilot.auditFile` override the POM values from the command line.
 
 The demo in this repository declares the plugin and starts with:
 
@@ -186,8 +194,8 @@ with the bundled agent on a free loopback port, waits until the endpoint answers
 the bundled MCP replay CLI and always stops the application again, also after a failed plan or a timeout. A
 failed plan fails the build. Plans perform actions, so replay does not lift the read-only default on its own:
 the goal stops with a clear message unless `<readonly>false</readonly>` or `-Dswingpilot.readonly=false` is set
-explicitly. The active mode is printed before the application starts, and `deny`, `strictSelectors` and
-`auditFile` apply exactly as for `swingpilot:run`.
+explicitly. The active mode is printed before the application starts, and `deny`, `strictSelectors`, `hotreload`,
+`hotreloadFolders` and `auditFile` apply exactly as for `swingpilot:run`.
 
 The goal's default phase is `integration-test`; binding an execution without a `<phase>` to `verify` or running
 `mvn verify` therefore runs it as part of the lifecycle. You can also bind it explicitly to `integration-test`
@@ -260,6 +268,8 @@ failed plan leaves no application process behind.
 | `readonly` | `swingpilot.readonly` | none | Must be `false` explicitly; replay stops when it is unset, `true` or invalid |
 | `deny` | `swingpilot.deny` | none | Comma-separated selectors of components that must not be driven, or `bean=`/`class=` screen patterns |
 | `strictSelectors` | `swingpilot.strictSelectors` | `false` | Reject actions whose selector matches several components |
+| `hotreload` | `swingpilot.hotreload` | `false` | Separate permission for hot reload; always rejected in read-only mode |
+| `hotreloadFolders` | `swingpilot.hotreloadFolders` | none | Comma-separated class folders from which hot reload may load classes; relative paths use the project folder; empty rejects every class |
 | `auditFile` | `swingpilot.auditFile` | none | Optional JSONL audit log for write requests and opened/rejected screens; relative paths use the project folder |
 | `port` | `swingpilot.replayPort` | `0` | Fixed loopback port for the application endpoint; `0` picks a free port |
 | `startupTimeout` | `swingpilot.startupTimeout` | `60` | Seconds to wait for the endpoint to answer before failing |
@@ -376,7 +386,8 @@ The module is part of the Maven reactor:
 
 Unit tests check the plugin descriptor, the help output, main class discovery, class path order, the Windows
 pathing jar, stopping the application process, JDK selection order and validation, the printed Java version,
-the safe read-only default and forwarding or validation of `readonly`, `deny`, `strictSelectors` and `auditFile`,
+the safe read-only default and forwarding or validation of `readonly`, `deny`, `strictSelectors`, `hotreload`,
+`hotreloadFolders` and `auditFile`,
 setup and uninstall for every supported client (including a repeated setup and uninstall and unchanged other
 MCP servers), confirmation prompts and Java discovery; they also check the bundled jars. Replay unit tests
 start a real sample application with the agent and cover the explicit action setting, success, report and

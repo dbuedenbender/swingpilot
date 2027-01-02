@@ -461,18 +461,22 @@ class ReplayMojoTest {
             set(mojo, "readonly", "false");
             set(mojo, "deny", "printButton, text=Delete all");
             set(mojo, "strictSelectors", "true");
+            set(mojo, "hotreload", "true");
+            set(mojo, "hotreloadFolders", "target/classes");
             set(mojo, "auditFile", "target/swingpilot-audit.jsonl");
             mojo.execute();
 
             String marker = new String(Files.readAllBytes(temp.resolve("replay-app.txt")),
                     StandardCharsets.UTF_8);
-            assertTrue(marker.contains("readonly=false,strictSelectors=true"), marker);
+            String audit = temp.resolve("target/swingpilot-audit.jsonl").toAbsolutePath().normalize().toString();
+            String classes = temp.resolve("target/classes").toAbsolutePath().normalize().toString();
+            assertTrue(marker.contains("readonly=false,strictSelectors=true,hotreload=true"), marker);
             assertTrue(marker.contains("-Dswingpilot.deny=printButton,text=Delete all"), marker);
-            assertTrue(marker.contains("-Dswingpilot.auditFile="
-                    + temp.resolve("target/swingpilot-audit.jsonl").toAbsolutePath().normalize()), marker);
+            assertTrue(marker.contains("-Dswingpilot.auditFile=" + audit), marker);
+            assertTrue(marker.contains("-Dswingpilot.hotreloadFolders=" + classes), marker);
             assertTrue(contains(lines, "SwingPilot mode: readonly=false, strictSelectors=true, denyPatterns=2, "
-                    + "auditFile=" + temp.resolve("target/swingpilot-audit.jsonl").toAbsolutePath().normalize()),
-                    String.valueOf(lines));
+                    + "auditFile=" + audit + ", hotreload=true, hotreloadFolders=1"), String.valueOf(lines));
+            assertTrue(contains(lines, "Hot reload is enabled"), String.valueOf(lines));
             assertTrue(contains(lines, "Actions are allowed (readonly=false)"), String.valueOf(lines));
         } finally {
             restoreTokenDirValue(previousTokenDir);

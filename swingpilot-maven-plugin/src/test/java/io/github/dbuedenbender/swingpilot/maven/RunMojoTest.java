@@ -212,16 +212,21 @@ class RunMojoTest {
             set(mojo, "readonly", "false");
             set(mojo, "deny", "printButton, text=Delete all");
             set(mojo, "strictSelectors", "true");
+            set(mojo, "hotreload", "true");
+            set(mojo, "hotreloadFolders", "target/classes");
             set(mojo, "auditFile", "target/swingpilot-audit.jsonl");
             mojo.execute();
             String marker = new String(Files.readAllBytes(temp.resolve("run-marker.txt")),
                     StandardCharsets.UTF_8);
             String audit = temp.resolve("target/swingpilot-audit.jsonl").toAbsolutePath().normalize().toString();
-            assertTrue(marker.contains("readonly=false,strictSelectors=true"), marker);
+            String classes = temp.resolve("target/classes").toAbsolutePath().normalize().toString();
+            assertTrue(marker.contains("readonly=false,strictSelectors=true,hotreload=true"), marker);
             assertTrue(marker.contains("-Dswingpilot.deny=printButton,text=Delete all"), marker);
             assertTrue(marker.contains("-Dswingpilot.auditFile=" + audit), marker);
+            assertTrue(marker.contains("-Dswingpilot.hotreloadFolders=" + classes), marker);
             assertTrue(contains(lines, "SwingPilot mode: readonly=false, strictSelectors=true, denyPatterns=2, "
-                    + "auditFile=" + audit), String.valueOf(lines));
+                    + "auditFile=" + audit + ", hotreload=true, hotreloadFolders=1"), String.valueOf(lines));
+            assertTrue(contains(lines, "Hot reload is enabled"), String.valueOf(lines));
             assertTrue(contains(lines, "Actions are allowed (readonly=false)"), String.valueOf(lines));
         } finally {
             restoreTokenDir(previousTokenDir);
@@ -237,6 +242,7 @@ class RunMojoTest {
         String[][] invalid = {
                 {"readonly", "yes", "readonly", "true or false"},
                 {"strictSelectors", "maybe", "strictSelectors", "true or false"},
+                {"hotreload", "sometimes", "hotreload", "true or false"},
                 {"deny", "ref=frame/path", "deny", "ref= and uid="},
                 {"deny", "text=", "deny", "no value"},
                 {"deny", "bean=", "deny", "no value"},

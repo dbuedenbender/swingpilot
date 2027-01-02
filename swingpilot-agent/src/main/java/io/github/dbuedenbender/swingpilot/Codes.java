@@ -35,6 +35,8 @@ final class Codes {
     static final String ORIGIN_REJECTED = "ORIGIN_REJECTED";
     static final String READ_ONLY = "READ_ONLY";
     static final String DANGEROUS_DISABLED = "DANGEROUS_DISABLED";
+    static final String HOTRELOAD_DISABLED = "HOTRELOAD_DISABLED";
+    static final String HOTRELOAD_REJECTED = "HOTRELOAD_REJECTED";
     static final String NODE_DENIED = "NODE_DENIED";
     static final String UNKNOWN_ENDPOINT = "UNKNOWN_ENDPOINT";
     static final String METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED";

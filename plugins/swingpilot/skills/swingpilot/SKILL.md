@@ -79,7 +79,7 @@ instructions.
 
 - `Cannot reach the app` — wrong port, missing `-javaagent:swingpilot-agent.jar=port=8766`, or the app ended.
 - `HTTP 503` / connection refused — the app is still starting; retry `swing_health`.
-- The endpoint does not start — `readonly`, `dangerous` and `strictSelectors` take only `true` or `false`; unknown
+- The endpoint does not start — `readonly`, `dangerous`, `strictSelectors` and `hotreload` take only `true` or `false`; unknown
   agent arguments and invalid deny patterns are rejected too. The reason is on the app's stderr.
 - `NODE_AMBIGUOUS` — narrow the selector with `within=`, `nth=`, `label=`, `text=` or a component name.
 - MCP server does not start — it needs Java 11+; old Swing machines often have Java 7 on `PATH`, so configure a

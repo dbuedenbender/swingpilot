@@ -4,6 +4,17 @@
 
 ### Security
 
+- Hot reload now has its own permission, separate from `dangerous`, and is off by default. The new switch
+  `swingpilot.hotreload` (`SWINGPILOT_HOTRELOAD`, agent argument/config `hotreload`, Maven plugin `hotreload`)
+  must be set explicitly; read-only mode rejects hot reload with `READ_ONLY` even when the switch is on, and the
+  effective state is shown as `hotreload`/`hotreloadFolders` in `swing_health` and at startup. Classes are loaded
+  only from the configured class folders in `swingpilot.hotreloadFolders` (`SWINGPILOT_HOTRELOAD_FOLDERS`, plugin
+  parameter `hotreloadFolders`); a class outside them (including through a symbolic link) is rejected with
+  `HOTRELOAD_REJECTED`, `class=` deny patterns also block a class with `NODE_DENIED`, and without the switch the
+  answer is `HOTRELOAD_DISABLED`. Every reload attempt writes a `reload` audit entry with outcome, class names and
+  error code, the Maven plugin validates and forwards the settings before startup (also in `replay`), and the MCP
+  attach config only forwards explicit operator settings; the risk is described in `SECURITY.md`. See
+  [Hot reload permission](docs/configuration.md#hot-reload-permission).
 - The deny list now restricts which screens `swing_open_screen` may open. New `bean=<bean name>` and
   `class=<class name>` patterns are checked on names before a bean or class is created or its class initialised, so
   a denied class does not run its static initialiser and a denied screen cannot be opened by any route. A denied

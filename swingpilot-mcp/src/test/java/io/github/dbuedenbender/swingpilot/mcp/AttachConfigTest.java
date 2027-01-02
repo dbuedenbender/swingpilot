@@ -34,7 +34,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AttachConfigTest {
 
     private static final String[] PROPERTIES = {"swingpilot.readonly", "swingpilot.dangerous",
-            "swingpilot.strictSelectors", "swingpilot.deny", "swingpilot.notes", "swingpilot.auditFile"};
+            "swingpilot.strictSelectors", "swingpilot.hotreload", "swingpilot.hotreloadFolders",
+            "swingpilot.deny", "swingpilot.notes", "swingpilot.auditFile"};
 
     @BeforeEach
     void resetPolicy() {
@@ -55,13 +56,18 @@ class AttachConfigTest {
         assertEquals("true", defaults.get("readonly"));
         assertEquals("false", defaults.get("dangerous"));
         assertFalse(defaults.containsKey("deny"));
+        assertFalse(defaults.containsKey("hotreload"), "hot reload must stay off unless explicitly configured");
 
         System.setProperty("swingpilot.strictSelectors", "true");
+        System.setProperty("swingpilot.hotreload", "true");
+        System.setProperty("swingpilot.hotreloadFolders", "target/classes,lib/target/classes");
         System.setProperty("swingpilot.deny", "text=Exit,postButton");
         System.setProperty("swingpilot.notes", "Read only test system");
         System.setProperty("swingpilot.auditFile", "test-audit.jsonl");
         Map<String, Object> configured = AttachConfig.settings();
         assertEquals("true", configured.get("strictSelectors"));
+        assertEquals("true", configured.get("hotreload"));
+        assertEquals("target/classes,lib/target/classes", configured.get("hotreloadFolders"));
         assertEquals("text=Exit,postButton", configured.get("deny"));
         assertEquals("Read only test system", configured.get("notes"));
         assertEquals("test-audit.jsonl", configured.get("auditFile"));

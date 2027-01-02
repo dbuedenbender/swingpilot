@@ -26,8 +26,10 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.text.SimpleDateFormat;
+import java.util.Collections;
 import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -36,7 +38,8 @@ import java.util.Map;
  * {@code SWINGPILOT_AUDIT_FILE}; disabled when the value is blank. Only request metadata is logged: never the
  * token, request body, text field contents or password values. Screen opening additionally writes a
  * {@code screen} entry with outcome {@code opened} or {@code rejected}, the bean or class name and the window
- * {@code uid} when opened.
+ * {@code uid} when opened. Hot reload writes a {@code reload} entry with outcome {@code applied} or
+ * {@code rejected}, the class names and the error code when rejected.
  */
 final class AuditLog {
 
@@ -89,6 +92,18 @@ final class AuditLog {
             return;
         }
         Map<String, Object> entry = screen("rejected", source, bean, className);
+        putIfPresent(entry, "code", code);
+        append(entry);
+    }
+
+    /** One hot reload attempt with its class names, outcome and optional stable error code. */
+    void reload(String outcome, List<String> classNames, String code) {
+        if (file == null) {
+            return;
+        }
+        Map<String, Object> entry = base("reload");
+        entry.put("outcome", outcome);
+        entry.put("classes", classNames == null ? Collections.<String>emptyList() : classNames);
         putIfPresent(entry, "code", code);
         append(entry);
     }

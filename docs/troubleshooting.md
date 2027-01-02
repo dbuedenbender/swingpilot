@@ -4,8 +4,9 @@
 
 - `swingpilot.port` / `SWINGPILOT_PORT` must be set; without it the endpoint stays off.
 - Check the stderr line `[swingpilot] listening on ...` or `could not start on port ...`.
-- `readonly`, `dangerous` and `strictSelectors` accept only `true` or `false`. Any other value, an unknown agent
-  argument or an invalid deny pattern keeps the endpoint off; the stderr line `[swingpilot] ...` names the reason.
+- `readonly`, `dangerous`, `strictSelectors` and `hotreload` accept only `true` or `false`. Any other value, an
+  unknown agent argument, an invalid deny pattern or an invalid hotreload class folder entry keeps the endpoint
+  off; the stderr line `[swingpilot] ...` names the reason.
 - A token that contains a comma cannot be an agent argument; use `-Dswingpilot.token` or `SWINGPILOT_TOKEN`.
 - A port can only be used once. Use `port=0` to let the JVM pick one in tests, or a free port.
 
