@@ -173,6 +173,49 @@ final class DenyList {
         }
     }
 
+    /**
+     * Checks a button that is not on screen yet (a dialog button before its dialog opened) against the deny
+     * patterns. Only properties that can be predicted are checked: the type JButton and the expected texts.
+     * The real component is checked again before it is pressed.
+     */
+    static void checkDeniedButton(String what, List<String> texts) {
+        List<String> patterns = denyPatterns;
+        if (patterns.isEmpty() || texts == null || texts.isEmpty()) {
+            return;
+        }
+        for (String pattern : patterns) {
+            String sel = Selectors.normalize(pattern);
+            int eq = sel.indexOf('=');
+            String kind = sel.substring(0, eq);
+            String value = sel.substring(eq + 1);
+            boolean hit = false;
+            if ("type".equals(kind)) {
+                hit = "JButton".equals(value) || "javax.swing.JButton".equals(value)
+                        || "AbstractButton".equals(value) || "javax.swing.AbstractButton".equals(value)
+                        || "JComponent".equals(value) || "javax.swing.JComponent".equals(value)
+                        || "Component".equals(value) || "java.awt.Component".equals(value);
+            } else if ("text".equals(kind) || "text*".equals(kind)) {
+                for (String text : texts) {
+                    if (VisibleText.matches(text, value, kind.equals("text*"))) {
+                        hit = true;
+                        break;
+                    }
+                }
+            } else if ("accessible".equals(kind) || "accessible*".equals(kind)) {
+                boolean contains = kind.endsWith("*");
+                for (String text : texts) {
+                    if (text != null && (contains ? text.contains(value) : text.equalsIgnoreCase(value))) {
+                        hit = true;
+                        break;
+                    }
+                }
+            }
+            if (hit) {
+                throw denied(what, pattern);
+            }
+        }
+    }
+
     /** Tabs are no components; {@code text=} patterns apply to their titles, everything else to the pane. */
     static void checkTab(JTabbedPane pane, int index) {
         List<String> patterns = denyPatterns;

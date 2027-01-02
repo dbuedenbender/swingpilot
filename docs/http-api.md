@@ -86,7 +86,7 @@ that says when a screen cannot be rebuilt and has to be opened again. See
 Direct endpoints are aliases of `/exec`. They exist for clients that do not want to build an operation `op`:
 
 `/click`, `/drag`, `/hover`, `/setText`, `/type`, `/key`, `/select`, `/value`, `/expand`, `/check`, `/menu`,
-`/robotClick`, `/robotDrag`, plus the extended operations:
+`/dialog`, `/robotClick`, `/robotDrag`, plus the extended operations:
 
 ```
 /exec?op=click&selector=...
@@ -94,6 +94,9 @@ Direct endpoints are aliases of `/exec`. They exist for clients that do not want
 /exec?op=tableClick&selector=ordersTable&row=Code%3DSP01&column=Recipe&clicks=2
 /exec?op=tableLookup&selector=ordersTable&row=3&column=Recipe
 /exec?op=window&action=accept
+/exec?op=dialog&button=yes
+/exec?op=dialog&button=ok&text=Ada
+/exec?op=dialog&button=open&path=target%2Freport.txt
 /exec?op=openScreen&bean=customerFrame
 /exec?op=openScreen&className=example.CustomerPanel
 POST /exec?op=hotReload&classes=example.CustomerPanel,example.CustomerPanel$1
@@ -125,6 +128,15 @@ Replayed plans without a mode keep `fire` for click and `mouse` for hover; recor
 Every write operation accepts `settleMs` (0 to 10000, default 0): after a `done`, the endpoint waits up to that long
 for a modal dialog, adds it as `dialogs` and answers as soon as one is open. Dialog entries carry `defaultButton`, the button
 that ENTER and `window action=accept` press.
+
+From 0.4.0, write operations and action tools also accept `dialog=<role or text>` for a modal dialog the action
+opens in the same call: `ok`, `yes`, `no`, `cancel`, `open`, `save` and `close` are resolved with the look and
+feel's texts, any other value is a button text; `dialogText` and `dialogPath` fill input and file dialogs. The
+answer carries `title`, `message`, `button` and `dialog`, and the action fails with `DIALOG_NOT_FOUND` when no
+dialog opens. A denied dialog button is checked before the action starts where possible and again before it is
+pressed, and a path outside the working directory needs `swingpilot.dangerous=true` (`DANGEROUS_DISABLED`). The
+`dialog` operation answers an already open modal dialog (`button`, `text`, `path`, `window`); its direct alias is
+`POST /dialog`. The response repeats the dialog's title and message.
 
 Write operations also accept `view`: `changes` (default) compares the compact text view before and after the
 action (after `settleMs`) and returns `view` with `new`/`added`, `removed` and `changed` entries (changed entries
@@ -164,7 +176,7 @@ repeating it is safe. Without `executed: false`, assume that an action may have 
 ready after `waitMs` also answers with `executed: false` and the reason in `details.reason`.
 
 Codes are stable; see `Codes.java`. Common ones: `BAD_REQUEST`, `INVALID_SELECTOR`, `NODE_NOT_FOUND`,
-`NODE_AMBIGUOUS`, `STALE_UID`, `NODE_DENIED`, `NODE_COVERED`, `NODE_OFFSCREEN`, `FILE_NOT_FOUND`, `NATIVE_DRAG`, `READ_ONLY`,
+`NODE_AMBIGUOUS`, `STALE_UID`, `NODE_DENIED`, `NODE_COVERED`, `NODE_OFFSCREEN`, `FILE_NOT_FOUND`, `DIALOG_NOT_FOUND`, `NATIVE_DRAG`, `READ_ONLY`,
 `DANGEROUS_DISABLED`, `HOTRELOAD_DISABLED`, `HOTRELOAD_REJECTED`, `UNAUTHORIZED`, `EDT_TIMEOUT`, `ACTION_NOT_FOUND`, `HOST_REJECTED`, `ORIGIN_REJECTED`,
 `BODY_TOO_LARGE`, `UNKNOWN_ENDPOINT`, `INTERNAL_ERROR`.
 

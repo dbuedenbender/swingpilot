@@ -87,7 +87,7 @@ class ToolCatalogTest {
             assertEquals(e.kind == Kind.READ, annotations.get("readOnlyHint"), e.name);
             assertEquals(false, annotations.get("openWorldHint"));
         }
-        assertEquals(47, ToolCatalog.entries().size(), "tool count changed; update README and the profiles");
+        assertEquals(48, ToolCatalog.entries().size(), "tool count changed; update README and the profiles");
     }
 
     @Test
@@ -243,7 +243,7 @@ class ToolCatalogTest {
     void mutatingToolsAreRecorded() {
         for (String tool : new String[]{"swing_click", "swing_drag", "swing_set_text", "swing_type", "swing_select", "swing_set_value",
                 "swing_set_checked", "swing_press_key", "swing_click_menu", "swing_context_menu", "swing_table",
-                "swing_window", "swing_open_screen", "swing_exec"}) {
+                "swing_window", "swing_dialog", "swing_open_screen", "swing_exec"}) {
             assertTrue(ToolCatalog.isRecorded(tool), tool);
         }
         assertFalse(ToolCatalog.isRecorded("swing_idle"));
@@ -287,6 +287,20 @@ class ToolCatalogTest {
             }
         }
         throw new AssertionError(tool);
+    }
+
+    @Test
+    public void dialogToolAndActionSchemasAnswerDialogs() {
+        Map<?, ?> dialog = (Map<?, ?>) ((Map<?, ?>) definition("swing_dialog").get("inputSchema")).get("properties");
+        for (String name : new String[]{"button", "text", "path", "window", "view"}) {
+            assertNotNull(dialog.get(name), "swing_dialog misses " + name);
+        }
+        assertTrue(String.valueOf(definition("swing_dialog").get("description")).contains("title/message"));
+        for (String tool : new String[]{"swing_click", "swing_click_menu", "swing_press_key", "swing_table",
+                "swing_window", "swing_open_screen"}) {
+            Map<?, ?> actionProps = (Map<?, ?>) ((Map<?, ?>) definition(tool).get("inputSchema")).get("properties");
+            assertNotNull(actionProps.get("dialog"), tool + " misses dialog");
+        }
     }
 
     @Test

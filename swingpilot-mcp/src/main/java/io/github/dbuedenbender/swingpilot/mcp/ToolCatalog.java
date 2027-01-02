@@ -24,6 +24,7 @@ import java.util.*;
 
 import static io.github.dbuedenbender.swingpilot.mcp.ToolSchemas.actionProps;
 import static io.github.dbuedenbender.swingpilot.mcp.ToolSchemas.commitProp;
+import static io.github.dbuedenbender.swingpilot.mcp.ToolSchemas.dialogProp;
 import static io.github.dbuedenbender.swingpilot.mcp.ToolSchemas.prop2;
 import static io.github.dbuedenbender.swingpilot.mcp.ToolSchemas.settleProp;
 import static io.github.dbuedenbender.swingpilot.mcp.ToolSchemas.waitProp;
@@ -189,26 +190,25 @@ final class ToolCatalog {
         List<Entry> t = new ArrayList<>();
         t.add(tool("swing_health", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/health", a, base)),
-                "Check whether the Swing app runs with the SwingPilot endpoint. Returns Java version, look and feel, "
-                + "window titles and app-specific notes and warnings. Call this first.", props()));
+                "Check endpoint, Java, LAF, titles, notes, readonly/dangerous/hotreload/token/audit.", props()));
         t.add(tool("swing_list_windows", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/windows", a, base)),
-                "List all showing windows (frames, dialogs, popups) with index, type, title, owner and bounds.", props()));
+                "Showing windows: index, type, title, owner, bounds.", props()));
         t.add(tool("swing_list_apps", Profile.STANDARD, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(Json.write(AppDiscovery.list())),
-                "List Java apps: pid, main/jar, Java, agent, port, attachable.", props()));
+                "Java apps: pid, main/jar, Java, agent, port, attachable.", props()));
         t.add(tool("swing_connect_app", Profile.STANDARD, Kind.LOCAL, NOT_RECORDED,
                 (a, base) -> Results.text(Json.write(AppConnector.connect(a))),
-                "Attach to a Java process by pid; later calls need no port; never implicit.",
+                "Attach agent by pid; later calls need no port.",
                 props("pid", "integer", "Process ID from swing_list_apps"), "pid"));
         t.add(tool("swing_launch_app", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> Results.text(Json.write(ProcessTools.launch(a))),
-                "Launch java -jar, script, Maven or Gradle; attach agent; failure shows last output.",
+                "Launch command, attach agent; failure shows last output.",
                 props("command", "string", "Command to run", "workingDir", "string", "Working directory",
                         "javaVersion", "string", "Java home, java executable or version"), "command"));
         t.add(tool("swing_stop_app", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> Results.text(Json.write(ProcessTools.stop(a))),
-                "Stop a registered app; normal exit first; refuses non-agent processes.",
+                "Stop registered app; refuses non-agent.",
                 props("pid", "integer", "Process ID (default: connected app)")));
 
         Map<String, Object> tree = selectorProps("Subtree root (optional)");
@@ -218,7 +218,7 @@ final class ToolCatalog {
         tree.put("limit", prop("integer", "Max nodes (default 2000, max 20000)"));
         t.add(tool("swing_get_tree", Profile.STANDARD, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/tree", ToolHandlers.withSelector(a, "window", "full", "maxDepth", "limit"), base)),
-                "Component tree with type, name, text, ref; prefer swing_get_view.", tree));
+                "Component tree: type, name, text, ref.", tree));
         Map<String, Object> viewProps = props("window", "string", "Window index or title:<text> (default: focused)",
                 "maxDepth", "integer", "Maximum depth (default 50)",
                 "limit", "integer", "Maximum components (default 200, max 500)");
@@ -226,18 +226,17 @@ final class ToolCatalog {
         t.add(tool("swing_get_view", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/view",
                         ToolHandlers.pick(a, "window", "maxDepth", "limit", "format"), base)),
-                "Compact list; format=text = outline with data, uid.", viewProps));
+                "Compact view; format=text outline.", viewProps));
         t.add(tool("swing_get_node", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/node", ToolHandlers.withSelector(a), base)),
-                "State of one component, including table/list/tree rows; call swing_find if several may match.",
+                "Component state incl. table/list/tree rows; swing_find if ambiguous.",
                 selectorProps("Target component"), "selector"));
 
         Map<String, Object> find = selectorProps("Components to list");
         find.put("limit", prop("integer", "Max components to return (default 20, max 200)"));
         t.add(tool("swing_find", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/matches", ToolHandlers.withSelector(a, "limit"), base)),
-                "List all components matching a selector with count, type, name, text and ref, to check or refine a "
-                + "selector.", find, "selector"));
+                "All selector matches: count, type, name, text, ref.", find, "selector"));
 
         Map<String, Object> shot = selectorProps("Only this component (optional)");
         shot.put("window", prop("string", "Window index or title:<text> (default: focused)"));
@@ -249,17 +248,17 @@ final class ToolCatalog {
                 + "heavyweight AWT components)"));
         t.add(tool("swing_screenshot", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> ToolHandlers.screenshot(ToolHandlers.withSelector(a, "window", "x", "y", "width", "height", "mode"), base),
-                "Screenshot a window or component, optionally cropped.", shot));
+                "Screenshot window/component, optionally cropped.", shot));
 
         Map<String, Object> diff = selectorProps("Only this component (optional)");
-        diff.put("window", prop("string", "Window index or title:<text>"));
+        diff.put("window", prop("string", "Window index/title:<text>"));
         diff.put("baseline", prop("string", "Baseline PNG path"));
         diff.put("tolerance", prop("number", "Max differing pixel fraction (0.01)"));
         diff.put("update", prop("boolean", "Write new baseline"));
         diff.put("saveDiff", prop("string", "Diff PNG path (optional)"));
         t.add(tool("swing_screenshot_diff", Profile.STANDARD, Kind.LOCAL, RECORDED,
                 (a, base) -> ToolHandlers.screenshotDiff(a, base),
-                "Compare screenshot with baseline PNG; passing checks are recorded.",
+                "Compare screenshot to baseline; record on pass.",
                 diff, "baseline"));
 
         Map<String, Object> wait = selectorProps("Target component");
@@ -267,13 +266,13 @@ final class ToolCatalog {
         stateProps(wait);
         t.add(tool("swing_wait_for", Profile.CORE, Kind.READ, RECORDED,
                 (a, base) -> ToolHandlers.waitFor(a, base),
-                "Wait until component matches selector and expected state arguments.", wait, "selector"));
+                "Wait for selector and expected state.", wait, "selector"));
 
         Map<String, Object> assertion = selectorProps("Target component");
         stateProps(assertion);
         t.add(tool("swing_assert", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> NodeAssert.assertNode(a),
-                "Check component state; expected values as arguments; passing assertions are recorded and replayed.",
+                "Check component state; recorded on pass.",
                 assertion, "selector"));
         t.add(tool("swing_wait_for_window", Profile.STANDARD, Kind.READ, NOT_RECORDED,
                 (a, base) -> ToolHandlers.waitForWindow(a, base),
@@ -291,17 +290,17 @@ final class ToolCatalog {
         click.put("y", prop("integer", "Click Y (default: center)"));
         t.add(tool("swing_click", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("click", a, base),
-                "Click; mode=user (default) clicks like a real mouse, focuses first (FOCUS_REJECTED). Check "
-                + "swing_health for real-world side effects. Modal dialog: status=pending with dialogs (defaultButton = "
-                + "ENTER/accept); answer first.",
+                "Click; mode=user clicks like a real mouse and focuses first (FOCUS_REJECTED); check swing_health "
+                + "for real-world side effects. Modal dialog: status=pending with dialogs; answer first.",
                 click, "selector"));
         Map<String, Object> hover = selectorProps("Target component");
         hover.put("mode", prop("string", "user (default) or mouse"));
         hover.put("waitMs", waitProp());
         hover.put("view", viewProp());
+        hover.put("dialog", dialogProp());
         t.add(tool("swing_hover", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("hover", a, base),
-                "Hover a component, e.g. for rollover or tooltips.",
+                "Hover a component for rollover or tooltips.",
                 hover, "selector"));
         Map<String, Object> drag = props(
                 "source", "string", "Source selector",
@@ -330,9 +329,10 @@ final class ToolCatalog {
         drag.put("mode", prop("string", "user/window"));
         drag.put("waitMs", waitProp());
         drag.put("view", viewProp());
+        drag.put("dialog", dialogProp());
         t.add(tool("swing_drag", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("drag", a, base),
-                "Drag: slider, divider, TransferHandler, list/table/tree, files.", drag));
+                "Drag slider, divider, TransferHandler, list/table/tree, files.", drag));
 
         Map<String, Object> setText = actionProps("Text field or editable combo");
         setText.put("text", prop("string", "New text"));
@@ -341,8 +341,7 @@ final class ToolCatalog {
         setText.put("sensitive", prop("boolean", "Secret text; a recording stores ${password} and exception reports mask it"));
         t.add(tool("swing_set_text", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("setText", a, base),
-                "Replace text and send KEY_RELEASED so key listeners run; commit for Enter/focus-loss bindings; "
-                + "password text is not stored in plans.",
+                "Replace text; commit for Enter/focus-loss; sensitive hides passwords.",
                 setText, "selector", "text"));
         Map<String, Object> type = actionProps("Text component");
         type.put("text", prop("string", "Text to type"));
@@ -350,7 +349,7 @@ final class ToolCatalog {
         type.put("sensitive", prop("boolean", "Secret text; a recording stores ${password} and exception reports mask it"));
         t.add(tool("swing_type", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("type", a, base),
-                "Type text key by key at the end; commit for values taken on Enter/focus loss.",
+                "Type text key by key; commit for Enter/focus-loss.",
                 type, "selector", "text"));
 
         Map<String, Object> key = selectorProps("Component that gets the key (optional)");
@@ -360,61 +359,65 @@ final class ToolCatalog {
         key.put("waitMs", waitProp());
         key.put("settleMs", settleProp());
         key.put("view", viewProp());
+        key.put("dialog", dialogProp());
         t.add(tool("swing_press_key", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("pressKey", a, base),
-                "Press key with modifiers; without selector the focus owner gets it.", key, "key"));
+                "Press key with modifiers; default: focus owner.", key, "key"));
+        Map<String, Object> hotkey = with(with(props("keys", "string", "Key combination",
+                        "window", "string", "Window index/title:<text>",
+                        "view", "string", "changes/full/none"),
+                        "settleMs", "integer", "Late-dialog wait ms (max 10000, default 0)"),
+                        "waitMs", "integer", "Ready wait ms (default 2000)");
+        hotkey.put("dialog", dialogProp());
         t.add(tool("swing_hotkey", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("hotkey", a, base),
-                "Send a key combination such as CTRL+S, CTRL+SHIFT+T or ALT+F4 to the focus owner.",
-                with(with(props("keys", "string", "Key combination", "window", "string", "Window index or title:<text>",
-                        "view", "string", "changes(default)/full/none"),
-                        "settleMs", "integer", "Late-dialog wait ms (max 10000, default 0)"),
-                        "waitMs", "integer", "Ready wait ms (default 2000)"),
-                "keys"));
+                "Send key combination such as CTRL+S or ALT+F4.",
+                hotkey, "keys"));
 
         Map<String, Object> select = actionProps("Combo, list, table, tree or tabs");
         select.put("value", prop("string", "Item text as shown (table rows: 'cell | cell'; trees: also 'Root > Child')"));
         select.put("index", prop("integer", "Item, row or tab index"));
         t.add(tool("swing_select", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("select", a, base),
-                "Select combo/list/table/tree item or tab by visible text or index.", select, "selector"));
+                "Select combo/list/table/tree/tab by text or index.", select, "selector"));
         Map<String, Object> value = actionProps("Slider, spinner, scroll bar, combo or text");
         value.put("value", prop("string", "New value (spinner dates as 2026-11-27)"));
         t.add(tool("swing_set_value", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("value", a, base),
-                "Set slider, spinner (number/list/date), scroll bar or combo value.", value,
+                "Set slider, spinner, scrollbar or combo value.", value,
                 "selector", "value"));
         Map<String, Object> checked = actionProps("Check box, radio, toggle or menu check");
         checked.put("checked", prop("boolean", "Desired state"));
         t.add(tool("swing_set_checked", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("check", a, base),
-                "Check/uncheck check box or toggle; clicked only when state differs.", checked, "selector", "checked"));
+                "Check/uncheck box or toggle; clicks only if state differs.", checked, "selector", "checked"));
         Map<String, Object> expanded = actionProps("JTree");
         expanded.put("value", prop("string", "Text or path 'Root > Child'"));
         expanded.put("index", prop("integer", "Visible row index"));
         expanded.put("expanded", prop("boolean", "true expand (default), false collapse"));
         t.add(tool("swing_set_expanded", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("expand", a, base),
-                "Expand or collapse tree item; hidden parents expand first.",
+                "Expand/collapse tree item.",
                 expanded, "selector"));
 
         Map<String, Object> menu = selectorProps("JMenuBar (optional, default: menu bar of the window)");
         menu.put("menu", prop("string", "Text of the top-level menu"));
         menu.put("item", prop("string", "Text of the menu item"));
         menu.put("path", prop("string", "Full path, e.g. File > Export > PDF"));
-        menu.put("window", prop("string", "Window index or title:<text>"));
+        menu.put("window", prop("string", "Window index/title:<text>"));
         menu.put("waitMs", waitProp());
         menu.put("settleMs", settleProp());
         menu.put("view", viewProp());
+        menu.put("dialog", dialogProp());
         t.add(tool("swing_click_menu", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.clickMenu(a, base),
-                "Fire menu entry by path; a path ending at a menu opens it.", menu));
+                "Fire menu path; menu path opens.", menu));
         Map<String, Object> context = actionProps("Component whose context menu to open");
         context.put("item", prop("string", "Entry to fire, e.g. Copy or 'More > Detail'; without it the menu stays open "
                 + "and the result lists its items"));
         t.add(tool("swing_context_menu", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.contextMenu(a, base),
-                "Open context menu and optionally fire an entry.", context, "selector"));
+                "Open context menu, optionally fire.", context, "selector"));
 
         Map<String, Object> table = selectorProps("JTable");
         table.put("action", prop("string", "cell, rows, diff, edit, click, lookup, sort, select or scroll"));
@@ -436,95 +439,115 @@ final class ToolCatalog {
         table.put("waitMs", waitProp());
         table.put("settleMs", prop("integer", "rows/diff settle ms (default 300); writes dialog wait"));
         table.put("view", viewProp());
+        table.put("dialog", dialogProp());
         t.add(tool("swing_table", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.table(a, base),
-                "JTable: cell, rows, edit, click, lookup, sort, select, scroll, diff; row=Code=SP01.",
+                "JTable: cell, rows, edit, click, lookup, sort, select, scroll, diff.",
                 table, "selector", "action"));
         // Keep catalog descriptions short: every client pays for the list in each session.
         Map<String, Object> treeProps = selectorProps("JTree");
         treeProps.put("waitMs", waitProp());
+        treeProps.put("dialog", dialogProp());
         t.add(tool("swing_tree", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("tree", a, base),
-                "Expand, collapse or select JTree items.",
+                "Expand, collapse or select tree items.",
                 with(treeProps, "action", "string", "expand, collapse, expandAll, collapseAll, select",
                         "value", "string", "Item text or path 'Root > Child'", "index", "integer", "Visible row index",
-                        "view", "string", "changes(default)/full/none"),
+                        "view", "string", "changes/full/none"),
                 "selector", "action"));
         Map<String, Object> tabProps = selectorProps("JTabbedPane");
         tabProps.put("waitMs", waitProp());
+        tabProps.put("dialog", dialogProp());
         t.add(tool("swing_tab", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("tab", a, base),
-                "Select a JTabbedPane tab by title or index.",
+                "Select tab by title or index.",
                 with(tabProps, "action", "string", "select (default)",
                         "tab", "string", "Tab title", "index", "integer", "Tab index",
-                        "view", "string", "changes(default)/full/none"), "selector"));
+                        "view", "string", "changes/full/none"), "selector"));
+        Map<String, Object> windowProps = props("window", "string", "Window index/title:<text>",
+                "action", "string", "Window action",
+                "x", "integer", "Move X", "y", "integer", "Move Y", "width", "integer", "Resize width",
+                "height", "integer", "Resize height", "settleMs", "integer", "Late dialog ms (max 10000)",
+                "view", "string", "changes/full/none");
+        windowProps.put("dialog", dialogProp());
         t.add(tool("swing_window", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("window", a, base),
                 "Window: focus, close (SWINGPILOT_DANGEROUS=false), iconify, restore, maximize, move, resize, "
-                + "accept, dismiss; reports stillOpen.",
-                props("window", "string", "Window index or title:<text>", "action", "string", "Window action",
-                        "x", "integer", "Move X", "y", "integer", "Move Y", "width", "integer", "Resize width",
-                        "height", "integer", "Resize height", "settleMs", "integer", "Late dialog ms (max 10000)",
-                        "view", "string", "changes(default)/full/none"),
-                "action"));
+                + "accept, dismiss.",
+                windowProps, "action"));
+        Map<String, Object> dialogProps = props(
+                "button", "string", "Role ok/yes/no/cancel/open/save/close or text",
+                "text", "string", "Input dialog answer",
+                "path", "string", "File/dir for file chooser",
+                "window", "string", "Dialog index/title:<text> (default newest)");
+        dialogProps.put("view", viewProp());
+        t.add(tool("swing_dialog", Profile.STANDARD, Kind.WRITE, RECORDED,
+                (a, base) -> ToolHandlers.exec("dialog", a, base),
+                "Answer dialog by role (ok/yes/no/cancel/open/save/close) or text; text input, path chooser "
+                + "(outside needs dangerous=true); fails without dialog; returns title/message.",
+                dialogProps));
         Map<String, Object> focusProps = selectorProps("Target component");
         focusProps.put("waitMs", waitProp());
         focusProps.put("view", viewProp());
+        focusProps.put("dialog", dialogProp());
         t.add(tool("swing_focus", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("focus", a, base),
-                "Move keyboard focus to component.", focusProps, "selector"));
+                "Focus component.", focusProps, "selector"));
         Map<String, Object> selectionProps = selectorProps("JList, JTable or JTree");
         selectionProps.put("waitMs", waitProp());
         selectionProps.put("view", viewProp());
+        selectionProps.put("dialog", dialogProp());
         t.add(tool("swing_selection", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.selection(a, base),
-                "Select rows or clear (also trees).",
+                "Select rows or clear selection.",
                 with(selectionProps, "action", "string", "rows or clear",
                         "indices", "string", "Comma separated row indices"), "selector", "action"));
         t.add(tool("swing_action_status", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> ToolHandlers.exec("actionStatus", a, base),
-                "Outcome of a status=pending action: RUNNING, DONE or FAILED (with code). Works while the UI is blocked.",
+                "Outcome of pending action: RUNNING, DONE or FAILED (code).",
                 props("id", "string", "actionId from the pending answer"), "id"));
         t.add(tool("swing_idle", Profile.STANDARD, Kind.READ, NOT_RECORDED,
                 (a, base) -> ToolHandlers.exec("idle", a, base),
-                "Wait until the EDT processed queued work.", props()));
+                "Wait until EDT processed queued work.", props()));
+        Map<String, Object> robotClick = props("window", "string", "Window index/title:<text>",
+                "x", "number", "X in the window content", "y", "number", "Y in the window content",
+                "view", "string", "changes/full/none");
+        robotClick.put("dialog", dialogProp());
         t.add(tool("swing_robot_click", Profile.ALL, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("robotClick", a, base),
-                "Move the REAL mouse and click at a point of a window (coordinates as in a window screenshot). Use only "
-                + "when there is no component to address, e.g. custom painted areas.",
-                props("window", "string", "Window index or title:<text>", "x", "number", "X in the window content",
-                        "y", "number", "Y in the window content",
-                        "view", "string", "changes(default)/full/none"), "x", "y"));
+                "Move the REAL mouse and click a window point; for custom painted areas.",
+                robotClick, "x", "y"));
+        Map<String, Object> robotDrag = props("window", "string", "Window index/title:<text>",
+                "x1", "number", "Start x", "y1", "number", "Start y",
+                "x2", "number", "End x", "y2", "number", "End y",
+                "view", "string", "changes/full/none");
+        robotDrag.put("dialog", dialogProp());
         t.add(tool("swing_robot_drag", Profile.ALL, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("robotDrag", a, base),
-                "Drag with the REAL mouse from one point of a window to another, e.g. drag and drop.",
-                props("window", "string", "Window index or title:<text>", "x1", "number", "Start x", "y1", "number", "Start y",
-                        "x2", "number", "End x", "y2", "number", "End y",
-                        "view", "string", "changes(default)/full/none"), "x1", "y1", "x2", "y2"));
+                "Drag with the REAL mouse between window points.",
+                robotDrag, "x1", "y1", "x2", "y2"));
         t.add(tool("swing_exec", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.execGeneric(a, base),
-                "Needs SWINGPILOT_EXEC=true. Run endpoint op, args in 'args': click, "
-                + "drag, hover, setText, type, pressKey, hotkey, select, value, check, expand, focus, selectRows, clearSelection, "
-                + "robotClick, robotDrag, tableCell, tableRows, tableClick, tableLookup, tableSelect, tableEdit, "
-                + "tableSort, tableScroll, tree, tab, "
-                + "menu, contextMenu, contextMenuItem, window, actionStatus, idle, springContext, springBeans, "
-                + "openScreen, hotReload.",
+                "SWINGPILOT_EXEC=true; op with 'args': click,drag,hover,setText,type,pressKey,hotkey,select,value,check,"
+                + "expand,focus,selectRows,clearSelection,robotClick,robotDrag,tableCell,tableRows,tableClick,tableLookup,"
+                + "tableSelect,tableEdit,tableSort,tableScroll,tree,tab,menu,contextMenu,contextMenuItem,window,dialog,"
+                + "actionStatus,idle,springContext,springBeans,openScreen,hotReload.",
                 props("op", "string", "Operation name", "args", "object", "Operation arguments"), "op"));
         t.add(tool("swing_spring_beans", Profile.STANDARD, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/spring/beans",
                         ToolHandlers.pick(a, "filter", "limit", "includeSpring"), base)),
-                "List Spring beans (name, type, scope); windows/panels marked open; filter, limit, includeSpring; no "
-                + "bean created, no property values.",
+                "List Spring beans (name, type, scope); windows/panels marked open; filter, limit.",
                 props("filter", "string", "Name or type filter",
                         "limit", "integer", "Max beans (default 200, max 2000)",
                         "includeSpring", "boolean", "Include Spring beans (default false)")));
+        Map<String, Object> openScreen = props("bean", "string", "Spring bean name",
+                "className", "string", "Class name (no-arg ctor)",
+                "view", "string", "changes/full/none");
+        openScreen.put("dialog", dialogProp());
         t.add(tool("swing_open_screen", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("openScreen", a, base),
-                "Open window/panel by Spring bean or class (no-arg ctor); panel in new frame; reuses open screen; "
-                + "returns window uid.",
-                props("bean", "string", "Spring bean name",
-                        "className", "string", "Class name (no-arg ctor)",
-                        "view", "string", "changes(default)/full/none")));
+                "Open window/panel by bean or class; reuses open screen; returns window uid.",
+                openScreen));
         Map<String, Object> hotReload = new LinkedHashMap<>();
         hotReload.put("classes", Map.of("type", List.of("string", "array"),
                 "items", Map.of("type", "string"),
@@ -540,32 +563,31 @@ final class ToolCatalog {
         hotReload.put("delayMs", Map.of("type", "integer",
                 "description", "Delay between return plan steps in ms"));
         hotReload.put("view", viewProp());
+        hotReload.put("dialog", dialogProp());
         t.add(tool("swing_hot_reload", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> ToolHandlers.hotReload(a, base),
-                "Reload classes from hotreloadFolders: method bodies in one step; structural changes need JetBrains "
-                + "Runtime with -XX:+AllowEnhancedClassRedefinition (structuralChanges in swing_health); mode "
-                + "automatic/never/all; needs hotreload=true; rejected structural changes offer restart via returnPlan "
-                + "+ confirm=true (unsaved input is lost).",
+                "Reload classes from hotreloadFolders; structural changes need JetBrains Runtime; mode "
+                + "automatic/never/all; needs hotreload=true; restart via returnPlan+confirm=true (input lost).",
                 hotReload, "classes"));
 
         t.add(tool("swing_batch", Profile.CORE, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> ToolHandlers.batch(a),
-                "Several tool calls in one request; each recorded; returns only the last action's view.",
+                "Several tool calls in one request; each recorded; returns last action's view.",
                 props("calls", "array", "List of {tool: string, args: object}"), "calls"));
 
         t.add(tool("swing_record_start", Profile.STANDARD, Kind.LOCAL, NOT_RECORDED,
                 (a, base) -> Recorder.startRecording(a),
-                "Record mutating tools and passing asserts as plan.",
+                "Record actions/asserts as plan.",
                 props("name", "string", "Plan name",
                         "returnPlan", "boolean", "Mark as a return plan (replay after restart)")));
         t.add(tool("swing_record_stop", Profile.STANDARD, Kind.LOCAL, NOT_RECORDED,
                 (a, base) -> Recorder.stopRecording(a),
-                "Stop recording; return or write plan JSON.",
+                "Stop recording; return/write plan.",
                 props("file", "string", "Plan file (optional)", "name", "string", "Plan name override",
                         "returnPlan", "boolean", "Mark as a return plan (replay after restart)")));
         t.add(tool("swing_replay", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> Replayer.replay(a),
-                "Replay plan; reports steps; stops at first failure.",
+                "Replay plan; stops on failure.",
                 props("file", "string", "Plan JSON file", "stopOnError", "boolean", "Default true",
                         "delayMs", "integer", "Delay between steps in ms",
                         "variables", "object", "Values for ${name} placeholders",
@@ -574,7 +596,7 @@ final class ToolCatalog {
                         "junitReport", "string", "JUnit XML report path")));
         t.add(tool("swing_retry", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> ToolHandlers.retryTool(a),
-                "Repeat read-only tool until success; writes need force=true.",
+                "Repeat read-only; writes need force=true.",
                 props("tool", "string", "Tool name", "args", "object", "Tool arguments",
                         "attempts", "integer", "Max attempts (default 3)",
                         "delayMs", "integer", "Delay ms (default 300)",

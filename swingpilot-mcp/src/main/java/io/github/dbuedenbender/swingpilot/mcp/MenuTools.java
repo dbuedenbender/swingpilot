@@ -48,6 +48,11 @@ final class MenuTools {
     static Map<String, Object> contextMenu(Map<String, Object> a, String base) throws Exception {
         Map<String, Object> open = new LinkedHashMap<>(a);
         open.remove("item");
+        if (a.get("item") != null) {
+            open.remove("dialog");
+            open.remove("dialogText");
+            open.remove("dialogPath");
+        }
         Map<String, Object> first = ToolHandlers.exec("contextMenu", open, base);
         if (Boolean.TRUE.equals(first.get("isError")) || a.get("item") == null) {
             return first;
