@@ -43,8 +43,11 @@ and use [SSH stdio](remote-access.md); a reverse proxy must rewrite `Host` to `1
 
 The component, its parent or the component that would receive the mouse or key event at that point is locked by
 `swingpilot.deny` / `SWINGPILOT_DENY`; the message names the matching pattern. This also applies when the named
-selector is allowed but the click coordinates or a layer/glass pane/popup would reach a denied component. Choose
-another target or coordinate, or change the deny list at application start.
+selector is allowed but the click coordinates or a layer/glass pane/popup would reach a denied component. For
+`swing_open_screen`, a `bean=` pattern matches the Spring bean name and a `class=` pattern matches the screen class;
+the check runs before the bean or class is created or initialised, so no code of a denied screen runs. Choose
+another target or coordinate, remove the matching `bean=`/`class=` pattern, or change the deny list at application
+start.
 
 ## `FOCUS_REJECTED`
 
@@ -99,7 +102,8 @@ endpoint still reaches every operation when the endpoint itself is reachable.
 ## Audit log
 
 - No file is created unless `swingpilot.auditFile` / `SWINGPILOT_AUDIT_FILE` is set.
-- The endpoint writes JSONL lines for write requests and errors; a failure is reported once on stderr.
+- The endpoint writes JSONL lines for write requests and errors; a failure is reported once on stderr. Screen
+  opens add a `screen` line with outcome `opened` or `rejected` and the bean or class name.
 - Tokens, request bodies, `text` and `value` parameters are intentionally not logged.
 - The file rotates to `<name>.1` when it exceeds 8 MiB.
 

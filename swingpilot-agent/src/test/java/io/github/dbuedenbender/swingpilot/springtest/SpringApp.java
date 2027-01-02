@@ -34,6 +34,8 @@ public final class SpringApp {
     public static volatile Object contextA;
     public static volatile Object contextB;
     public static volatile Object root;
+    public static boolean deniedScreenInitialized;
+    public static int deniedScreenCreated;
 
     private SpringApp() {
     }
@@ -56,6 +58,8 @@ public final class SpringApp {
         ScreenPanel.createdOnEdt = false;
         ScreenFrame.created = 0;
         ScreenFrame.createdOnEdt = false;
+        deniedScreenInitialized = false;
+        deniedScreenCreated = 0;
     }
 
     public static final class Node {
@@ -170,6 +174,20 @@ public final class SpringApp {
             createdOnEdt = EventQueue.isDispatchThread();
             setName("openedScreenFrame");
             setSize(240, 140);
+        }
+    }
+
+    /** A screen that records whether its class was initialised or an instance was created. */
+    public static final class DeniedScreen extends JPanel {
+        private static final long serialVersionUID = 1L;
+
+        static {
+            deniedScreenInitialized = true;
+        }
+
+        public DeniedScreen() {
+            deniedScreenCreated++;
+            setName("deniedScreen");
         }
     }
 

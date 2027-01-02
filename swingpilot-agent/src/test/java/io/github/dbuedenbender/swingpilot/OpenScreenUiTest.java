@@ -19,8 +19,10 @@ import io.github.dbuedenbender.swingpilot.internal.Json;
 import io.github.dbuedenbender.swingpilot.springtest.SpringApp;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
+import org.junit.rules.TemporaryFolder;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.support.GenericApplicationContext;
@@ -31,7 +33,12 @@ import java.awt.Container;
 import java.awt.EventQueue;
 import java.awt.GraphicsEnvironment;
 import java.awt.Window;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +54,9 @@ import static org.junit.Assume.assumeFalse;
 @Category(UiTest.class)
 public class OpenScreenUiTest {
 
+    @Rule
+    public TemporaryFolder temp = new TemporaryFolder();
+
     private String savedCommand;
     private final List<Window> before = new ArrayList<Window>();
 
@@ -59,11 +69,13 @@ public class OpenScreenUiTest {
         }
         savedCommand = System.getProperty("sun.java.command");
         SpringApp.clear();
+        DenyList.setDenyPatterns(Collections.<String>emptyList());
     }
 
     @After
     public void tearDown() throws Exception {
         SpringApp.clear();
+        DenyList.setDenyPatterns(Collections.<String>emptyList());
         final List<Window> extra = new ArrayList<Window>();
         for (Window window : Window.getWindows()) {
             if (!containsIdentity(before, window)) {
@@ -333,5 +345,34 @@ public class OpenScreenUiTest {
         } finally {
             SwingPilotServer.stop();
         }
+    }
+
+    @Test
+    public void openedScreenIsWrittenToTheAuditLog() throws Exception {
+        Path auditFile = temp.newFile("open-screen-audit.jsonl").toPath();
+        Map<String, String> args = new HashMap<String, String>();
+        args.put("auditFile", auditFile.toString());
+        SwingPilotServer.start(0, "none", args);
+        try {
+            RawHttp response = RawHttp.post("/screen/open",
+                    "className=" + SpringApp.ScreenPanel.class.getName(), "X-SwingPilot-Client: test");
+            assertEquals(response.toString(), 200, response.status);
+        } finally {
+            SwingPilotServer.stop();
+        }
+        List<String> lines = Files.readAllLines(auditFile, StandardCharsets.UTF_8);
+        Map<?, ?> opened = null;
+        for (String line : lines) {
+            Map<?, ?> entry = (Map<?, ?>) Json.parse(line);
+            if ("screen".equals(entry.get("event"))) {
+                opened = entry;
+            }
+        }
+        assertNotNull("opened screen entry", opened);
+        assertEquals("opened", opened.get("outcome"));
+        assertEquals("class", opened.get("source"));
+        assertEquals(SpringApp.ScreenPanel.class.getName(), opened.get("className"));
+        assertEquals(Boolean.TRUE, opened.get("created"));
+        assertNotNull(opened.get("uid"));
     }
 }

@@ -157,7 +157,9 @@ An unsuitable class or bean (not a window or panel, abstract, or a Spring bean t
 present); use `bean` for a Spring-managed screen that has dependencies. A missing class or bean is
 `NODE_NOT_FOUND`. The answer carries `status: done`, `created`/`reused`, `source` (`spring` or `class`), `bean` or
 `className`, the `window` entry with index, type, `uid`, title and bounds, and the window `uid` at the top level.
-Opening a screen is a write operation: read-only mode rejects it with `READ_ONLY`.
+Opening a screen is a write operation: read-only mode rejects it with `READ_ONLY`. A screen denied by a `bean=` or
+`class=` pattern in `swingpilot.deny` fails with `NODE_DENIED` before the bean or class is created or its static
+initialiser runs. Opened and rejected screens are recorded in the audit log.
 
 ## Uncaught application exceptions
 

@@ -74,8 +74,9 @@ class AgentOptionsTest {
     void acceptsAllSupportedDenyPatternFormsAndEmptyLists(@TempDir Path temp) throws Exception {
         AgentOptions options = AgentOptions.forRun("true", "saveButton,JButton,com.example.Panel,text=Save,"
                 + "text*=Dele,label=Name,label*=Na,tooltip=Hint,tooltip*=Hi,title=Title,title*=T,accessible=Ok,"
-                + "accessible*=O,name=explicit,type=JLabel", null, null, temp.toFile());
-        assertEquals(15, options.denyPatternCount);
+                + "accessible*=O,name=explicit,type=JLabel,bean=customerFrame,class=com.example.CustomerFrame",
+                null, null, temp.toFile());
+        assertEquals(17, options.denyPatternCount);
         AgentOptions empty = AgentOptions.forRun("true", " , ,", "false", " ", temp.toFile());
         assertNull(empty.deny);
         assertEquals(Boolean.FALSE, empty.strictSelectors);
@@ -94,7 +95,7 @@ class AgentOptionsTest {
         assertTrue(error.getMessage().contains("strictSelectors"), error.getMessage());
 
         for (String pattern : new String[]{"ref=frame/button", "uid=c12", "text=", "tooltip=   ",
-                "bad selector!", "not-a-type!"}) {
+                "bean=", "class=   ", "class*=Screen", "bad selector!", "not-a-type!"}) {
             final String value = pattern;
             error = assertThrows(MojoExecutionException.class,
                     () -> AgentOptions.forRun("true", value, null, null, temp.toFile()),

@@ -11,7 +11,7 @@ Endpoint (system property or environment variable):
 | `swingpilot.dangerous` | `SWINGPILOT_DANGEROUS` | `true` enables dangerous operations (closing windows, file tools and `swing_drag` file drops outside the working directory); default `false` |
 | `swingpilot.auditFile` | `SWINGPILOT_AUDIT_FILE` | Optional JSONL audit log for write requests; blank disables it |
 | `swingpilot.notes` | | Notes for the agent, returned by `/health` |
-| `swingpilot.deny` | `SWINGPILOT_DENY` | Comma-separated selectors of components that must not be driven |
+| `swingpilot.deny` | `SWINGPILOT_DENY` | Comma-separated selectors of components that must not be driven, or `bean=`/`class=` screen patterns |
 | `swingpilot.strictSelectors` | `SWINGPILOT_STRICT` | `true` rejects actions whose selector matches several components |
 | `swingpilot.actionTimeoutMs` | `SWINGPILOT_ACTION_TIMEOUT_MS` | How long an action may take before it answers `pending`, or `EDT_TIMEOUT` when it has not started (default 2000, 100–60000) |
 
@@ -100,7 +100,9 @@ and showing run on the event dispatch thread. Unsuitable classes and beans fail 
 `UNSUPPORTED_NODE` and no empty window; a class without a constructor without parameters names the parameter
 types of its constructors in the error. The answer reports `created`/`reused`, `source`, `bean`/`className`, the
 window description with its `uid`, and the top-level window `uid`. Opening a screen is a write operation, so
-read-only mode rejects it with `READ_ONLY`. See [Opening screens](actions.md#opening-screens).
+read-only mode rejects it with `READ_ONLY`; a screen denied by a `bean=` or `class=` deny pattern is rejected with
+`NODE_DENIED` before the bean or class is created or initialised, so no code of a denied class runs. Opened and
+rejected screens are written to the audit log. See [Opening screens](actions.md#opening-screens).
 
 ## Process registry
 
@@ -133,6 +135,13 @@ rejects the whole drag with `NODE_DENIED` before any handler or event runs. This
 and `typed` options of `swing_set_text` send. `ref=` and `uid=` name a position or a component of the current run
 and are rejected, as are patterns without a value; an invalid pattern keeps the endpoint from starting.
 
+The list also restricts `swing_open_screen`. `bean=<bean name>` denies a Spring bean by its bean name, and
+`class=<class name>` denies a screen class (by fully qualified name, simple name or nested class simple name, for
+example `class=com.example.CustomerFrame`). Both are checked on the name alone before the screen is created or its
+class is initialised, so a denied class does not run its static initialiser and a denied screen cannot be opened by
+any route. A denied bean or class answers `NODE_DENIED`; a pattern without a value is rejected at startup like the
+other patterns.
+
 Use component names for locks that matter. `text=` and `label=` depend on captions, which can change with the
 language or the state of the application. The list locks components, not functions: an allowed component that runs the
 same listener still works. `label=` also locks fields whose label only stands next to them, but not
@@ -141,9 +150,10 @@ when a visible field has two possible labels.
 ## Audit log
 
 `swingpilot.auditFile` is optional: it appends one JSONL line per write request with time, path, operation,
-selector, window, drag source and target and action, plus an error line with the stable code. Tokens, request
-bodies, text field contents, the data transferred by a drag, dropped file lists and drop contents are never
-written.
+selector, window, drag source and target, action, and the bean or class name for screen opens, plus an error line
+with the stable code. Screen opens also write a `screen` line with outcome `opened` (source, bean or class name,
+`created`, window `uid`) or `rejected` (source, bean or class name, error code). Tokens, request bodies, text field
+contents, the data transferred by a drag, dropped file lists and drop contents are never written.
 
 ## Attaching
 

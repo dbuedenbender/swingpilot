@@ -24,8 +24,10 @@ import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.support.GenericApplicationContext;
 
 import java.awt.Window;
+import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -37,12 +39,14 @@ public class OpenScreenTest {
     @Before
     public void clearFixture() {
         SpringApp.clear();
+        DenyList.setDenyPatterns(Collections.<String>emptyList());
         savedCommand = System.getProperty("sun.java.command");
     }
 
     @After
     public void restore() {
         SpringApp.clear();
+        DenyList.setDenyPatterns(Collections.<String>emptyList());
         disposeWindows();
         if (savedCommand == null) {
             System.clearProperty("sun.java.command");
@@ -176,6 +180,47 @@ public class OpenScreenTest {
         assertEquals(409, failed.status);
         assertEquals("ACTION_FAILED", failed.code);
         assertTrue(failed.getMessage(), failed.getMessage().contains("paramPanel"));
+        assertEquals(0, showingWindows());
+    }
+
+    @Test
+    public void deniedClassAndBeanAreRejectedBeforeCreationOrStaticInitialisation() {
+        String deniedClass = SpringApp.class.getName() + "$DeniedScreen";
+        DenyList.setDenyPatterns(Collections.singletonList("class=" + deniedClass));
+
+        SwingPilotException denied = failure(null, deniedClass);
+        assertEquals(403, denied.status);
+        assertEquals("NODE_DENIED", denied.code);
+        assertTrue(denied.getMessage(), denied.getMessage().contains("class=" + deniedClass));
+        assertFalse("a denied class must not run its static initialiser", SpringApp.deniedScreenInitialized);
+        assertEquals(0, SpringApp.deniedScreenCreated);
+        assertEquals(0, showingWindows());
+
+        DenyList.setDenyPatterns(Collections.singletonList("class=DeniedScreen"));
+        SwingPilotException simpleName = failure(null, deniedClass);
+        assertEquals("NODE_DENIED", simpleName.code);
+        assertFalse(SpringApp.deniedScreenInitialized);
+
+        GenericApplicationContext context = contextWith("secretFrame", SpringApp.CustomerFrame.class);
+        DefaultListableBeanFactory factory = context.getBeanFactory();
+        DenyList.setDenyPatterns(Collections.singletonList("bean=secretFrame"));
+        SwingPilotException deniedBean = failure("secretFrame", null);
+        assertEquals(403, deniedBean.status);
+        assertEquals("NODE_DENIED", deniedBean.code);
+        assertTrue(deniedBean.getMessage(), deniedBean.getMessage().contains("bean=secretFrame"));
+        assertEquals("denied bean must not be fetched", 0, factory.getBeanCalls);
+        assertEquals(0, factory.createdBeans);
+
+        factory.registerBeanDefinition("innocent", new RootBeanDefinition(deniedClass));
+        DenyList.setDenyPatterns(Collections.singletonList("class=" + deniedClass));
+        SwingPilotException deniedBeanClass = failure("innocent", null);
+        assertEquals(403, deniedBeanClass.status);
+        assertEquals("NODE_DENIED", deniedBeanClass.code);
+        assertTrue(deniedBeanClass.getMessage(), deniedBeanClass.getMessage().contains("class=" + deniedClass));
+        assertEquals("a class-denied bean must not be created", 0, factory.getBeanCalls);
+        assertEquals(0, factory.createdBeans);
+        assertFalse("a denied bean class must not run its static initialiser", SpringApp.deniedScreenInitialized);
+        assertEquals(0, SpringApp.deniedScreenCreated);
         assertEquals(0, showingWindows());
     }
 

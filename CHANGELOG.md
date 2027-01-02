@@ -4,6 +4,12 @@
 
 ### Security
 
+- The deny list now restricts which screens `swing_open_screen` may open. New `bean=<bean name>` and
+  `class=<class name>` patterns are checked on names before a bean or class is created or its class initialised, so
+  a denied class does not run its static initialiser and a denied screen cannot be opened by any route. A denied
+  screen answers `NODE_DENIED`, read-only mode keeps answering `READ_ONLY`, invalid `bean=`/`class=` patterns stop
+  the endpoint at startup, and the audit log writes `screen` entries for opened and rejected screens with the bean
+  or class name (and the window `uid` when opened).
 - The deny list now applies to drag and drop. `swing_drag` checks the named source and target, all their parents,
   the components actually hit at the start, end and every step point, and the resolved `TransferHandler` source
   and drop target before the first event, also for file drops. A denied source or target rejects the whole drag

@@ -90,7 +90,8 @@ own code instead, see [Connect your own application](docs/getting-started.md#con
 
 - The endpoint listens on `127.0.0.1` only and needs a token.
 - Before you allow actions, turn on `swingpilot.strictSelectors`, a deny list (`swingpilot.deny`) for buttons with
-  real-world effects such as printing or posting, and the audit log (`swingpilot.auditFile`).
+  real-world effects such as printing or posting (and screens that must not be opened), and the audit log
+  (`swingpilot.auditFile`).
 - Closing windows and file access outside the working directory are off by default.
 - An invalid switch or deny pattern keeps the endpoint from starting. Your application starts anyway.
 - When an action answers `pending`, `EDT_TIMEOUT` or an unknown result, do not repeat it blindly; see

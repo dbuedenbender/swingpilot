@@ -138,9 +138,9 @@ below the Windows limit. The class folder and jar order is kept in the jar manif
 | `mainClass` | `swingpilot.mainClass` | automatic | Overrides the main class found in the jar, assembly or exec plugin settings |
 | `javaHome` | `swingpilot.javaHome` | automatic | Java home for the application JVM; overrides the Maven toolchain and Maven's JVM |
 | `readonly` | `swingpilot.readonly` | `true` | Reject actions; set `false` explicitly to allow them |
-| `deny` | `swingpilot.deny` | none | Comma-separated selectors of components that must not be driven |
+| `deny` | `swingpilot.deny` | none | Comma-separated selectors of components that must not be driven, or `bean=`/`class=` screen patterns |
 | `strictSelectors` | `swingpilot.strictSelectors` | `false` | Reject actions whose selector matches several components |
-| `auditFile` | `swingpilot.auditFile` | none | Optional JSONL audit log for write requests; relative paths use the project folder |
+| `auditFile` | `swingpilot.auditFile` | none | Optional JSONL audit log for write requests and opened/rejected screens; relative paths use the project folder |
 
 ### Safe defaults and project rules
 
@@ -168,8 +168,8 @@ Put the rules in the POM so they apply to the whole team and every start:
 The deny list and audit file are passed to the application JVM as `-Dswingpilot.deny=...` and
 `-Dswingpilot.auditFile=...`, so they are active in the agent before the first action. `readonly` and
 `strictSelectors` accept only `true` or `false`; an invalid value, an invalid deny pattern (for example `ref=` or
-`uid=`, or one without a value) and an unusable `auditFile` (for example a directory) stop the goal with a clear
-message before the application starts. The properties `swingpilot.readonly`, `swingpilot.deny`,
+`uid=`, an unknown prefix, or one without a value including `bean=`/`class=`) and an unusable `auditFile` (for
+example a directory) stop the goal with a clear message before the application starts. The properties `swingpilot.readonly`, `swingpilot.deny`,
 `swingpilot.strictSelectors` and `swingpilot.auditFile` override the POM values from the command line.
 
 The demo in this repository declares the plugin and starts with:
@@ -258,9 +258,9 @@ failed plan leaves no application process behind.
 | `javaHome` | `swingpilot.javaHome` | automatic | Java home for the application JVM; overrides the Maven toolchain and Maven's JVM |
 | `mcpJavaHome` | `swingpilot.mcpJavaHome` | automatic | Java 11+ home or java executable for the bundled replay CLI |
 | `readonly` | `swingpilot.readonly` | none | Must be `false` explicitly; replay stops when it is unset, `true` or invalid |
-| `deny` | `swingpilot.deny` | none | Comma-separated selectors of components that must not be driven |
+| `deny` | `swingpilot.deny` | none | Comma-separated selectors of components that must not be driven, or `bean=`/`class=` screen patterns |
 | `strictSelectors` | `swingpilot.strictSelectors` | `false` | Reject actions whose selector matches several components |
-| `auditFile` | `swingpilot.auditFile` | none | Optional JSONL audit log for write requests; relative paths use the project folder |
+| `auditFile` | `swingpilot.auditFile` | none | Optional JSONL audit log for write requests and opened/rejected screens; relative paths use the project folder |
 | `port` | `swingpilot.replayPort` | `0` | Fixed loopback port for the application endpoint; `0` picks a free port |
 | `startupTimeout` | `swingpilot.startupTimeout` | `60` | Seconds to wait for the endpoint to answer before failing |
 | `planTimeout` | `swingpilot.planTimeout` | `300` | Seconds a single plan may run; `0` waits without limit |
