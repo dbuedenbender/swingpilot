@@ -24,11 +24,15 @@ import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Robot;
+import java.awt.Toolkit;
 import java.awt.Window;
+import java.awt.event.AWTEventListener;
 import java.awt.event.FocusEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.awt.event.WindowEvent;
+import java.awt.Dialog;
 import java.io.File;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationTargetException;
@@ -41,6 +45,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.AbstractButton;
 import javax.swing.DropMode;
 import javax.swing.InputVerifier;
@@ -204,16 +209,41 @@ final class InputOps {
         // Windows reports the popup trigger on release, the other platforms on press
         boolean triggerOnRelease = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
         long now = System.currentTimeMillis();
-        dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_ENTERED, now, modifiers, p.x, p.y, 0, false,
-                MouseEvent.NOBUTTON));
-        dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_MOVED, now, modifiers, p.x, p.y, 0, false,
-                MouseEvent.NOBUTTON));
-        for (int n = 1; n <= clicks; n++) {
-            dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_PRESSED, now, mask, p.x, p.y, n,
-                    secondary && !triggerOnRelease, button));
-            dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_RELEASED, now, modifiers, p.x, p.y, n,
-                    secondary && triggerOnRelease, button));
-            dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_CLICKED, now, modifiers, p.x, p.y, n, false, button));
+        final AtomicBoolean modalOpened = new AtomicBoolean();
+        AWTEventListener modalWatcher = new AWTEventListener() {
+            @Override
+            public void eventDispatched(java.awt.AWTEvent event) {
+                if (event.getID() == WindowEvent.WINDOW_OPENED && event.getSource() instanceof Dialog
+                        && ((Dialog) event.getSource()).isModal()) {
+                    modalOpened.set(true);
+                }
+            }
+        };
+        Toolkit.getDefaultToolkit().addAWTEventListener(modalWatcher, java.awt.AWTEvent.WINDOW_EVENT_MASK);
+        try {
+            dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_ENTERED, now, modifiers, p.x, p.y, 0, false,
+                    MouseEvent.NOBUTTON));
+            dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_MOVED, now, modifiers, p.x, p.y, 0, false,
+                    MouseEvent.NOBUTTON));
+            for (int n = 1; n <= clicks; n++) {
+                dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_PRESSED, now, mask, p.x, p.y, n,
+                        secondary && !triggerOnRelease, button));
+                if (modalOpened.get()) {
+                    break; // the release belongs to the dialog, not to the original window
+                }
+                dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_RELEASED, now, modifiers, p.x, p.y, n,
+                        secondary && triggerOnRelease, button));
+                if (modalOpened.get()) {
+                    break;
+                }
+                dispatchUser(w, new MouseEvent(w, MouseEvent.MOUSE_CLICKED, now, modifiers, p.x, p.y, n, false,
+                        button));
+                if (modalOpened.get()) {
+                    break;
+                }
+            }
+        } finally {
+            Toolkit.getDefaultToolkit().removeAWTEventListener(modalWatcher);
         }
         rememberUserMouse(w, p);
     }
