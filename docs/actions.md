@@ -16,12 +16,16 @@ with the reason in the message and `details.executed=false`. A target behind a m
 (title, or its name when it has no title) in the message and `details.blockedBy`; a busy glass pane is named the same
 way. While a dialog is open, actions on components of the dialog itself are not blocked.
 
-`swing_click` and `swing_hover` accept `mode=user`. The point is converted to window coordinates and the events
-(enter, move, press, release and click, in the order a real mouse produces them) are dispatched to the window, so AWT
-picks the receiver: a click on a label reaches a clickable panel behind it, a table cell reaches the table and a
-spinner arrow reaches its button. The last mouse position is remembered, so the previous component gets its exit
-event; this also works while the window is in the background. Recorded plans keep the mode. The default of
-`swing_click` stays `mode=fire`.
+`swing_click` and `swing_hover` default to `mode=user`: a call without a mode uses the window-point mode, so a test
+only passes when a user could do the same. The point is converted to window coordinates and the events (enter, move,
+press, release and click, in the order a real mouse produces them) are dispatched to the window, so AWT picks the
+receiver: a click on a label reaches a clickable panel behind it, a table cell reaches the table and a spinner arrow
+reaches its button. The last mouse position is remembered, so the previous component gets its exit event; this also
+works while the window is in the background. New recorded plans store the effective mode. Existing plans without a
+mode keep the old defaults when replayed: `fire` for `swing_click` and `mouse` for `swing_hover`. The old defaults
+remain available as settings: `swingpilot.clickMode=fire` (`SWINGPILOT_CLICK_MODE`, agent argument/config
+`clickMode`) and `swingpilot.hoverMode=mouse` (`SWINGPILOT_HOVER_MODE`, agent argument/config `hoverMode`); explicit
+`mode=fire` or `mode=mouse` on a call always wins.
 
 Before a `mode=user` click, the focus moves to the clicked component, as it does for a real mouse press: the previous
 field's `InputVerifier` and the focus listeners run before the mouse events and the button's action. A formatted field
@@ -39,7 +43,8 @@ drag points are checked the same way, including the points a drag passes over.
 Also before a `mode=user` click or hover, the topmost component at the point is checked. If it is not the target or a
 component in the same hierarchy (a label inside a clickable panel or a spinner arrow button, for example), the
 action fails with `NODE_COVERED` without firing anything; the error names the covering component with its type,
-name and text. A target outside the visible area of a scroll pane is scrolled into view first, and the point is
+name and text, says that a user could not do this, and names `mode=fire` as the way to trigger a button or menu item
+directly. A target outside the visible area of a scroll pane is scrolled into view first, and the point is
 checked and used at its new position. A target that cannot be brought into the window fails with `NODE_OFFSCREEN`.
 
 ## Dragging (from 0.4.0)

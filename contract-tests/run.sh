@@ -96,9 +96,11 @@ hotreload_args=(
 )
 if [ -n "$java8" ]; then
   hotreload_args+=("-Dcontract.hotReloadUrl8=http://127.0.0.1:$java8_port" "-Dcontract.hotReloadFolder8=$hotreload8")
+  hotreload_args+=("-Dcontract.java8Url=http://127.0.0.1:$java8_port")
 fi
 if [ -n "$java21" ]; then
   hotreload_args+=("-Dcontract.hotReloadUrl21=http://127.0.0.1:$java21_port" "-Dcontract.hotReloadFolder21=$hotreload21")
+  hotreload_args+=("-Dcontract.java21Url=http://127.0.0.1:$java21_port")
 fi
 "$root/mvnw" -B -pl contract-tests -am verify -Dtest='*ContractTest' -Dsurefire.failIfNoSpecifiedTests=false \
   -Dcontract.skip=false \

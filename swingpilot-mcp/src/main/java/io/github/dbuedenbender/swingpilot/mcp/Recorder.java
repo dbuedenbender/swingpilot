@@ -114,7 +114,7 @@ final class Recorder {
         if (recording == null || Boolean.TRUE.equals(result.get("isError")) || !ToolCatalog.isRecorded(tool)) {
             return;
         }
-        Map<String, Object> recorded = copyArgs(args);
+        Map<String, Object> recorded = InputModes.withDefaults(tool, copyArgs(args));
         Map<?, ?> passwordField = passwordFieldOf(result);
         if (passwordField != null) {
             redact(recorded, "${" + secretName(passwordField, firstText(recorded)) + "}");

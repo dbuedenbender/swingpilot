@@ -42,8 +42,9 @@ import static org.junit.Assert.fail;
 public class SwingPilotAgentTest {
 
     private static final String[] PROPERTIES = {"swingpilot.port", "swingpilot.token", "swingpilot.readonly",
-            "swingpilot.dangerous", "swingpilot.strictSelectors", "swingpilot.hotreload",
-            "swingpilot.hotreloadFolders", "swingpilot.deny", "swingpilot.notes", "swingpilot.auditFile"};
+            "swingpilot.dangerous", "swingpilot.strictSelectors", "swingpilot.clickMode", "swingpilot.hoverMode",
+            "swingpilot.hotreload", "swingpilot.hotreloadFolders", "swingpilot.deny", "swingpilot.notes",
+            "swingpilot.auditFile"};
 
     @Rule
     public TemporaryFolder temp = new TemporaryFolder();
@@ -139,6 +140,28 @@ public class SwingPilotAgentTest {
         refuses("port=0,token=none,hotreload=yes", "agent argument hotreload", "'yes'", "true or false");
         System.setProperty("swingpilot.readonly", "1");
         refuses("port=0,token=none,readonly=true", "system property swingpilot.readonly", "'1'");
+    }
+
+    @Test
+    public void userInputIsTheDefaultAndTheOldDefaultsRemainAvailable() throws Exception {
+        SwingPilotAgent.premain("port=0,token=none,readonly=false", null);
+        assertTrue(err(), err().contains("clickMode=user hoverMode=user"));
+        Map<?, ?> health = health();
+        assertEquals("user", health.get("clickMode"));
+        assertEquals("user", health.get("hoverMode"));
+        SwingPilotServer.stop();
+
+        System.setProperty("swingpilot.clickMode", "fire");
+        SwingPilotAgent.premain("port=0,token=none,readonly=false,hoverMode=MOUSE", null);
+        health = health();
+        assertEquals("fire", health.get("clickMode"));
+        assertEquals("mouse", health.get("hoverMode"));
+        assertTrue(err(), err().contains("clickMode=fire hoverMode=mouse"));
+        SwingPilotServer.stop();
+
+        System.clearProperty("swingpilot.clickMode");
+        refuses("port=0,token=none,clickMode=drag", "agent argument clickMode", "'drag'", "user");
+        refuses("port=0,token=none,hoverMode=fire", "agent argument hoverMode", "'fire'");
     }
 
     @Test

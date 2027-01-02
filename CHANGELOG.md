@@ -45,6 +45,14 @@
 
 ### Changed behaviour
 
+- `swing_click` and `swing_hover` now default to `mode=user` (the window-point mouse mode), so a click without a mode
+  is rejected with `NODE_COVERED` when another component covers the target, and the error names `mode=fire` and says
+  that a user could not do this. New recorded plans store the effective mode; replaying a plan without a mode uses
+  the old defaults (`fire` for click, `mouse` for hover), so existing plans do not change. The old defaults can be
+  restored with the new settings `swingpilot.clickMode=fire` (`SWINGPILOT_CLICK_MODE`) and
+  `swingpilot.hoverMode=mouse` (`SWINGPILOT_HOVER_MODE`), also accepted as agent arguments/config keys and forwarded
+  when attaching. The contract tests run the new default on Java 7, 8 and 21. See
+  [Actions](docs/actions.md) and [Configuration](docs/configuration.md).
 - The Maven plugin now starts `swingpilot:run` read-only (`readonly=true`) when no setting is given and prints the
   active mode and how to allow actions (`<readonly>false</readonly>` or `-Dswingpilot.readonly=false`). New plugin
   parameters `readonly`, `deny`, `strictSelectors` and `auditFile` put the project's rules in the POM; deny
@@ -257,7 +265,7 @@
   point, in the order a real mouse produces them (enter, move, press, release, click), so AWT picks the receiver.
   A click on a label reaches a clickable parent panel, table cells and spinner arrows get their events, and the
   previous component receives its exit event. It works while the window is in the background, and recorded plans
-  keep the mode. `mode=fire` remains the default.
+  keep the mode. The default is now `mode=user`; `mode=fire` triggers directly (see Changed behaviour).
 - In `mode=user`, `swing_click` moves the focus to the clicked component before the mouse events and the button's
   action run, also while the window is in the background. The previous field's `InputVerifier` and focus listeners
   run first, so a formatted field commits its value before the action reads it. If an `InputVerifier` refuses the

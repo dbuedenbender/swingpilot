@@ -41,6 +41,28 @@ class ToolCatalogTest {
     @AfterEach
     void restoreDefaults() {
         ToolCatalog.configure(Profile.STANDARD, true);
+        System.clearProperty("swingpilot.clickMode");
+        System.clearProperty("swingpilot.hoverMode");
+    }
+
+    @Test
+    void clickAndHoverDefaultToUserModeAndSettingRestoresTheOldDefaults() throws Exception {
+        try (StubEndpoint app = new StubEndpoint()) {
+            ToolCatalog.callTool("swing_click", Map.of("selector", "save", "port", app.port()));
+            ToolCatalog.callTool("swing_hover", Map.of("selector", "help", "port", app.port()));
+            ToolCatalog.callTool("swing_click", Map.of("selector", "cancel", "mode", "fire", "port", app.port()));
+            assertEquals(3, app.posts.size());
+            assertTrue(app.posts.get(0).contains("mode=user"), app.posts.get(0));
+            assertTrue(app.posts.get(1).contains("mode=user"), app.posts.get(1));
+            assertTrue(app.posts.get(2).contains("mode=fire"), app.posts.get(2));
+
+            System.setProperty("swingpilot.clickMode", "fire");
+            System.setProperty("swingpilot.hoverMode", "mouse");
+            ToolCatalog.callTool("swing_click", Map.of("selector", "save", "port", app.port()));
+            ToolCatalog.callTool("swing_hover", Map.of("selector", "help", "port", app.port()));
+            assertTrue(app.posts.get(3).contains("mode=fire"), app.posts.get(3));
+            assertTrue(app.posts.get(4).contains("mode=mouse"), app.posts.get(4));
+        }
     }
 
     private static Set<String> listedNames() {

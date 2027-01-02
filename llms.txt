@@ -111,11 +111,15 @@ unsuitable classes without an empty window, and returns the window with its `uid
 `class=<name>` reject a screen with `NODE_DENIED` before the bean or class is created or initialised (a denied class
 does not run its static initialiser); read-only mode rejects it with `READ_ONLY`; opened and rejected screens are
 written to the audit log. From 0.4.0, `swing_click` and
-`swing_hover` accept `mode=user` to dispatch mouse events through the window so AWT picks the receiver like a real mouse;
+`swing_hover` default to `mode=user`: mouse events go through the window so AWT picks the receiver like a real mouse;
 they move the focus first so `InputVerifier`s and focus listeners run before the action (a refused focus change is
-`FOCUS_REJECTED` and names the field keeping the focus), reject covered targets (`NODE_COVERED`), scroll targets
-into view, and check the deny list against the actual receiver (including parents, popups, glass panes and layered
-panes), as do robot clicks and drag points. From 0.4.0, `swing_drag` drags in-JVM without the real mouse (slider, split pane
+`FOCUS_REJECTED` and names the field keeping the focus), reject covered targets (`NODE_COVERED`, naming `mode=fire`
+and saying a user could not do this), scroll targets into view, and check the deny list against the actual receiver
+(including parents, popups, glass panes and layered panes), as do robot clicks and drag points. `mode=fire` (click)
+or `mode=mouse` (click and hover) remain available; `swingpilot.clickMode=fire` (`SWINGPILOT_CLICK_MODE`) and
+`swingpilot.hoverMode=mouse` (`SWINGPILOT_HOVER_MODE`) restore the old defaults. Recorded plans store the mode and
+replay plans without one with the old defaults (`fire` for click, `mouse` for hover), so existing plans do not
+change. From 0.4.0, `swing_drag` drags in-JVM without the real mouse (slider, split pane
 divider or table column header, source/target selectors plus row, tree node, column header or pixel offset), works
 in a background window, reports before/after values, and runs drag-enabled sources through their TransferHandler
 (`action=copy` or `move`, real drop position, accepted/rejected result and exportDone). Lists, tables and trees are

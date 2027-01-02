@@ -71,6 +71,10 @@ final class InputOps {
     private static WeakReference<Window> lastUserWindow;
     private static Point lastUserPosition;
 
+    /** Defaults when a request gives no mode; set by the endpoint from the clickMode/hoverMode settings. */
+    private static volatile String defaultClickMode = "user";
+    private static volatile String defaultHoverMode = "user";
+
     static {
         KEY_ALIASES.put("ESC", "ESCAPE");
         KEY_ALIASES.put("RETURN", "ENTER");
@@ -90,20 +94,41 @@ final class InputOps {
     private InputOps() {
     }
 
+    static void setDefaultModes(String clickMode, String hoverMode) {
+        defaultClickMode = clickMode;
+        defaultHoverMode = hoverMode;
+    }
+
+    static void resetDefaultModes() {
+        defaultClickMode = "user";
+        defaultHoverMode = "user";
+    }
+
+    static String defaultClickMode() {
+        return defaultClickMode;
+    }
+
+    static String defaultHoverMode() {
+        return defaultHoverMode;
+    }
+
     // ---------------------------------------------------------------- mouse
 
     /**
-     * {@code mode=fire} (default) clicks buttons and menu items through {@link AbstractButton#doClick}; other
-     * components, other buttons, double clicks and modifiers use synthetic mouse events ({@code mode=mouse}).
-     * {@code mode=user} moves the focus to the clicked component, then dispatches the events to the window at the
-     * component's point, so AWT picks the receiver like a real mouse, and works while the window is in the
-     * background.
+     * When the request gives no mode, the configured default applies ({@code mode=user} unless
+     * {@code clickMode=fire} or {@code clickMode=mouse} restores the old default). {@code mode=fire} clicks
+     * buttons and menu items through {@link AbstractButton#doClick}; other components, other buttons, double
+     * clicks and modifiers use synthetic mouse events ({@code mode=mouse}). {@code mode=user} moves the focus to
+     * the clicked component, then dispatches the events to the window at the component's point, so AWT picks the
+     * receiver like a real mouse, and works while the window is in the background.
      */
     static Map<String, Object> click(final Map<String, String> p) {
         final int clicks = Math.max(1, Math.min(3, Params.intVal(p, "clicks", 1)));
         final int button = button(p.get("button"));
         final int modifiers = modifiers(p.get("modifiers"));
-        final String mode = p.get("mode") == null ? "fire" : p.get("mode").trim().toLowerCase(Locale.ROOT);
+        String rawMode = p.get("mode");
+        final String mode = rawMode == null || rawMode.trim().isEmpty()
+                ? defaultClickMode : rawMode.trim().toLowerCase(Locale.ROOT);
         if (!mode.equals("fire") && !mode.equals("mouse") && !mode.equals("user")) {
             throw new SwingPilotException(400, Codes.INVALID_VALUE, "mode must be fire, mouse or user");
         }
@@ -153,7 +178,8 @@ final class InputOps {
     }
 
     static void hover(Component c, String rawMode) {
-        String mode = rawMode == null ? "mouse" : rawMode.trim().toLowerCase(Locale.ROOT);
+        String mode = rawMode == null || rawMode.trim().isEmpty()
+                ? defaultHoverMode : rawMode.trim().toLowerCase(Locale.ROOT);
         if (!mode.equals("mouse") && !mode.equals("user")) {
             throw new SwingPilotException(400, Codes.INVALID_VALUE, "hover mode must be mouse or user");
         }
@@ -380,11 +406,13 @@ final class InputOps {
             List<Component> covering = Collections.singletonList(top);
             Map<String, Object> details = new LinkedHashMap<>();
             details.put("covering", Selectors.candidates(covering, 1).get(0));
-            details.put("hint", "A real mouse would reach the covering component at this point. Close or move it, "
-                    + "or choose another target.");
+            details.put("hint", "A real mouse would reach the covering component at this point, so a user could "
+                    + "not do this. Close or move it, choose another target, or use swing_click mode=fire to "
+                    + "trigger the component directly.");
             throw new SwingPilotException(409, Codes.NODE_COVERED,
                     Selectors.describe(Collections.singletonList(c), 1) + " is covered at the click point by "
-                    + Selectors.describe(covering, 1), details);
+                    + Selectors.describe(covering, 1) + "; a user could not click it there. Use swing_click "
+                    + "mode=fire to trigger the component directly.", details);
         }
         return p;
     }

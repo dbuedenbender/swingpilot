@@ -31,15 +31,16 @@ import java.util.Map;
 
 /**
  * Java agent entry point: {@code -javaagent:swingpilot-agent.jar=port=8766[,token=secret][,readonly=true]
- * [,dangerous=true][,strictSelectors=true][,hotreload=true]}. Starts the SwingPilot endpoint without any change
- * to the application code. With an invalid argument the endpoint stays off and the application runs on.
+ * [,dangerous=true][,strictSelectors=true][,clickMode=fire][,hoverMode=mouse][,hotreload=true]}. Starts the
+ * SwingPilot endpoint without any change to the application code. With an invalid argument the endpoint stays off
+ * and the application runs on.
  */
 public final class SwingPilotAgent {
 
     private static final List<String> KEYS = Arrays.asList("port", "token", "readonly", "dangerous", "strictSelectors",
-            "hotreload", "hotreloadFolders", "config");
+            "clickMode", "hoverMode", "hotreload", "hotreloadFolders", "config");
     private static final List<String> CONFIG_KEYS = Arrays.asList("readonly", "dangerous", "strictSelectors",
-            "hotreload", "hotreloadFolders", "deny", "notes", "auditFile");
+            "clickMode", "hoverMode", "hotreload", "hotreloadFolders", "deny", "notes", "auditFile");
 
     private SwingPilotAgent() {
     }
@@ -103,7 +104,8 @@ public final class SwingPilotAgent {
             }
             if (!KEYS.contains(key)) {
                 throw new IllegalArgumentException("agent argument " + (i + 1) + " is not <key>=<value> with one of the keys "
-                        + "port, token, readonly, dangerous, strictSelectors, hotreload, hotreloadFolders, config. "
+                        + "port, token, readonly, dangerous, strictSelectors, clickMode, hoverMode, hotreload, "
+                        + "hotreloadFolders, config. "
                         + "A token with a comma has to be set with "
                         + "-Dswingpilot.token or SWINGPILOT_TOKEN.");
             }
