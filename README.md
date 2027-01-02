@@ -120,8 +120,11 @@ the application itself gains no dependency on any AI vendor.
 Projects built with Maven can add one `swingpilot-maven-plugin` entry and run `mvn swingpilot:run` to compile
 and start the application with the agent, or `mvn swingpilot:help` to list the goals and parameters. The
 application can run on its own JDK through `javaHome` / `-Dswingpilot.javaHome` or a Maven toolchain, so Maven on
-a newer Java can start a Java 7 app. The plugin is compiled for Java 8 and bundles the matching agent and MCP
-server versions; a single app started this way is found by the MCP server without a port or token setting. See
+a newer Java can start a Java 7 app. `mvn swingpilot:setup` copies the bundled MCP server to a fixed per-user
+folder and configures Claude Code, Claude Desktop, Cursor, Codex and OpenCode after showing the changes for
+confirmation; `mvn swingpilot:uninstall` removes exactly what setup added while keeping other MCP servers and
+settings. The plugin is compiled for Java 8 and bundles the matching agent and MCP server versions; a single app
+started this way is found by the MCP server without a port or token setting. See
 [Maven plugin](docs/maven-plugin.md).
 
 ## Status

@@ -23,7 +23,8 @@
   for Java 7 as well.
 - The MCP server and its tests use Java 11 and JUnit 5.
 - The Maven plugin (`swingpilot-maven-plugin`) and its tests use Java 8 and JUnit 5; its integration tests in
-  `src/it` run during `verify` and invoke `swingpilot:help` and `swingpilot:run` against sample projects.
+  `src/it` run during `verify` and invoke `swingpilot:help`, `swingpilot:run`, `swingpilot:setup` and
+  `swingpilot:uninstall` against sample projects with an isolated user home.
 - The agent tests open real windows (`*UiTest`), so the build needs a display: the desktop on Windows,
   `xvfb-run ./mvnw verify` on Linux. Test windows appear for a few seconds. `-Pheadless` excludes the window
   tests and uses the unit-test coverage gate instead. CI runs the window tests on Windows with the Windows look
