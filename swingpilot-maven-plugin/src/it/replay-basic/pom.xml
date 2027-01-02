@@ -40,6 +40,7 @@
                             <goal>replay</goal>
                         </goals>
                         <configuration>
+                            <readonly>false</readonly>
                             <plans>
                                 <plan>plans</plan>
                             </plans>

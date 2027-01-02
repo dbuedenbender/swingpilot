@@ -33,6 +33,13 @@ An agent argument wins over the system property, which wins over the environment
 exception: `true` from any of them wins. At the start the endpoint prints the effective switches to stderr, and
 `swing_health` reports them.
 
+When the Maven plugin starts the application, `swingpilot:run` uses `readonly=true` unless `<readonly>false</readonly>`
+or `-Dswingpilot.readonly=false` is set. The plugin parameters `readonly`, `deny`, `strictSelectors` and
+`auditFile` map to the same properties and environment names above; deny and audit settings are passed to the
+application JVM before the application starts, so they are active before the first action. The plugin rejects
+invalid values before starting the application, prints the active mode, and `swingpilot:replay` requires an
+explicit `readonly=false` to allow actions. See [Maven plugin](maven-plugin.md#safe-defaults-and-project-rules).
+
 ## Process registry
 
 Every running endpoint writes one registry file per process ID, `<pid>.json`, next to the token files

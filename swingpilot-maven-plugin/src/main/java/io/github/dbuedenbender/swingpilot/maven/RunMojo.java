@@ -34,8 +34,10 @@ import java.util.List;
 
 /**
  * Compiles the project, resolves its runtime class path and starts the application in its own JVM with the
- * bundled SwingPilot agent ({@code port=0,token=auto}). The endpoint registers itself in the process registry,
- * so an MCP server without a URL finds the single running application without a port or token setting.
+ * bundled SwingPilot agent ({@code port=0,token=auto,readonly=true} by default). The endpoint registers itself in
+ * the process registry, so an MCP server without a URL finds the single running application without a port or
+ * token setting. The deny list, strict selector check and audit file can be configured in the POM and are
+ * forwarded before the application starts.
  */
 @Mojo(name = "run", requiresProject = true, requiresDependencyResolution = ResolutionScope.RUNTIME,
         threadSafe = false)
@@ -61,6 +63,31 @@ public class RunMojo extends AbstractMojo {
     @Parameter(property = "swingpilot.javaHome")
     private File javaHome;
 
+    /**
+     * Whether actions are rejected. Defaults to true (read-only) when neither this parameter nor the property is
+     * set; set to false to allow actions.
+     */
+    @Parameter(property = "swingpilot.readonly")
+    private String readonly;
+
+    /**
+     * Comma-separated selectors of components that must not be driven, for example
+     * {@code printButton,text=Delete all}. Applied before the application starts.
+     */
+    @Parameter(property = "swingpilot.deny")
+    private String deny;
+
+    /** Reject actions whose selector matches several components; defaults to false. */
+    @Parameter(property = "swingpilot.strictSelectors")
+    private String strictSelectors;
+
+    /**
+     * Optional JSONL audit log for write requests. Relative paths are resolved against the project folder and
+     * the file is written by the application's SwingPilot agent.
+     */
+    @Parameter(property = "swingpilot.auditFile")
+    private String auditFile;
+
     /** Provides the JDK toolchain selected in the build context by maven-toolchains-plugin (injected). */
     @Inject
     private ToolchainManager toolchainManager;
@@ -70,6 +97,7 @@ public class RunMojo extends AbstractMojo {
         if (project == null) {
             throw new MojoExecutionException("The Maven project was not injected; run this goal through Maven.");
         }
+        AgentOptions options = AgentOptions.forRun(readonly, deny, strictSelectors, auditFile, project.getBasedir());
         Toolchain toolchain = null;
         if (toolchainManager != null && session != null) {
             toolchain = toolchainManager.getToolchainFromBuildContext("jdk", session);
@@ -80,9 +108,12 @@ public class RunMojo extends AbstractMojo {
             return;
         }
 
+        options.logMode(getLog());
         List<String> command = ApplicationLaunch.launchCommand(launch.applicationJava.executable().getAbsolutePath(),
-                launch.agentJar.toString(), launch.classpathArgument, launch.mainClass, "port=0,token=auto");
+                launch.agentJar.toString(), launch.classpathArgument, launch.mainClass,
+                options.agentArguments(0));
         ApplicationLaunch.addTokenDirectory(command);
+        options.addSystemProperties(command);
 
         ProcessBuilder builder = new ProcessBuilder(command);
         builder.directory(project.getBasedir());

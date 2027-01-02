@@ -26,15 +26,20 @@
 - Maven plugin (Java 8+): one `io.github.dbuedenbender:swingpilot-maven-plugin:0.3.0` entry in the POM;
   `mvn swingpilot:run` compiles and starts the application with the bundled agent (`port=0,token=auto`), so a
   single running app is found without a port or token setting; `mvn swingpilot:help` lists every goal and
-  parameter. The application JDK is chosen by `javaHome` / `-Dswingpilot.javaHome`, then the Maven toolchain
-  selected by `maven-toolchains-plugin`, then Maven's JVM; the chosen Java version is printed and invalid paths
-  fail before start, so Maven on Java 17 can run a Java 7 app. `mvn swingpilot:replay` (default phase
-  `integration-test`, also runs in `verify`) starts the application with the agent on a free port, waits for the
-  endpoint, replays configured plan files or directories through the bundled replay CLI, takes variables only
-  from environment variables (`varEnv`) or files (`varFile`) without logging their values, writes JUnit XML
-  reports and failure screenshots, stops the application after success, failure or timeout, and fails `verify`
-  when a plan fails; the replay CLI needs Java 11+ (`mcpJavaHome` or automatic discovery). On Linux CI without a
-  desktop run Maven under `xvfb-run -a`. `mvn swingpilot:setup` copies the bundled MCP
+  parameter. `swingpilot:run` starts read-only by default (`readonly=true` in `swing_health`) and prints the
+  active mode plus how to allow actions; POM parameters `readonly=false`, `deny`, `strictSelectors` and
+  `auditFile` (also `-Dswingpilot.readonly`, `-Dswingpilot.deny`, `-Dswingpilot.strictSelectors`,
+  `-Dswingpilot.auditFile`) put the team's rules in the POM and apply before the first action, and invalid values
+  stop the build before start. The application JDK is chosen by `javaHome` / `-Dswingpilot.javaHome`, then the
+  Maven toolchain selected by `maven-toolchains-plugin`, then Maven's JVM; the chosen Java version is printed and
+  invalid paths fail before start, so Maven on Java 17 can run a Java 7 app. `mvn swingpilot:replay` (default
+  phase `integration-test`, also runs in `verify`, requires an explicit `<readonly>false</readonly>` or
+  `-Dswingpilot.readonly=false` to allow actions) starts the application with the agent on a free port, waits
+  for the endpoint, replays configured plan files or directories through the bundled replay CLI, takes variables
+  only from environment variables (`varEnv`) or files (`varFile`) without logging their values, writes JUnit
+  XML reports and failure screenshots, stops the application after success, failure or timeout, and fails
+  `verify` when a plan fails; the replay CLI needs Java 11+ (`mcpJavaHome` or automatic discovery). On Linux CI
+  without a desktop run Maven under `xvfb-run -a`. `mvn swingpilot:setup` copies the bundled MCP
   server jar to a fixed per-user folder, finds a Java 11+ (or asks for its path), shows every change and waits
   for confirmation (or `-Dswingpilot.yes=true`), backs up existing files and configures Claude Code, Claude
   Desktop, Cursor, Codex or OpenCode while keeping other MCP servers; `mvn swingpilot:uninstall` removes the

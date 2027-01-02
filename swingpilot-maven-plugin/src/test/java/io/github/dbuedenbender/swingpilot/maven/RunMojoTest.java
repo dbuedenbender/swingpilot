@@ -178,8 +178,11 @@ class RunMojoTest {
             mojo(project, session, MarkerMain.class.getName(), new RecordingLog(lines)).execute();
             String marker = new String(Files.readAllBytes(temp.resolve("run-marker.txt")), StandardCharsets.UTF_8);
             assertTrue(marker.contains("-javaagent:"), marker);
-            assertTrue(marker.contains("port=0,token=auto"), marker);
+            assertTrue(marker.contains("port=0,token=auto,readonly=true"), marker);
             assertTrue(marker.contains("-Dswingpilot.tokenDir=" + temp.resolve("tokens")), marker);
+            assertTrue(contains(lines, "SwingPilot mode: readonly=true"), String.valueOf(lines));
+            assertTrue(contains(lines, "-Dswingpilot.readonly=false"), String.valueOf(lines));
+            assertTrue(contains(lines, "<readonly>false</readonly>"), String.valueOf(lines));
             assertFalse(marker.contains("-Dswingpilot.mainClass"), marker);
             assertTrue(marker.contains(testClasses().toString()), marker);
             boolean sawStart = false;
@@ -194,6 +197,78 @@ class RunMojoTest {
                 System.setProperty("swingpilot.tokenDir", previousTokenDir);
             }
         }
+    }
+
+    @Test
+    void forwardsTheProtectionParametersToTheApplication(@TempDir Path temp) throws Exception {
+        MavenProject project = project("app", "jar", temp);
+        project.getBuild().setOutputDirectory(testClasses().toString());
+        MavenSession session = session(project);
+        String previousTokenDir = System.getProperty("swingpilot.tokenDir");
+        System.setProperty("swingpilot.tokenDir", temp.resolve("tokens").toString());
+        try {
+            List<String> lines = new ArrayList<String>();
+            RunMojo mojo = mojo(project, session, MarkerMain.class.getName(), new RecordingLog(lines));
+            set(mojo, "readonly", "false");
+            set(mojo, "deny", "printButton, text=Delete all");
+            set(mojo, "strictSelectors", "true");
+            set(mojo, "auditFile", "target/swingpilot-audit.jsonl");
+            mojo.execute();
+            String marker = new String(Files.readAllBytes(temp.resolve("run-marker.txt")),
+                    StandardCharsets.UTF_8);
+            String audit = temp.resolve("target/swingpilot-audit.jsonl").toAbsolutePath().normalize().toString();
+            assertTrue(marker.contains("readonly=false,strictSelectors=true"), marker);
+            assertTrue(marker.contains("-Dswingpilot.deny=printButton,text=Delete all"), marker);
+            assertTrue(marker.contains("-Dswingpilot.auditFile=" + audit), marker);
+            assertTrue(contains(lines, "SwingPilot mode: readonly=false, strictSelectors=true, denyPatterns=2, "
+                    + "auditFile=" + audit), String.valueOf(lines));
+            assertTrue(contains(lines, "Actions are allowed (readonly=false)"), String.valueOf(lines));
+        } finally {
+            restoreTokenDir(previousTokenDir);
+        }
+    }
+
+    @Test
+    void rejectsInvalidProtectionSettingsBeforeStartingTheApplication(@TempDir Path temp) throws Exception {
+        MavenProject project = project("app", "jar", temp);
+        project.getBuild().setOutputDirectory(testClasses().toString());
+        MavenSession session = session(project);
+
+        String[][] invalid = {
+                {"readonly", "yes", "readonly", "true or false"},
+                {"strictSelectors", "maybe", "strictSelectors", "true or false"},
+                {"deny", "ref=frame/path", "deny", "ref= and uid="},
+                {"deny", "text=", "deny", "no value"},
+                {"deny", "not a selector!", "deny", "Invalid deny pattern"}
+        };
+        for (String[] values : invalid) {
+            List<String> lines = new ArrayList<String>();
+            RunMojo mojo = mojo(project, session, MarkerMain.class.getName(), new RecordingLog(lines));
+            set(mojo, values[0], values[1]);
+            MojoExecutionException error = assertThrows(MojoExecutionException.class, mojo::execute);
+            assertTrue(error.getMessage().contains(values[2]), error.getMessage());
+            assertTrue(error.getMessage().contains(values[3]), error.getMessage());
+            assertFalse(Files.exists(temp.resolve("run-marker.txt")), "the application must not start for "
+                    + values[0] + "=" + values[1]);
+        }
+
+        File directory = Files.createDirectory(temp.resolve("audit-dir")).toFile();
+        List<String> lines = new ArrayList<String>();
+        RunMojo mojo = mojo(project, session, MarkerMain.class.getName(), new RecordingLog(lines));
+        set(mojo, "auditFile", directory.getAbsolutePath());
+        MojoExecutionException error = assertThrows(MojoExecutionException.class, mojo::execute);
+        assertTrue(error.getMessage().contains("auditFile"), error.getMessage());
+        assertTrue(error.getMessage().contains("directory"), error.getMessage());
+        assertFalse(Files.exists(temp.resolve("run-marker.txt")), "the application must not start");
+
+        Path parentFile = Files.write(temp.resolve("not-a-dir"), "x".getBytes(StandardCharsets.UTF_8));
+        RunMojo parentMojo = mojo(project, session, MarkerMain.class.getName(),
+                new RecordingLog(new ArrayList<String>()));
+        set(parentMojo, "auditFile", parentFile.resolve("audit.jsonl").toString());
+        error = assertThrows(MojoExecutionException.class, parentMojo::execute);
+        assertTrue(error.getMessage().contains("auditFile"), error.getMessage());
+        assertTrue(error.getMessage().contains("not a directory"), error.getMessage());
+        assertFalse(Files.exists(temp.resolve("run-marker.txt")), "the application must not start");
     }
 
     @Test

@@ -55,7 +55,8 @@ import java.util.concurrent.TimeUnit;
  * Starts the application with the bundled agent on a free loopback port, waits until the endpoint answers, runs
  * the configured plans through the bundled MCP replay CLI and stops the application again. Each plan writes a
  * JUnit XML report; failed steps are saved as PNG screenshots. Variables come from environment variables or
- * files and their values are never printed. A failed plan fails the build.
+ * files and their values are never printed. A failed plan fails the build. Replay requires an explicit
+ * {@code readonly=false} so plans can perform actions.
  */
 @Mojo(name = "replay", defaultPhase = LifecyclePhase.INTEGRATION_TEST, requiresProject = true,
         requiresDependencyResolution = ResolutionScope.RUNTIME, threadSafe = false)
@@ -87,6 +88,31 @@ public class ReplayMojo extends AbstractMojo {
      */
     @Parameter(property = "swingpilot.mcpJavaHome")
     private File mcpJavaHome;
+
+    /**
+     * Whether actions are rejected. Replay needs an explicit {@code false} to allow the plans to run; without
+     * it the goal stops with a message naming this parameter and the property.
+     */
+    @Parameter(property = "swingpilot.readonly")
+    private String readonly;
+
+    /**
+     * Comma-separated selectors of components that must not be driven, for example
+     * {@code printButton,text=Delete all}. Applied before the application starts.
+     */
+    @Parameter(property = "swingpilot.deny")
+    private String deny;
+
+    /** Reject actions whose selector matches several components; defaults to false. */
+    @Parameter(property = "swingpilot.strictSelectors")
+    private String strictSelectors;
+
+    /**
+     * Optional JSONL audit log for write requests. Relative paths are resolved against the project folder and
+     * the file is written by the application's SwingPilot agent.
+     */
+    @Parameter(property = "swingpilot.auditFile")
+    private String auditFile;
 
     /** Plan files or directories with {@code *.json} plans to replay, in order. */
     @Parameter(property = "swingpilot.plans")
@@ -162,6 +188,7 @@ public class ReplayMojo extends AbstractMojo {
             throw new MojoExecutionException("planTimeout must not be negative");
         }
         File basedir = project.getBasedir();
+        AgentOptions options = AgentOptions.forReplay(readonly, deny, strictSelectors, auditFile, basedir);
         List<File> planFiles = resolvePlans(basedir);
         Variables variables = resolveVariables(basedir);
         if (!variables.env.isEmpty() || !variables.file.isEmpty()) {
@@ -216,10 +243,12 @@ public class ReplayMojo extends AbstractMojo {
         File screenshots = screenshotsDirectory != null ? screenshotsDirectory
                 : new File(launch.buildDirectory, "swingpilot-failures");
 
+        options.logMode(getLog());
         List<String> appCommand = ApplicationLaunch.launchCommand(
                 launch.applicationJava.executable().getAbsolutePath(), launch.agentJar.toString(),
-                launch.classpathArgument, launch.mainClass, "port=" + actualPort + ",token=auto");
+                launch.classpathArgument, launch.mainClass, options.agentArguments(actualPort));
         ApplicationLaunch.addTokenDirectory(appCommand);
+        options.addSystemProperties(appCommand);
         ProcessBuilder appBuilder = new ProcessBuilder(appCommand);
         appBuilder.directory(basedir);
         appBuilder.inheritIO();

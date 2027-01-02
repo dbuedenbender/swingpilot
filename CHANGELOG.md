@@ -21,6 +21,14 @@
 
 ### Changed behaviour
 
+- The Maven plugin now starts `swingpilot:run` read-only (`readonly=true`) when no setting is given and prints the
+  active mode and how to allow actions (`<readonly>false</readonly>` or `-Dswingpilot.readonly=false`). New plugin
+  parameters `readonly`, `deny`, `strictSelectors` and `auditFile` put the project's rules in the POM; deny
+  patterns and the audit file are forwarded to the application JVM before the first action, invalid values stop
+  the goal with a clear message, and `swingpilot:replay` requires an explicit `readonly=false` before it starts
+  the application. Samples cover the default `readonly: true` in `swing_health`, POM deny/strict/audit rules,
+  invalid settings and replay without the explicit action setting. See
+  [docs/maven-plugin.md](docs/maven-plugin.md#safe-defaults-and-project-rules).
 - The configuration check is stricter. `readonly`, `dangerous` and `strictSelectors` accept only `true` or `false`. Any other
   value, an unknown or repeated agent argument, and a deny pattern with `uid=` or without a value now keep the endpoint
   off, with the reason on stderr. Before, `readonly=yes` started an endpoint that accepted actions. Check your start
