@@ -123,6 +123,35 @@ class DemoContractTest {
     }
 
     @Test
+    void compactTextViewFitsTheDemoWithinTheSwing2McpBudget() throws Exception {
+        t.ok("/select", "selector=tabs&index=0");
+        HttpResponse<String> form = t.get("/view?window=" + q("title:SwingPilot Demo") + "&format=text");
+        assertEquals(200, form.statusCode(), form.body());
+        assertTrue(form.body().startsWith("window \"SwingPilot Demo\" JFrame"), form.body());
+        assertTrue(form.body().contains("selected=\"Customer\""), form.body());
+        for (String tab : new String[]{"Orders", "Nested", "Posting", "Focus", "Security", "Drag",
+                "Drop targets", "File drop"}) {
+            assertTrue(form.body().contains("\"" + tab + "\""), "tab " + tab + " in " + form.body());
+        }
+        assertTrue(form.body().contains("\"Switzerland\""), "combo entries in " + form.body());
+        assertTrue(form.body().contains("\"Exit\""), "menu items in " + form.body());
+        assertTrue(form.body().getBytes(StandardCharsets.UTF_8).length <= 1414,
+                "demo form needed " + form.body().length() + " bytes, budget 1414");
+        try {
+            t.ok("/select", "selector=tabs&value=Orders");
+            HttpResponse<String> table = t.get("/view?window=" + q("title:SwingPilot Demo") + "&format=text");
+            assertEquals(200, table.statusCode(), table.body());
+            assertTrue(table.body().contains("table ordersTable"), table.body());
+            assertTrue(table.body().contains("cols [4]: Order | Item | Quantity | Status"), table.body());
+            assertTrue(table.body().contains("1002 | Bearing | 10 | Shipped"), table.body());
+            assertTrue(table.body().getBytes(StandardCharsets.UTF_8).length <= 1414,
+                    "demo table needed " + table.body().length() + " bytes, budget 1414");
+        } finally {
+            t.ok("/select", "selector=tabs&index=0");
+        }
+    }
+
+    @Test
     void passwordFieldsNeverShowTheirContent() throws Exception {
         t.ok("/select", "selector=tabs&index=0");
         t.ok("/setText", "selector=" + q("label=Password") + "&text=" + q("s3cret!"));

@@ -229,6 +229,26 @@ public class DialogReportUiTest {
     }
 
     @Test
+    public void textViewShowsTheOpenModalDialogFirstAndSaysItBlocks() throws Exception {
+        Map<?, ?> answer = post("/click", "selector=promptButton");
+        assertEquals("pending", answer.get("status"));
+        try {
+            RawHttp r = RawHttp.get("/view?window=" + q("title:Dialog Report UI Test") + "&format=text");
+            assertEquals(r.toString(), 200, r.status);
+            assertTrue(r.body, r.body.startsWith("modal dialog \"Button Prompt\" JDialog"));
+            assertTrue(r.body, r.body.contains("blocks the other windows"));
+            assertTrue(r.body, r.body.contains("Continue?"));
+            assertTrue(r.body, r.body.contains("window \"Dialog Report UI Test\""));
+            assertTrue("modal comes before the main window",
+                    r.body.indexOf("modal dialog") < r.body.indexOf("window \"Dialog Report UI Test\""));
+        } finally {
+            RawHttp accepted = postRaw("/exec", "op=window&action=accept&window=" + q("title:Button Prompt"));
+            assertEquals(accepted.toString(), 200, accepted.status);
+            waitForState(answer.get("actionId"), "DONE");
+        }
+    }
+
+    @Test
     public void aDialogThatWasOpenBeforeDoesNotCount() throws Exception {
         System.setProperty("swingpilot.actionTimeoutMs", "400");
         final JDialog[] old = new JDialog[1];

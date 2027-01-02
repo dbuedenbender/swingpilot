@@ -186,6 +186,8 @@ public class SwingPilotServerTest {
         assertTrue(RawHttp.get("/tree?maxDepth=deep").hasCode("INVALID_NUMBER"));
         assertTrue(RawHttp.get("/view").hasCode("WINDOW_NOT_FOUND"));
         assertTrue(RawHttp.get("/view?window=title:x").hasCode("WINDOW_NOT_FOUND"));
+        assertTrue(RawHttp.get("/view?format=text").hasCode("WINDOW_NOT_FOUND"));
+        assertTrue(RawHttp.get("/view?format=html").hasCode("INVALID_VALUE"));
         assertTrue(RawHttp.get("/screenshot").hasCode("WINDOW_NOT_FOUND"));
         RawHttp matches = RawHttp.get("/matches?selector=JButton&limit=5");
         assertEquals(matches.toString(), 200, matches.status);

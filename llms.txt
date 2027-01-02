@@ -86,7 +86,9 @@ builds from `main` report `0.4.0-SNAPSHOT`.
 ## First call
 
 Call `swing_health`, then `swing_get_view`. If `swing_health` says "Cannot reach the app", the app is not running
-with the endpoint; give the user the setup command instead of guessing UI state.
+with the endpoint; give the user the setup command instead of guessing UI state. From 0.4.0, pass `format=text` to
+`swing_get_view` for a compact indented outline with table rows, tab names, combo entries, closed menus and an open
+modal dialog first; JSON remains the default for scripts.
 
 ## Tools
 

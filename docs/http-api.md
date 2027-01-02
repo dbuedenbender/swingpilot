@@ -14,13 +14,24 @@ then need `X-SwingPilot-Client: swingpilot-mcp`.
 | `/health` | – | Status, version, Java, look and feel, windows, notes, uptime, request count and the `readonly`, `dangerous`, `hotreload`, `hotreloadFolders`, `structuralChanges`, `strictSelectors`, `token` and `audit` switches, and the effective `actionTimeoutMs` |
 | `/windows` | – | Showing windows with index, uid, type, title, owner, bounds |
 | `/tree` | `window`, `selector`, `within`, `nth`, `full`, `maxDepth`, `limit` | Component tree; `truncated` when the node budget is reached |
-| `/view` | `window`, `maxDepth`, `limit` | Compact flat component list |
+| `/view` | `window`, `maxDepth`, `limit`, `format` | Compact flat component list; *from 0.4.0* `format=text` gives an indented text outline (`text/plain`) |
 | `/node` | `selector`, `within`, `nth` | Full state of one component |
 | `/matches` | `selector`, `within`, `limit` | All selector matches |
 | `/operations` | – | `{"read":[...],"write":[...]}` from the operation registry |
 | `/screenshot` | `window`, `selector`, `within`, `nth`, `x`, `y`, `width`, `height`, `mode` | PNG |
 | `/spring` | `maxDepth`, `maxObjects` | *From 0.4.0:* Spring context discovery result (`found`, `springPresent`, `count`, `chosen`, `contexts`, `message`, `scannedObjects`, `truncated`); also available as read operation `/exec?op=springContext` |
 | `/spring/beans` | `filter`, `limit`, `includeSpring`, `maxDepth`, `maxObjects` | *From 0.4.0:* Spring bean definitions (`found`, `springPresent`, `readable`, `message`, `context`, `total`, `matched`, `returned`, `truncated`, `springBeansHidden`, `windows`, `panels`, `beans`); also available as read operation `/exec?op=springBeans` |
+
+From 0.4.0, `format=text` on `/view` returns a compact indented outline as `text/plain`; JSON stays the default
+and continues to work for scripts. Every outline line carries a short role, the component name and label, its
+value, non-default state (for example `disabled`, `focused`, `checked`, `readonly`, `redacted`) and its `uid`.
+Layout-only panels and default values such as `disabled: false` are left out. Tables show their row count, columns
+and first rows, tab panes their tab names and selected tab, combo boxes their entries, and closed menus their item
+count and entries. An open modal dialog is shown first and marked as blocking the other windows until closed.
+Output is limited to 5 table rows, 8 columns, 40-character cells, 120-character texts, 10 list or combo items and
+20 tab or menu items; cut data carries a hint pointing to `swing_get_node selector=uid=...` (and
+`swing_table action=rows` for table rows). The `/view` `limit` and `maxDepth` still apply and report a final hint
+when reached. Errors stay JSON.
 
 `/exec` with a READ operation also accepts GET; this is what read-only mode uses.
 
@@ -153,4 +164,5 @@ Codes are stable; see `Codes.java`. Common ones: `BAD_REQUEST`, `INVALID_SELECTO
 - HTTP threads: 8, queue 64.
 - Selector matches: at most 200 per request.
 - Tree: `maxDepth` 200, `limit` 20000, default 2000.
-- `/view`: `limit` 500.
+- `/view`: `limit` 500; text format limits table rows to 5, columns to 8, cells to 40 characters, texts to 120
+  characters, list/combo items to 10 and tabs/menu items to 20.

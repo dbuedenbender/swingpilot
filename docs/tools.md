@@ -11,7 +11,7 @@ release; builds from `main` report `0.4.0-SNAPSHOT`.
 | `swing_launch_app` | standard | *From 0.4.0:* Start a command (java, script, Maven, Gradle) with `workingDir`/`javaVersion`, attach the agent to the application JVM and wait for the endpoint; failure returns the last output lines |
 | `swing_stop_app` | standard | *From 0.4.0:* Stop an application with a SwingPilot agent (`pid` or connected app); tries a normal exit before forcing and refuses processes without an agent |
 | `swing_list_windows` | core | Showing windows with index, type, title, owner, bounds |
-| `swing_get_view` | core | Flat list of the showing, interesting components with ref, label and state |
+| `swing_get_view` | core | Flat list of the showing, interesting components with ref, label and state; *from 0.4.0* `format=text` returns a compact indented outline with role, name, label, value, non-default state and `uid`, first table rows with row count and columns, tab names, combo box entries, closed menus with item count, and an open modal dialog first with a blocking notice; layout-only panels and default values are left out, and cut table rows, columns, cells and long texts say how to read the rest |
 | `swing_get_tree` | standard | Component tree of a window or below a component |
 | `swing_get_node` | core | Full state of one component, including table, list and tree rows |
 | `swing_find` | core | All matches of a selector |

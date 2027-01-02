@@ -43,7 +43,8 @@ Operator hints can be set with `SwingPilotServer.setNotes("...")` or `-Dswingpil
 ## Workflow
 
 1. `swing_health` — confirms the endpoint and returns Java version, look and feel, window titles and operator notes.
-2. `swing_list_windows` / `swing_get_view` — see what is open; `swing_get_view` is the compact start.
+2. `swing_list_windows` / `swing_get_view` - see what is open; `swing_get_view` is the compact start, and
+   `format=text` gives a short indented outline with table rows, tabs, combo entries and closed menu sizes.
 3. `swing_find` / `swing_get_node` — locate a control by component name, class, `text=`, `label=`, `tooltip=`,
    `accessible=`, `title=` or `uid=`.
 4. Act with `swing_click`, `swing_set_text` (use `commit=enter|tab|focus` for validating bindings),

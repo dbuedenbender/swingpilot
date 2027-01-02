@@ -79,6 +79,13 @@
 
 ### New
 
+- `swing_get_view` and `GET /view` accept `format=text` for a compact indented screen description; JSON stays the
+  default for scripts. The text outline shows each control's role, name, label, value, non-default state and
+  `uid`, includes the first table rows with row count and columns, tab names, combo box entries and closed menus
+  with their item count and entries, puts an open modal dialog first and says that it blocks the other windows,
+  and leaves out layout-only panels and default values such as `disabled: false`. Table rows, columns, cells and
+  long texts are cut to fixed limits with a hint how to read the rest; a test guards the demo screen size against
+  the 1414-byte swing2mcp budget. See [HTTP API](docs/http-api.md) and [Tools](docs/tools.md).
 - Hot reload now applies structural class changes (new or removed methods and fields, changed modifiers and a new
   lambda) on JetBrains Runtime started with `-XX:+AllowEnhancedClassRedefinition` instead of rejecting them. The
   running JVM is detected from its vendor and VM arguments, and `swing_health` reports `structuralChanges: true`

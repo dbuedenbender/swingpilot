@@ -438,12 +438,22 @@ public final class SwingPilotServer {
                 case "/view": {
                     final int maxDepth = Params.intParam(p, "maxDepth", 50, 1, 200);
                     final int limit = Params.intParam(p, "limit", 200, 1, 500);
-                    sendJson(ex, 200, Edt.query(new Callable<Object>() {
-                        @Override
-                        public Object call() {
-                            return TreeInfo.view(Selectors.window(p.get("window")), maxDepth, limit);
-                        }
-                    }));
+                    final String format = viewFormat(p.get("format"));
+                    if ("text".equals(format)) {
+                        sendText(ex, 200, Edt.query(new Callable<String>() {
+                            @Override
+                            public String call() {
+                                return TextView.format(Selectors.window(p.get("window")), maxDepth, limit);
+                            }
+                        }));
+                    } else {
+                        sendJson(ex, 200, Edt.query(new Callable<Object>() {
+                            @Override
+                            public Object call() {
+                                return TreeInfo.view(Selectors.window(p.get("window")), maxDepth, limit);
+                            }
+                        }));
+                    }
                     break;
                 }
                 case "/screenshot": {
@@ -785,6 +795,27 @@ public final class SwingPilotServer {
             } catch (UnsupportedEncodingException e) {
                 throw new IllegalStateException(e); // every JVM supports UTF-8
             }
+        }
+    }
+
+    /** View output format: json (default, including missing/blank) or text. */
+    private static String viewFormat(String raw) {
+        if (Config.isBlank(raw)) {
+            return "json";
+        }
+        String value = raw.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("json".equals(value) || "text".equals(value)) {
+            return value;
+        }
+        throw new SwingPilotException(400, Codes.INVALID_VALUE, "format must be json or text, not '" + raw + "'");
+    }
+
+    private static void sendText(HttpExchange ex, int status, String body) throws IOException {
+        byte[] bytes = String.valueOf(body).getBytes(StandardCharsets.UTF_8);
+        ex.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
+        ex.sendResponseHeaders(status, bytes.length);
+        try (OutputStream os = ex.getResponseBody()) {
+            os.write(bytes);
         }
     }
 
