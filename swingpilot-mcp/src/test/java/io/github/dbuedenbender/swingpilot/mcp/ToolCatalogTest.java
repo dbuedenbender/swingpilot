@@ -299,6 +299,26 @@ class ToolCatalogTest {
     }
 
     @Test
+    public void actionToolsOfferTheUpdatedScreenView() {
+        for (String tool : new String[]{"swing_click", "swing_hover", "swing_drag", "swing_set_text",
+                "swing_type", "swing_press_key", "swing_hotkey", "swing_select", "swing_set_value",
+                "swing_set_checked", "swing_set_expanded", "swing_click_menu", "swing_context_menu",
+                "swing_table", "swing_tree", "swing_tab", "swing_window", "swing_focus", "swing_selection",
+                "swing_robot_click", "swing_robot_drag", "swing_open_screen", "swing_hot_reload"}) {
+            assertTrue(ToolCatalog.hasViewArgument(tool), tool);
+            Map<?, ?> props = (Map<?, ?>) ((Map<?, ?>) definition(tool).get("inputSchema")).get("properties");
+            Map<?, ?> view = (Map<?, ?>) props.get("view");
+            assertNotNull(view, tool);
+            String description = String.valueOf(view.get("description"));
+            assertTrue(description.contains("changes") && description.contains("full")
+                    && description.contains("none"), tool + ": " + description);
+        }
+        assertFalse(ToolCatalog.hasViewArgument("swing_get_view"));
+        assertFalse(ToolCatalog.hasViewArgument("swing_health"));
+        assertTrue(String.valueOf(definition("swing_batch").get("description")).contains("last action's view"));
+    }
+
+    @Test
     public void dragDescribesTheFileListInput() {
         Map<?, ?> props = (Map<?, ?>) ((Map<?, ?>) definition("swing_drag").get("inputSchema")).get("properties");
         Map<?, ?> files = (Map<?, ?>) props.get("files");

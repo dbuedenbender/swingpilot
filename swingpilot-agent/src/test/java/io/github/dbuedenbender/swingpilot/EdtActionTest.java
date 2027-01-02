@@ -439,6 +439,16 @@ public class EdtActionTest {
         });
     }
 
+    private Operations.Operation cleanWrite() {
+        return new Operations.Operation("test", Operations.Kind.WRITE, new Operations.Handler() {
+            @Override
+            public Map<String, Object> apply(Map<String, String> p) {
+                runs.incrementAndGet();
+                return done();
+            }
+        });
+    }
+
     @Test
     public void settlingReportsAnExecutedActionAsDoneEvenWhenItCannotLookForDialogs() {
         try {
@@ -449,6 +459,37 @@ public class EdtActionTest {
         } finally {
             assertTrue(Thread.interrupted());
         }
+    }
+
+    @Test
+    public void viewModesAreValidatedBeforeTheActionAndEmptyScreensStayOutOfTheAnswer() {
+        Map<String, Object> answer = Settle.apply(cleanWrite(), Collections.<String, String>emptyMap());
+        assertEquals("done", answer.get("status"));
+        if (answer.containsKey("view")) {
+            assertTrue(answer.get("view") instanceof Map);
+            assertTrue(((List<?>) ((Map<?, ?>) answer.get("view")).get("new")).isEmpty());
+        }
+        Map<String, String> none = new LinkedHashMap<>();
+        none.put("view", "none");
+        assertNull(Settle.apply(cleanWrite(), none).get("view"));
+        Map<String, String> full = new LinkedHashMap<>();
+        full.put("view", "full");
+        assertTrue(Settle.apply(cleanWrite(), full).get("view") instanceof String);
+        Map<String, String> changes = new LinkedHashMap<>();
+        changes.put("view", "changes");
+        Map<?, ?> diff = (Map<?, ?>) Settle.apply(cleanWrite(), changes).get("view");
+        assertNotNull(diff);
+        assertTrue(((List<?>) diff.get("new")).isEmpty());
+        int ran = runs.get();
+        Map<String, String> bad = new LinkedHashMap<>();
+        bad.put("view", "everything");
+        try {
+            Settle.apply(cleanWrite(), bad);
+            fail("invalid view must be rejected");
+        } catch (SwingPilotException e) {
+            assertEquals(Codes.INVALID_VALUE, e.code);
+        }
+        assertEquals("the action must not run with an invalid view", ran, runs.get());
     }
 
     @Test

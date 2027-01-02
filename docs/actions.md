@@ -135,6 +135,22 @@ Some applications open their dialogs later through `invokeLater`, after the list
 then answers `done`. Pass `settleMs` (up to 10000) to any write action: the endpoint then waits for a modal dialog
 and adds it as `dialogs` to the answer. It answers as soon as a dialog is open; without one it waits the full time.
 
+## Updated screen in the answer (from 0.4.0)
+
+Write actions return what changed on screen in the same answer, so a second read call is usually not needed.
+`view=changes` is the default, `view=full` returns the complete compact text view and `view=none` leaves the view
+out. All action tools and all HTTP write operations accept `view`; an invalid value answers `INVALID_VALUE`
+before the action runs.
+
+With `view=changes` the endpoint takes the compact text view of all showing windows before the action and again
+afterwards (also after `settleMs`, so late updates are included) and compares them by component and window `uid`.
+The answer carries `view` with `new` (also `added`), `removed` and `changed` entries; a changed entry has its
+`before` and `after` line. Window headers and the `focused` state are part of the compact view, so new windows,
+dialogs and a changed focus are reported too. `view=full` returns the compact text view as a string. The
+snapshot shows at most 500 components (`maxDepth` 50), and only the changed lines are in `changes`, so a single
+changed field stays small even on a large screen. `swing_batch` returns only the view of its last action. An empty
+default snapshot (no showing window) adds no `view`. See [Tools](tools.md) and [HTTP API](http-api.md).
+
 ## When an action does not simply answer done
 
 | Answer | Was it executed? | What to do |

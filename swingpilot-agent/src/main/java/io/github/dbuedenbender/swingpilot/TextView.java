@@ -98,6 +98,41 @@ final class TextView {
         return out.toString();
     }
 
+    /**
+     * Compact text of every showing window, modal dialogs first, each marked with its window header, focus
+     * state and uid. Used to compare the screen before and after an action.
+     */
+    static String formatAll(int maxDepth, int limit) {
+        List<Window> showing = WindowInfo.showingWindows();
+        if (showing.isEmpty()) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder();
+        int[] nodes = new int[]{0};
+        boolean[] limitHit = new boolean[]{false};
+        boolean[] depthHit = new boolean[]{false};
+        List<Window> ordered = new ArrayList<Window>();
+        for (Window w : showing) {
+            if (w instanceof Dialog && ((Dialog) w).isModal()) {
+                ordered.add(w);
+            }
+        }
+        for (Window w : showing) {
+            if (!(w instanceof Dialog && ((Dialog) w).isModal())) {
+                ordered.add(w);
+            }
+        }
+        for (Window w : ordered) {
+            if (limitHit[0]) {
+                break;
+            }
+            boolean modal = w instanceof Dialog && ((Dialog) w).isModal();
+            outlineInto(out, w, windowHeader(w, modal, showing), maxDepth, limit, nodes, limitHit, depthHit);
+        }
+        appendViewTruncation(out, maxDepth, limit, limitHit[0], depthHit[0]);
+        return out.toString();
+    }
+
     /** Outline below {@code root}; package-private so tests can render a component tree without a window. */
     static String outline(Component root, String header, int maxDepth, int limit) {
         StringBuilder out = new StringBuilder();

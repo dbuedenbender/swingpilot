@@ -105,6 +105,22 @@ class ToolHandlersTest {
     }
 
     @Test
+    void batchReturnsOnlyTheLastActionView() throws Exception {
+        try (StubEndpoint stub = new StubEndpoint()) {
+            stub.action(200, "{\"status\":\"done\",\"view\":{\"new\":[\"first row\"],\"removed\":[],\"changed\":[]}}");
+            stub.action(200, "{\"status\":\"done\",\"view\":{\"new\":[\"last row\"],\"removed\":[],\"changed\":[]}}");
+            Map<String, Object> result = ToolHandlers.batch(Map.of("port", stub.port(), "calls", List.of(
+                    Map.of("tool", "swing_set_text", "args", Map.of("selector", "a", "text", "x")),
+                    Map.of("tool", "swing_set_text", "args", Map.of("selector", "b", "text", "y")))));
+            assertFalse(Boolean.TRUE.equals(result.get("isError")), Results.textOf(result));
+            String text = Results.textOf(result);
+            assertTrue(text.contains("Screen changes"), text);
+            assertTrue(text.contains("last row"), text);
+            assertFalse(text.contains("first row"), text);
+        }
+    }
+
+    @Test
     void waitForTurnsAnUnreachableAppIntoAToolError() throws Exception {
         Map<String, Object> result = ToolHandlers.waitFor(
                 Map.of("selector", "#x", "timeoutMs", 0, "port", 1), "http://127.0.0.1:1");
