@@ -25,7 +25,10 @@ import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.plugins.annotations.ResolutionScope;
 import org.apache.maven.project.MavenProject;
+import org.apache.maven.toolchain.Toolchain;
+import org.apache.maven.toolchain.ToolchainManager;
 
+import javax.inject.Inject;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -57,6 +60,17 @@ public class RunMojo extends AbstractMojo {
     @Parameter(property = "swingpilot.mainClass")
     private String mainClass;
 
+    /**
+     * Java home of the application JVM. When set it wins over the Maven toolchain and the JVM that runs Maven;
+     * without it the JDK toolchain selected by maven-toolchains-plugin is used, then Maven's JVM.
+     */
+    @Parameter(property = "swingpilot.javaHome")
+    private File javaHome;
+
+    /** Provides the JDK toolchain selected in the build context by maven-toolchains-plugin (injected). */
+    @Inject
+    private ToolchainManager toolchainManager;
+
     @Override
     public void execute() throws MojoExecutionException {
         if (project == null) {
@@ -72,6 +86,22 @@ public class RunMojo extends AbstractMojo {
             throw new MojoExecutionException("Could not determine the main class for " + project.getArtifactId()
                     + ". Set <mainClass> or -Dswingpilot.mainClass=..., or configure Main-Class in "
                     + "maven-jar-plugin, maven-assembly-plugin or exec-maven-plugin.");
+        }
+
+        ApplicationJava applicationJava;
+        String javaVersion;
+        try {
+            Toolchain toolchain = null;
+            if (toolchainManager != null && session != null) {
+                toolchain = toolchainManager.getToolchainFromBuildContext("jdk", session);
+            }
+            applicationJava = ApplicationJava.select(javaHome, toolchain,
+                    System.getProperty("java.home", ""), isWindows());
+            javaVersion = applicationJava.version();
+        } catch (IllegalArgumentException e) {
+            throw new MojoExecutionException(e.getMessage(), e);
+        } catch (IOException e) {
+            throw new MojoExecutionException("Could not determine the Java version: " + e.getMessage(), e);
         }
 
         List<String> entries = RunClasspath.entries(project, session);
@@ -99,13 +129,15 @@ public class RunMojo extends AbstractMojo {
                     + " characters on Windows; using " + pathingJar);
         }
 
-        List<String> command = launchCommand(javaExecutable(), agentJar.toString(), classpathArgument, resolved);
+        List<String> command = launchCommand(applicationJava.executable().getAbsolutePath(),
+                agentJar.toString(), classpathArgument, resolved);
         String tokenDir = System.getProperty("swingpilot.tokenDir");
         if (tokenDir != null && !tokenDir.trim().isEmpty()) {
             command.add(2, "-Dswingpilot.tokenDir=" + tokenDir.trim());
         }
         getLog().info("Main class: " + resolved);
-        getLog().info("Java: " + command.get(0));
+        getLog().info("Java: " + command.get(0) + " (" + applicationJava.source() + ")");
+        getLog().info("Java version: " + javaVersion);
         getLog().info("Class path: " + entries.size() + " entries");
         if (getLog().isDebugEnabled()) {
             for (String entry : entries) {
@@ -169,12 +201,11 @@ public class RunMojo extends AbstractMojo {
 
     static String javaExecutable() {
         File home = new File(System.getProperty("java.home", ""));
-        File bin = new File(home, "bin");
-        File java = new File(bin, isWindows() ? "java.exe" : "java");
+        File java = ApplicationJava.executable(home, isWindows());
         if (java.isFile()) {
             return java.getAbsolutePath();
         }
-        return new File(bin, "java").getAbsolutePath();
+        return new File(new File(home, "bin"), "java").getAbsolutePath();
     }
 
     static boolean isWindows() {

@@ -87,7 +87,8 @@ class HelpMojoTest {
         assertTrue(text.contains("swingpilot:run"), text);
         assertTrue(text.contains("This plugin has 2 goals:"), text);
         assertTrue(text.contains("Available parameters:"), text);
-        for (String parameter : new String[]{"detail", "goal", "indentSize", "lineLength", "mainClass"}) {
+        for (String parameter : new String[]{"detail", "goal", "indentSize", "lineLength", "mainClass",
+                "javaHome"}) {
             assertTrue(text.contains(parameter), parameter + "\n" + text);
         }
         assertTrue(text.contains("show the type, default value"), text);
@@ -104,6 +105,7 @@ class HelpMojoTest {
         String text = help(descriptor(), true, "run").render();
         assertTrue(text.contains("swingpilot:run"), text);
         assertTrue(text.contains("mainClass (type: java.lang.String, property: ${swingpilot.mainClass})"), text);
+        assertTrue(text.contains("javaHome (type: java.io.File, property: ${swingpilot.javaHome})"), text);
         assertFalse(text.contains("swingpilot:help"), text);
     }
 

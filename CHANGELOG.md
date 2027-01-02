@@ -43,6 +43,13 @@
 
 ### New
 
+- `swingpilot:run` can start the application with its own JDK instead of the one running Maven. It chooses the
+  JDK in this order: the new `javaHome` parameter (property `swingpilot.javaHome`), the JDK toolchain selected
+  by `maven-toolchains-plugin`, then Maven's JVM. The goal validates the chosen Java home and reports a missing
+  directory or `bin/java` before the application starts, and logs the chosen executable, source and Java
+  version at startup. Unit tests cover the order and validation, an invoker sample covers `javaHome`, and CI
+  starts a Java 7 sample from Maven on Java 17 through both `javaHome` and a Maven toolchain. See
+  [docs/maven-plugin.md](docs/maven-plugin.md#application-jdk).
 - The new `swingpilot:run` Maven goal compiles the project, resolves its runtime class path with reactor class
   folders before their jars, finds the main class from the jar, assembly or exec plugin settings (with
   `mainClass` / `-Dswingpilot.mainClass` to override), and starts the application in its own JVM with the bundled

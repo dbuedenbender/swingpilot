@@ -76,11 +76,27 @@ jobs:
         with:
           distribution: temurin
           java-version: '8'
+      - id: jdk17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
       - id: jdk21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
+      - id: java7
+        name: Install Java 7
+        run: |
+          URL="https://cdn.azul.com/zulu/bin/zulu7.56.0.11-ca-jdk7.0.352-linux_x64.tar.gz"
+          SHA256="8a7387c1ed151474301b6553c6046f865dc6c1e1890bcf106acc2780c55727c8"
+          curl -fsSL -o "$RUNNER_TEMP/zulu7.tar.gz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/zulu7.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/jdk7"
+          tar -xzf "$RUNNER_TEMP/zulu7.tar.gz" -C "$RUNNER_TEMP/jdk7"
+          echo "home=$RUNNER_TEMP/jdk7/zulu7.56.0.11-ca-jdk7.0.352-linux_x64" >> "$GITHUB_OUTPUT"
+          "$RUNNER_TEMP/jdk7/zulu7.56.0.11-ca-jdk7.0.352-linux_x64/bin/java" -version
       - name: swingpilot:help on Java 8, 11 and 21
         env:
           PLUGIN_VERSION: ${{ steps.build.outputs.version }}
@@ -99,6 +115,47 @@ jobs:
             grep -q "Available parameters:" "$sample/help.log"
             grep -q "detail (type: boolean, default: false, property: \${detail})" "$sample/help.log"
           done
+      - name: swingpilot:run on Java 17 with a Java 7 application
+        env:
+          PLUGIN_VERSION: ${{ steps.build.outputs.version }}
+          JAVA7_HOME: ${{ steps.java7.outputs.home }}
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${{ steps.jdk17.outputs.path }}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          java -version
+          echo "Maven JVM: $(java -version 2>&1 | head -n 1)"
+          sample="$RUNNER_TEMP/swingpilot-run-java-home"
+          rm -rf "$sample"
+          cp -R swingpilot-maven-plugin/src/it-toolchain "$sample"
+          ./mvnw -B -f "$sample/pom.xml" -Dswingpilot.version="$PLUGIN_VERSION" \
+            -Dswingpilot.javaHome="$JAVA7_HOME" swingpilot:run > "$sample/java-home.log"
+          cat "$sample/java-home.log"
+          grep -q '(parameter javaHome)' "$sample/java-home.log"
+          grep -q 'Java version: .*1\.7' "$sample/java-home.log"
+          grep -q 'Started example.toolchain.ToolchainApp' "$sample/java-home.log"
+          grep -q '^java.version=1\.7' "$sample/target/run-marker.txt"
+
+          toolchain="$RUNNER_TEMP/swingpilot-run-toolchain"
+          rm -rf "$toolchain"
+          cp -R swingpilot-maven-plugin/src/it-toolchain "$toolchain"
+          cat > "$toolchain/toolchains.xml" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <toolchains>
+            <toolchain>
+              <type>jdk</type>
+              <provides><version>1.7</version></provides>
+              <configuration><jdkHome>$JAVA7_HOME</jdkHome></configuration>
+            </toolchain>
+          </toolchains>
+          EOF
+          ./mvnw -B -f "$toolchain/pom.xml" -Dswingpilot.version="$PLUGIN_VERSION" \
+            -Ptoolchain -t "$toolchain/toolchains.xml" swingpilot:run > "$toolchain/toolchain.log"
+          cat "$toolchain/toolchain.log"
+          grep -q '(Maven toolchain)' "$toolchain/toolchain.log"
+          grep -q 'Java version: .*1\.7' "$toolchain/toolchain.log"
+          grep -q 'Started example.toolchain.ToolchainApp' "$toolchain/toolchain.log"
+          grep -q '^java.version=1\.7' "$toolchain/target/run-marker.txt"
 
   headless:
     # Unit tests only: proves the -Pheadless profile works without a display (UI tests are excluded).
