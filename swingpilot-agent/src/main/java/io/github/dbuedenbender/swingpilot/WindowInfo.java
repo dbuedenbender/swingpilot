@@ -63,27 +63,38 @@ final class WindowInfo {
         List<Map<String, Object>> out = new ArrayList<>();
         List<Window> windows = showingWindows();
         for (int i = 0; i < windows.size(); i++) {
-            Window w = windows.get(i);
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("index", i);
-            m.put("type", Selectors.typeName(w));
-            m.put("uid", ComponentRegistry.uid(w));
-            m.put("title", title(w));
-            if (w.getName() != null) {
-                m.put("name", w.getName());
-            }
-            m.put("focused", w.isFocused());
-            if (w instanceof Dialog) {
-                m.put("modal", ((Dialog) w).isModal());
-            }
-            Window owner = w.getOwner();
-            if (owner != null && windows.contains(owner)) {
-                m.put("owner", windows.indexOf(owner));
-            }
-            m.put("bounds", bounds(w.getBounds()));
-            out.add(m);
+            out.add(describe(windows.get(i), windows, i));
         }
         return out;
+    }
+
+    /** One window with its type, uid, title and bounds, like an entry of {@link #listWindows()}. */
+    static Map<String, Object> describe(Window w) {
+        List<Window> windows = showingWindows();
+        return describe(w, windows, windows.indexOf(w));
+    }
+
+    private static Map<String, Object> describe(Window w, List<Window> windows, int index) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (index >= 0) {
+            m.put("index", index);
+        }
+        m.put("type", Selectors.typeName(w));
+        m.put("uid", ComponentRegistry.uid(w));
+        m.put("title", title(w));
+        if (w.getName() != null) {
+            m.put("name", w.getName());
+        }
+        m.put("focused", w.isFocused());
+        if (w instanceof Dialog) {
+            m.put("modal", ((Dialog) w).isModal());
+        }
+        Window owner = w.getOwner();
+        if (owner != null && windows.contains(owner)) {
+            m.put("owner", windows.indexOf(owner));
+        }
+        m.put("bounds", bounds(w.getBounds()));
+        return m;
     }
 
     /** Showing modal dialogs with title, message text and button labels, in the order of {@link #listWindows()}. */

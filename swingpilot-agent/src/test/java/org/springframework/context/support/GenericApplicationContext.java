@@ -47,6 +47,18 @@ public class GenericApplicationContext implements ApplicationContext {
         return beanFactory;
     }
 
+    public boolean containsBean(String name) {
+        return beanFactory.containsBean(name);
+    }
+
+    public Object getBean(String name) {
+        return beanFactory.getBean(name);
+    }
+
+    public Class<?> getType(String name) {
+        return beanFactory.getType(name);
+    }
+
     public void close() {
         active = false;
     }

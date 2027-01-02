@@ -51,6 +51,14 @@
 
 ### New
 
+- New `swing_open_screen` tool (`openScreen` write operation, `POST /exec?op=openScreen` or `POST /screen/open`)
+  opens a window or Swing panel on the event dispatch thread. With Spring it opens a window or panel bean by
+  `bean` through the reflection-only context discovery (only calling `getBean` when no screen instance exists);
+  without Spring it opens a class by `className` through a constructor without parameters, naming required
+  constructor parameters in the error when there is none. Panels are shown in a new frame, an already open screen
+  is brought to the front instead of being created twice, unsuitable classes and beans fail with
+  `UNSUPPORTED_NODE` and no empty window, and the answer returns the window with its `uid`. Read-only mode rejects
+  the write operation with `READ_ONLY`. See [Opening screens](docs/actions.md#opening-screens).
 - New `swing_spring_beans` tool (`springBeans` operation, `GET /exec?op=springBeans` or `GET /spring/beans`) lists
   the chosen Spring context's bean definitions with name, type and scope, separating Swing windows and panels from
   other beans and marking currently showing screens `open`. It supports a case-insensitive `filter` on name or

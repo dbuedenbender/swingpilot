@@ -96,6 +96,21 @@ class DemoContractTest {
     }
 
     @Test
+    void openScreenWithoutSpringRejectsUnsuitableClassesWithoutOpeningAWindow() throws Exception {
+        int before = ((List<?>) t.read("/windows")).size();
+        HttpResponse<String> notScreen = t.post("/exec",
+                "op=openScreen&className=" + q("java.lang.String"));
+        assertError(notScreen, 400, "UNSUPPORTED_NODE");
+        assertTrue(notScreen.body().contains("not a window"), notScreen.body());
+        assertEquals(before, ((List<?>) t.read("/windows")).size());
+
+        HttpResponse<String> missingBean = t.post("/screen/open", "bean=missingScreen");
+        assertError(missingBean, 404, "NODE_NOT_FOUND");
+        assertTrue(missingBean.body().contains("className"), missingBean.body());
+        assertEquals(before, ((List<?>) t.read("/windows")).size());
+    }
+
+    @Test
     void viewTreeAndNodeAgreeOnRefs() throws Exception {
         String view = Json.write(t.read("/view?window=" + q("title:SwingPilot Demo")));
         assertTrue(view.contains("\"name\":\"saveButton\""), view);

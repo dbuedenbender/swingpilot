@@ -292,6 +292,20 @@ final class Operations {
                 });
             }
         });
+        write("openScreen", new Handler() {
+            @Override
+            public Map<String, Object> apply(final Map<String, String> p) {
+                final int maxDepth = Params.intParam(p, "maxDepth", SpringContexts.DEFAULT_MAX_DEPTH, 1,
+                        SpringContexts.MAX_DEPTH);
+                final int maxObjects = Params.intParam(p, "maxObjects", SpringContexts.DEFAULT_MAX_OBJECTS, 1,
+                        SpringContexts.MAX_OBJECTS);
+                String className = p.get("className");
+                if (Config.isBlank(className)) {
+                    className = p.get("class");
+                }
+                return OpenScreen.open(p.get("bean"), className, maxDepth, maxObjects);
+            }
+        });
     }
 
     private interface ComponentAction {

@@ -144,6 +144,25 @@ class ToolHandlersTest {
     }
 
     @Test
+    void openScreenToolPostsBeanOrClassNameToTheOperation() throws Exception {
+        try (StubEndpoint stub = new StubEndpoint()) {
+            stub.action(200, "{\"status\":\"done\",\"uid\":\"c9\",\"window\":{\"uid\":\"c9\"}}");
+            Map<String, Object> result = ToolCatalog.invoke("swing_open_screen",
+                    Map.of("bean", "customerFrame"), stub.base());
+            assertEquals("{\"status\":\"done\",\"uid\":\"c9\",\"window\":{\"uid\":\"c9\"}}",
+                    Results.textOf(result));
+            assertEquals(1, stub.posts.size());
+            assertTrue(stub.posts.get(0).contains("op=openScreen"), stub.posts.get(0));
+            assertTrue(stub.posts.get(0).contains("bean=customerFrame"), stub.posts.get(0));
+
+            Map<String, Object> byClass = ToolCatalog.invoke("swing_open_screen",
+                    Map.of("className", "example.ScreenPanel"), stub.base());
+            assertFalse(Boolean.TRUE.equals(byClass.get("isError")));
+            assertTrue(stub.posts.get(1).contains("className=example.ScreenPanel"), stub.posts.get(1));
+        }
+    }
+
+    @Test
     void selectorAndPickHelpersKeepOnlyPresentArguments() {
         Map<String, Object> source = Map.of("selector", "#x", "within", "#p", "nth", 2, "extra", "v");
         Map<String, Object> selected = ToolHandlers.withSelector(source, "extra", "missing");
