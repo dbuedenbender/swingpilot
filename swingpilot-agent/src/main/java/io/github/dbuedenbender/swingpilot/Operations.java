@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.Callable;
 
 /**
  * Registry of the operations behind {@code /exec} and the direct action endpoints. Each entry says whether it
@@ -256,6 +257,21 @@ final class Operations {
             @Override
             public Map<String, Object> apply(Map<String, String> p) {
                 return Edt.idle();
+            }
+        });
+        read("springContext", new Handler() {
+            @Override
+            public Map<String, Object> apply(final Map<String, String> p) {
+                final int maxDepth = Params.intParam(p, "maxDepth", SpringContexts.DEFAULT_MAX_DEPTH, 1,
+                        SpringContexts.MAX_DEPTH);
+                final int maxObjects = Params.intParam(p, "maxObjects", SpringContexts.DEFAULT_MAX_OBJECTS, 1,
+                        SpringContexts.MAX_OBJECTS);
+                return Edt.query(new Callable<Map<String, Object>>() {
+                    @Override
+                    public Map<String, Object> call() {
+                        return SpringContexts.find(maxDepth, maxObjects).toMap();
+                    }
+                });
             }
         });
     }

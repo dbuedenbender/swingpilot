@@ -34,7 +34,7 @@
 | `swing_focus`, `swing_selection`, `swing_hover`, `swing_idle` | standard | Focus, multi-selection, hover (`mode=mouse` or `mode=user`, which checks coverage, checks the actual receiver against the deny list and scrolls into view), wait for the event thread |
 | `swing_action_status` | core | Outcome of an action that answered `pending`: running, done or failed |
 | `swing_robot_click`, `swing_robot_drag` | all | Real mouse at window coordinates; the deny list is checked against the actual receiver at the click point and every drag point |
-| `swing_exec` | core, opt-in | Any endpoint operation, also those whose tool the profile hides; requires `SWINGPILOT_EXEC=true` |
+| `swing_exec` | core, opt-in | Any endpoint operation, also those whose tool the profile hides (including read-only `springContext`); requires `SWINGPILOT_EXEC=true` |
 | `swing_batch` | core | Several tool calls in one request |
 | `swing_retry` | standard | Repeats a tool call until it succeeds |
 | `swing_record_start`, `swing_record_stop`, `swing_replay` | standard | Record and replay plans |

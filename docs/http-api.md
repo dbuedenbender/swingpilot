@@ -16,8 +16,19 @@ then need `X-SwingPilot-Client: swingpilot-mcp`.
 | `/matches` | `selector`, `within`, `limit` | All selector matches |
 | `/operations` | – | `{"read":[...],"write":[...]}` from the operation registry |
 | `/screenshot` | `window`, `selector`, `within`, `nth`, `x`, `y`, `width`, `height`, `mode` | PNG |
+| `/spring` | `maxDepth`, `maxObjects` | Spring context discovery result (`found`, `springPresent`, `count`, `chosen`, `contexts`, `message`, `scannedObjects`, `truncated`); also available as read operation `/exec?op=springContext` |
 
 `/exec` with a READ operation also accepts GET; this is what read-only mode uses.
+
+`springContext` finds `org.springframework.context.ApplicationContext` instances by reflection only, with no
+Spring dependency, in static fields of application classes, registered shutdown hooks and objects reachable from
+visible windows. `maxDepth` defaults to 8 (maximum 32) and `maxObjects` to 5000 (maximum 100000); `truncated` is
+true when the limit stopped the search. The answer has no error when Spring or a context is missing:
+`springPresent=false, found=false` with a message for an application without Spring, and `springPresent=true,
+found=false` when Spring is present but no context was found. Several contexts are all listed in `contexts`;
+`chosen` and `chosenReason` report the chosen one (the first active context, preferring static fields over
+shutdown hooks over windows). References to contexts are weak, so a closed context can be collected. See
+[Spring context discovery](configuration.md#spring-context-discovery).
 
 ## Actions
 

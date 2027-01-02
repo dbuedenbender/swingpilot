@@ -68,6 +68,18 @@ class DemoContractTest {
     }
 
     @Test
+    void springContextDiscoveryAnswersClearlyWithoutSpring() throws Exception {
+        for (String path : new String[]{"/exec?op=springContext", "/spring"}) {
+            Map<?, ?> spring = (Map<?, ?>) t.read(path);
+            assertEquals(false, spring.get("found"), path + ": " + spring);
+            assertEquals(false, spring.get("springPresent"), path + ": " + spring);
+            assertEquals(0L, ((Number) spring.get("count")).longValue());
+            assertTrue(String.valueOf(spring.get("message")).contains("No Spring"), spring.toString());
+            assertFalse(spring.containsKey("error"), path + ": " + spring);
+        }
+    }
+
+    @Test
     void viewTreeAndNodeAgreeOnRefs() throws Exception {
         String view = Json.write(t.read("/view?window=" + q("title:SwingPilot Demo")));
         assertTrue(view.contains("\"name\":\"saveButton\""), view);
