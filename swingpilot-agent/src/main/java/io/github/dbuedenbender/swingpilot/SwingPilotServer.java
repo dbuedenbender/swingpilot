@@ -488,6 +488,9 @@ public final class SwingPilotServer {
                     if ("openScreen".equals(op.name)) {
                         auditScreenOpened(p, answer);
                     }
+                    if ("hotReload".equals(op.name)) {
+                        auditHotReloadOpened(p, answer);
+                    }
                     sendJson(ex, 200, answer);
                     break;
                 }
@@ -511,17 +514,20 @@ public final class SwingPilotServer {
         } catch (SwingPilotException e) {
             lastErrorCode = e.code;
             auditScreenRejected(requestPath, parsedParams, isPost(ex), e.code);
+            auditHotReloadRejected(requestPath, parsedParams, isPost(ex), e.code);
             audit.error(requestPath, e.code);
             sendError(ex, e.status, e.code, e.getMessage(), e.details, actionAnswer);
         } catch (NumberFormatException e) {
             lastErrorCode = Codes.INVALID_NUMBER;
             auditScreenRejected(requestPath, parsedParams, isPost(ex), Codes.INVALID_NUMBER);
+            auditHotReloadRejected(requestPath, parsedParams, isPost(ex), Codes.INVALID_NUMBER);
             audit.error(requestPath, Codes.INVALID_NUMBER);
             sendError(ex, 400, Codes.INVALID_NUMBER, "invalid number: " + e.getMessage(), null, actionAnswer);
         } catch (Exception | LinkageError | StackOverflowError e) {
             // an Error would otherwise close the connection without any response
             lastErrorCode = Codes.INTERNAL_ERROR;
             auditScreenRejected(requestPath, parsedParams, isPost(ex), Codes.INTERNAL_ERROR);
+            auditHotReloadRejected(requestPath, parsedParams, isPost(ex), Codes.INTERNAL_ERROR);
             audit.error(requestPath, Codes.INTERNAL_ERROR);
             sendError(ex, 500, Codes.INTERNAL_ERROR, e.toString(), null, actionAnswer);
         } finally {
@@ -563,6 +569,32 @@ public final class SwingPilotServer {
         }
         String className = p.get("className");
         return Config.isBlank(className) ? p.get("class") : className;
+    }
+
+    private void auditHotReloadOpened(Map<String, String> p, Map<String, Object> answer) {
+        Object outcome = answer.get("outcome");
+        List<String> names = "applied".equals(outcome) ? stringList(answer.get("changed"))
+                : stringList(answer.get("classes"));
+        audit.reload(outcome == null ? "applied" : String.valueOf(outcome), names, null);
+    }
+
+    private void auditHotReloadRejected(String path, Map<String, String> p, boolean post, String code) {
+        if (!post || p == null || !"/exec".equals(path) || !"hotReload".equals(p.get("op"))) {
+            return;
+        }
+        audit.reload("rejected", HotReload.parseClassList(p.get("classes")), code);
+    }
+
+    private static List<String> stringList(Object value) {
+        List<String> names = new ArrayList<String>();
+        if (value instanceof List) {
+            for (Object item : (List<?>) value) {
+                if (item != null) {
+                    names.add(String.valueOf(item));
+                }
+            }
+        }
+        return names;
     }
 
     private Map<String, Object> health() {

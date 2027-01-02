@@ -179,6 +179,17 @@ public final class DemoApp {
             }
         });
 
+        final JLabel hotReloadResult = new JLabel(HotReloadAction.message());
+        hotReloadResult.setName("hotReloadResult");
+        JButton hotReload = new JButton("Hot reload");
+        hotReload.setName("hotReloadButton");
+        hotReload.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                hotReloadResult.setText(HotReloadAction.message());
+            }
+        });
+
         addRow(panel, c, 0, nameLabel, name);
         addRow(panel, c, 1, passwordLabel, password);
         addRow(panel, c, 2, countryLabel, country);
@@ -187,6 +198,10 @@ public final class DemoApp {
         panel.add(newsletter, c);
         c.gridy = 4;
         panel.add(save, c);
+        c.gridy = 5;
+        panel.add(hotReload, c);
+        c.gridx = 0;
+        panel.add(hotReloadResult, c);
         return panel;
     }
 

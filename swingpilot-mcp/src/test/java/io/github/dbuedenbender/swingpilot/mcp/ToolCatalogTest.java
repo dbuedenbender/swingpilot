@@ -65,7 +65,7 @@ class ToolCatalogTest {
             assertEquals(e.kind == Kind.READ, annotations.get("readOnlyHint"), e.name);
             assertEquals(false, annotations.get("openWorldHint"));
         }
-        assertEquals(46, ToolCatalog.entries().size(), "tool count changed; update README and the profiles");
+        assertEquals(47, ToolCatalog.entries().size(), "tool count changed; update README and the profiles");
     }
 
     @Test
@@ -80,6 +80,9 @@ class ToolCatalogTest {
         Map<?, ?> openScreen = annotations("swing_open_screen");
         assertEquals(false, openScreen.get("readOnlyHint"));
         assertEquals(true, openScreen.get("destructiveHint"));
+        Map<?, ?> hotReload = annotations("swing_hot_reload");
+        assertEquals(false, hotReload.get("readOnlyHint"));
+        assertEquals(true, hotReload.get("destructiveHint"));
         Map<?, ?> replay = annotations("swing_replay");
         assertEquals(false, replay.get("readOnlyHint"));
         assertEquals(true, replay.get("destructiveHint"));
@@ -145,7 +148,8 @@ class ToolCatalogTest {
         assertTrue(names.containsAll(Set.of("swing_health", "swing_list_apps", "swing_connect_app", "swing_launch_app", "swing_stop_app", "swing_list_windows", "swing_wait_for_window", "swing_batch",
                 "swing_record_start", "swing_record_stop", "swing_replay", "swing_retry", "swing_get_view",
                 "swing_get_tree", "swing_get_node", "swing_find", "swing_screenshot", "swing_screenshot_diff",
-                "swing_assert", "swing_wait_for", "swing_drag", "swing_spring_beans", "swing_open_screen")),
+                "swing_assert", "swing_wait_for", "swing_drag", "swing_spring_beans", "swing_open_screen",
+                "swing_hot_reload")),
                 "default profile is missing everyday tools: " + names);
     }
 

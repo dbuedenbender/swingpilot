@@ -27,6 +27,12 @@
         <contract.url></contract.url>
         <contract.readonlyUrl></contract.readonlyUrl>
         <contract.tokenDir></contract.tokenDir>
+        <contract.hotReloadUrl7></contract.hotReloadUrl7>
+        <contract.hotReloadFolder7></contract.hotReloadFolder7>
+        <contract.hotReloadUrl8></contract.hotReloadUrl8>
+        <contract.hotReloadFolder8></contract.hotReloadFolder8>
+        <contract.hotReloadUrl21></contract.hotReloadUrl21>
+        <contract.hotReloadFolder21></contract.hotReloadFolder21>
     </properties>
 
     <dependencies>
@@ -64,6 +70,12 @@
                         <swingpilot.contract.url>${contract.url}</swingpilot.contract.url>
                         <swingpilot.contract.readonlyUrl>${contract.readonlyUrl}</swingpilot.contract.readonlyUrl>
                         <swingpilot.tokenDir>${contract.tokenDir}</swingpilot.tokenDir>
+                        <swingpilot.contract.hotReloadUrl7>${contract.hotReloadUrl7}</swingpilot.contract.hotReloadUrl7>
+                        <swingpilot.contract.hotReloadFolder7>${contract.hotReloadFolder7}</swingpilot.contract.hotReloadFolder7>
+                        <swingpilot.contract.hotReloadUrl8>${contract.hotReloadUrl8}</swingpilot.contract.hotReloadUrl8>
+                        <swingpilot.contract.hotReloadFolder8>${contract.hotReloadFolder8}</swingpilot.contract.hotReloadFolder8>
+                        <swingpilot.contract.hotReloadUrl21>${contract.hotReloadUrl21}</swingpilot.contract.hotReloadUrl21>
+                        <swingpilot.contract.hotReloadFolder21>${contract.hotReloadFolder21}</swingpilot.contract.hotReloadFolder21>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>

@@ -60,6 +60,7 @@ class ReadOnlyContractTest {
         }
         assertError(t.post("/exec", "op=openScreen&className=java.lang.String"), 403, "READ_ONLY");
         assertError(t.post("/screen/open", "className=java.lang.String"), 403, "READ_ONLY");
+        assertError(t.post("/exec", "op=hotReload&classes=example.X"), 403, "READ_ONLY");
     }
 
     @Test

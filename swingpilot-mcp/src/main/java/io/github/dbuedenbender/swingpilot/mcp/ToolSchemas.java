@@ -29,8 +29,8 @@ final class ToolSchemas {
     static Map<String, Object> selectorProps(String selectorDescription) {
         Map<String, Object> m = new LinkedHashMap<>();
         // one line per tool; SwingPilotMcpServer.instructions() explains the selectors in detail
-        m.put("selector", prop("string", selectorDescription + ": name, type (JButton), "
-                + "text=<exact>, text*=<part>, label=, tooltip=, title=, accessible=, ref=/uid=. No CSS."));
+        m.put("selector", prop("string", selectorDescription + ": name, type, "
+                + "text=, text*=, label=, tooltip=, title=, accessible=, ref=/uid=. No CSS."));
         m.put("within", prop("string", "Search only inside this selector"));
         m.put("nth", prop("string", "0-based match index or 'last' (default 0)"));
         return m;

@@ -71,6 +71,11 @@ final class Target {
         return new Target(url);
     }
 
+    /** A target at an explicit URL; used by the hot reload tests for each configured Java runtime. */
+    static Target fromUrl(String url) throws Exception {
+        return new Target(url);
+    }
+
     static String q(String s) {
         return URLEncoder.encode(s, StandardCharsets.UTF_8);
     }

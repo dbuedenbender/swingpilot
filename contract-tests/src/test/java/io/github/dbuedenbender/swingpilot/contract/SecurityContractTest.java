@@ -84,7 +84,8 @@ class SecurityContractTest {
     void actionsRequirePost() throws Exception {
         for (String path : new String[]{"/click?selector=saveButton", "/setText?selector=nameField&text=x",
                 "/key?key=ENTER", "/menu?path=File", "/exec?op=click&selector=saveButton",
-                "/exec?op=openScreen&className=java.lang.String", "/screen/open?className=java.lang.String"}) {
+                "/exec?op=openScreen&className=java.lang.String", "/screen/open?className=java.lang.String",
+                "/exec?op=hotReload&classes=example.X"}) {
             assertError(t.get(path), 405, "METHOD_NOT_ALLOWED");
         }
     }

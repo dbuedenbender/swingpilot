@@ -2,7 +2,8 @@
 # Runs the contract tests on Linux (CI: under xvfb-run, because the demos open windows): builds the jars,
 # starts the demo three times on a Java 7 runtime with the agent (one instance with token=auto and a deny list, one
 # read-only with token=none, one with an invalid switch), runs the contract tests from JDK 11 against them, replays examples/plans and stops the demos.
-# With JAVA21_HOME set, an additional demo runs on Java 21 and replays examples/plans/demo-drag.json too.
+# With JAVA8_HOME/JAVA21_HOME set, additional demos run on Java 8 and Java 21, test hot reload there too, and
+# Java 21 replays examples/plans/demo-drag.json.
 #
 #   JAVA_HOME=/path/to/jdk-11 JAVA7_HOME=/path/to/jdk7 xvfb-run -a bash contract-tests/run.sh
 set -euo pipefail
@@ -11,11 +12,16 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 port="${PORT:-18766}"
 readonly_port="${READONLY_PORT:-18767}"
 invalid_port="${INVALID_PORT:-18768}"
+java8_port="${JAVA8_PORT:-18770}"
 java21_port="${JAVA21_PORT:-18769}"
 : "${JAVA7_HOME:?set JAVA7_HOME to a Java 7 runtime (the target JVM of the agent)}"
 : "${JAVA_HOME:?set JAVA_HOME to JDK 11 (it builds the project and runs the tests)}"
 java7="$JAVA7_HOME/bin/java"
 java11="$JAVA_HOME/bin/java"
+java8=""
+if [ -n "${JAVA8_HOME:-}" ]; then
+  java8="$JAVA8_HOME/bin/java"
+fi
 java21=""
 if [ -n "${JAVA21_HOME:-}" ]; then
   java21="$JAVA21_HOME/bin/java"
@@ -31,6 +37,10 @@ if [ "${SKIP_BUILD:-}" != "1" ]; then
 fi
 
 token_dir="$(mktemp -d)"
+hotreload7="$token_dir/classes7"
+hotreload8="$token_dir/classes8"
+hotreload21="$token_dir/classes21"
+mkdir -p "$hotreload7" "$hotreload8" "$hotreload21"
 pids=()
 cleanup() {
   for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
@@ -39,7 +49,7 @@ cleanup() {
 trap cleanup EXIT
 
 "$java7" -Dswingpilot.tokenDir="$token_dir" -Dswingpilot.deny=text=Exit,postButton,shieldButton,glassButton,layerButton,deniedDragSource,deniedDragTarget \
-  -javaagent:"$agent"=port="$port",token=auto -jar "$demo" &
+  -javaagent:"$agent"=port="$port",token=auto,hotreload=true,hotreloadFolders="$hotreload7" -jar "$demo" &
 pids+=($!)
 "$java7" -javaagent:"$agent"=port="$readonly_port",token=none,readonly=true -jar "$demo" &
 pids+=($!)
@@ -48,13 +58,18 @@ invalid_log="$token_dir/invalid.log"
 "$java7" -javaagent:"$agent"=port="$invalid_port",token=none,readonly=yes -jar "$demo" 2>"$invalid_log" &
 invalid_pid=$!
 pids+=("$invalid_pid")
+if [ -n "$java8" ]; then
+  "$java8" -javaagent:"$agent"=port="$java8_port",token=none,hotreload=true,hotreloadFolders="$hotreload8" -jar "$demo" &
+  pids+=($!)
+fi
 if [ -n "$java21" ]; then
-  "$java21" -javaagent:"$agent"=port="$java21_port",token=none -jar "$demo" &
+  "$java21" -javaagent:"$agent"=port="$java21_port",token=none,hotreload=true,hotreloadFolders="$hotreload21" -jar "$demo" &
   pids+=($!)
 fi
 
 # up means: the endpoint answers at all (the main one with 401 until a token is sent)
 health_ports=("$port" "$readonly_port")
+if [ -n "$java8" ]; then health_ports+=("$java8_port"); fi
 if [ -n "$java21" ]; then health_ports+=("$java21_port"); fi
 for p in "${health_ports[@]}"; do
   for _ in $(seq 1 100); do
@@ -76,10 +91,19 @@ fi
 kill -0 "$invalid_pid" || { echo "an invalid switch must not end the application" >&2; exit 1; }
 
 failed=0
+hotreload_args=(
+  "-Dcontract.hotReloadUrl7=http://127.0.0.1:$port" "-Dcontract.hotReloadFolder7=$hotreload7"
+)
+if [ -n "$java8" ]; then
+  hotreload_args+=("-Dcontract.hotReloadUrl8=http://127.0.0.1:$java8_port" "-Dcontract.hotReloadFolder8=$hotreload8")
+fi
+if [ -n "$java21" ]; then
+  hotreload_args+=("-Dcontract.hotReloadUrl21=http://127.0.0.1:$java21_port" "-Dcontract.hotReloadFolder21=$hotreload21")
+fi
 "$root/mvnw" -B -pl contract-tests -am verify -Dtest='*ContractTest' -Dsurefire.failIfNoSpecifiedTests=false \
   -Dcontract.skip=false \
   -Dcontract.url="http://127.0.0.1:$port" -Dcontract.readonlyUrl="http://127.0.0.1:$readonly_port" \
-  -Dcontract.tokenDir="$token_dir" || failed=1
+  -Dcontract.tokenDir="$token_dir" "${hotreload_args[@]}" || failed=1
 
 for plan in demo-save.json demo-orders.json; do
   SWINGPILOT_TOKEN_DIR="$token_dir" "$java11" -jar "$mcp" --replay "$root/examples/plans/$plan" \
