@@ -43,6 +43,21 @@
 
 ### New
 
+- New `swingpilot:replay` Maven goal turns recorded plans into regression tests. It defaults to the
+  `integration-test` phase (and runs in `verify`), starts the application with the bundled agent on a free
+  loopback port, waits for the endpoint, replays configured plan files or directories with the bundled MCP
+  replay CLI and stops the application again after success, failure or timeout. Variables come only from
+  environment variables (`varEnv`) or UTF-8 files (`varFile`) and their values are never printed or written to
+  the JUnit reports. Each plan writes `target/swingpilot-reports/<plan>.xml`, each failed step a PNG under
+  `target/swingpilot-failures/<plan>/`; a failed plan fails `mvn verify`. The replay CLI needs Java 11+
+  (`mcpJavaHome` or automatic discovery), and docs show running Maven with `xvfb-run` in Linux CI. Unit tests
+  cover success, failure reports and screenshots, secret masking, plan timeout, startup timeout and process
+  cleanup; invoker samples cover lifecycle binding, plan directories, file variables and a failing plan that
+  breaks `verify` without leaving the application running. See
+  [docs/maven-plugin.md](docs/maven-plugin.md#replay-goal).
+- The replay CLI accepts `--screenshot-dir <dir>` to choose where failure screenshots are written (default
+  `swingpilot/failure-step-N.png`), and uses the chosen report path even outside the working directory when run
+  from the command line.
 - New `swingpilot:setup` and `swingpilot:uninstall` Maven goals configure Claude Code, Claude Desktop, Cursor,
   Codex and OpenCode for the bundled MCP server. Setup copies the server jar to the fixed per-user SwingPilot
   folder, finds a Java 11+ executable (or asks for its path), previews every change and waits for confirmation

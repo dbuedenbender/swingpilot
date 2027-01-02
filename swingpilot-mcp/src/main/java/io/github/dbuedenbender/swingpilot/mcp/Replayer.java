@@ -144,6 +144,10 @@ final class Replayer {
         long delayMs = a.get("delayMs") instanceof Number ? ((Number) a.get("delayMs")).longValue() : 300;
         delayMs = Math.max(0, Math.min(10_000, delayMs));
         long started = System.currentTimeMillis();
+        String screenshotDir = Results.str(a.get("screenshotDir"));
+        if (screenshotDir == null || screenshotDir.isBlank()) {
+            screenshotDir = "swingpilot";
+        }
         StringBuilder failures = new StringBuilder();
         JUnitReport report = new JUnitReport();
         List<Map<String, Object>> failureDetails = new ArrayList<>();
@@ -205,7 +209,8 @@ final class Replayer {
                 failureDetails.add(failure);
                 report.failed(i + 1, tool, stepMs, detail);
                 if (screenshotOnFailure) {
-                    saveFailureScreenshot(args, "swingpilot/failure-step-" + (i + 1) + ".png", EndpointClient.baseUrl(args.get("port")));
+                    saveFailureScreenshot(args, Path.of(screenshotDir).resolve("failure-step-" + (i + 1) + ".png")
+                            .toString(), EndpointClient.baseUrl(args.get("port")));
                 }
                 if (stopOnError) {
                     for (int rest = i + 1; rest < steps.size(); rest++) {
@@ -224,7 +229,7 @@ final class Replayer {
         long duration = System.currentTimeMillis() - started;
         String junitReport = Results.str(a.get("junitReport"));
         if (junitReport != null && !junitReport.isBlank()) {
-            report.write(ToolPolicy.writablePath(junitReport), duration);
+            report.write(cliMode ? Path.of(junitReport) : ToolPolicy.writablePath(junitReport), duration);
         }
         String summary = "Replay " + path.getFileName() + ": " + (passed + failed) + "/" + steps.size()
                 + " step(s), passed=" + passed + ", failed=" + failed + ", durationMs=" + duration
@@ -302,7 +307,7 @@ final class Replayer {
                     EndpointClient.request("/screenshot", ToolHandlers.withSelector(args, "window"), false, base),
                     HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() == 200) {
-                Path path = ToolPolicy.writablePath(file);
+                Path path = cliMode ? Path.of(file) : ToolPolicy.writablePath(file);
                 if (path.getParent() != null) {
                     Files.createDirectories(path.getParent());
                 }

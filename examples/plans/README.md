@@ -31,6 +31,12 @@ java -jar swingpilot-mcp\target\swingpilot.jar --replay examples\plans\demo-drag
 | `--var-env name=VARIABLE` | An environment variable; use this for secrets in CI |
 | `--var-file name=path` | A UTF-8 file; one line end at its end is ignored |
 | `--var name=value` | The command line; other processes can see it, so do not use it for secrets |
+| `--report path.xml` | JUnit XML report for the steps |
+| `--screenshot-on-failure --screenshot-dir dir` | Save a PNG of the app for each failed step under `dir` |
+
+In a Maven build, `swingpilot:replay` starts the application, replays the configured plans, writes the JUnit
+reports and failure screenshots, stops the application and fails `mvn verify` on a failed plan. See
+[Maven plugin](../../docs/maven-plugin.md#replay-goal).
 
 Values that the endpoint repeats in an error message appear as `${name}` in the console output and the JUnit report.
 Ordinary values shorter than four characters are not masked.

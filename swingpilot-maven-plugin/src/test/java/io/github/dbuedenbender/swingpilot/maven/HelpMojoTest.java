@@ -67,11 +67,13 @@ class HelpMojoTest {
         assertEquals("swingpilot", descriptor.getGoalPrefix());
         boolean sawHelp = false;
         boolean sawRun = false;
+        boolean sawReplay = false;
         boolean sawSetup = false;
         boolean sawUninstall = false;
         for (org.apache.maven.plugin.descriptor.MojoDescriptor mojo : descriptor.getMojos()) {
             sawHelp |= "help".equals(mojo.getGoal());
             sawRun |= "run".equals(mojo.getGoal());
+            sawReplay |= "replay".equals(mojo.getGoal());
             sawSetup |= "setup".equals(mojo.getGoal());
             sawUninstall |= "uninstall".equals(mojo.getGoal());
             for (org.apache.maven.plugin.descriptor.Parameter parameter : mojo.getParameters()) {
@@ -81,6 +83,7 @@ class HelpMojoTest {
         }
         assertTrue(sawHelp, "help goal is missing");
         assertTrue(sawRun, "run goal is missing");
+        assertTrue(sawReplay, "replay goal is missing");
         assertTrue(sawSetup, "setup goal is missing");
         assertTrue(sawUninstall, "uninstall goal is missing");
     }
@@ -91,12 +94,15 @@ class HelpMojoTest {
         assertTrue(text.contains("SwingPilot Maven plugin"), text);
         assertTrue(text.contains("swingpilot:help"), text);
         assertTrue(text.contains("swingpilot:run"), text);
+        assertTrue(text.contains("swingpilot:replay"), text);
         assertTrue(text.contains("swingpilot:setup"), text);
         assertTrue(text.contains("swingpilot:uninstall"), text);
-        assertTrue(text.contains("This plugin has 4 goals:"), text);
+        assertTrue(text.contains("This plugin has 5 goals:"), text);
         assertTrue(text.contains("Available parameters:"), text);
         for (String parameter : new String[]{"detail", "goal", "indentSize", "lineLength", "mainClass",
-                "javaHome", "clients", "userHome", "installDir", "yes", "url", "token"}) {
+                "javaHome", "mcpJavaHome", "plans", "varEnv", "varFile", "startupTimeout", "planTimeout",
+                "reportsDirectory", "screenshotsDirectory", "clients", "userHome", "installDir", "yes", "url",
+                "token"}) {
             assertTrue(text.contains(parameter), parameter + "\n" + text);
         }
         assertTrue(text.contains("show the type, default value"), text);
@@ -105,6 +111,8 @@ class HelpMojoTest {
         assertTrue(text.contains("Maximum line length"), text);
         assertTrue(text.contains("Overrides the main class"), text);
         assertTrue(text.contains("Comma-separated clients"), text);
+        assertTrue(text.contains("Plan files or directories"), text);
+        assertTrue(text.contains("Variables whose values are read from environment"), text);
         assertTrue(text.contains("Skip the confirmation prompt"), text);
         assertFalse(text.contains("plugin (type"), "the injected descriptor is not a user parameter");
         assertFalse(text.contains("(type:"), text);
@@ -117,6 +125,25 @@ class HelpMojoTest {
         assertTrue(text.contains("mainClass (type: java.lang.String, property: ${swingpilot.mainClass})"), text);
         assertTrue(text.contains("javaHome (type: java.io.File, property: ${swingpilot.javaHome})"), text);
         assertFalse(text.contains("swingpilot:help"), text);
+    }
+
+    @Test
+    void detailDescribesTheReplayGoalParameters() throws Exception {
+        String text = help(descriptor(), true, "replay").render();
+        assertTrue(text.contains("swingpilot:replay"), text);
+        assertTrue(text.contains("plans (type: java.util.List, property: ${swingpilot.plans})"), text);
+        assertTrue(text.contains("mcpJavaHome (type: java.io.File, property: ${swingpilot.mcpJavaHome})"), text);
+        assertTrue(text.contains("startupTimeout (type: int, default: 60, property: "
+                + "${swingpilot.startupTimeout})"), text);
+        assertTrue(text.contains("planTimeout (type: int, default: 300, property: ${swingpilot.planTimeout})"),
+                text);
+        assertTrue(text.contains("reportsDirectory (type: java.io.File, default: "
+                + "${project.build.directory}/swingpilot-reports, property: ${swingpilot.reportsDirectory})"),
+                text);
+        assertTrue(text.contains("delayMs (type: long, default: 300, property: ${swingpilot.delayMs})"), text);
+        assertTrue(text.contains("continueOnError (type: boolean, default: false, property: "
+                + "${swingpilot.continueOnError})"), text);
+        assertFalse(text.contains("swingpilot:run"), text);
     }
 
     @Test
