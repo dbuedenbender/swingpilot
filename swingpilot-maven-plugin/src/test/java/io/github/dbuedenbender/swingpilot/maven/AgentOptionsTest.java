@@ -15,7 +15,14 @@
  */
 package io.github.dbuedenbender.swingpilot.maven;
 
+import org.apache.maven.execution.DefaultMavenExecutionRequest;
+import org.apache.maven.execution.DefaultMavenExecutionResult;
+import org.apache.maven.execution.MavenSession;
+import org.apache.maven.model.Build;
+import org.apache.maven.model.Parent;
 import org.apache.maven.plugin.MojoExecutionException;
+import org.apache.maven.plugin.logging.Log;
+import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -33,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@SuppressWarnings("deprecation")
 class AgentOptionsTest {
 
     @Test
@@ -171,6 +179,165 @@ class AgentOptionsTest {
                 () -> AgentOptions.forRun("false", null, null, null, "true", file.toString(), temp.toFile()));
         assertTrue(error.getMessage().contains("hotreloadFolders"), error.getMessage());
         assertTrue(error.getMessage().contains("not a directory"), error.getMessage());
+    }
+
+    private static MavenProject project(String artifactId, Path basedir) {
+        MavenProject project = new MavenProject();
+        project.setGroupId("test");
+        project.setArtifactId(artifactId);
+        project.setVersion("1.0");
+        project.setPackaging("jar");
+        project.setFile(basedir.resolve("pom.xml").toFile());
+        Build build = new Build();
+        build.setDirectory(basedir.resolve("target").toString());
+        build.setOutputDirectory(basedir.resolve("target/classes").toString());
+        project.setBuild(build);
+        return project;
+    }
+
+    @Test
+    void usesReactorFoldersWhenNoHotReloadFoldersParameterIsSet(@TempDir Path temp) throws Exception {
+        Files.createDirectories(temp.resolve("app"));
+        Files.createDirectories(temp.resolve("lib"));
+        Path parentPom = temp.resolve("pom.xml");
+        Files.write(parentPom, ("<project xmlns=\"http://maven.apache.org/POM/4.0.0\">"
+                + "<modelVersion>4.0.0</modelVersion><groupId>test</groupId><artifactId>parent</artifactId>"
+                + "<version>1.0</version><packaging>pom</packaging>"
+                + "<modules><module>lib</module><module>app</module></modules></project>")
+                .getBytes(StandardCharsets.UTF_8));
+        Path libPom = temp.resolve("lib/pom.xml");
+        Files.write(libPom, ("<project xmlns=\"http://maven.apache.org/POM/4.0.0\">"
+                + "<modelVersion>4.0.0</modelVersion><groupId>test</groupId><artifactId>lib</artifactId>"
+                + "<version>1.0</version></project>").getBytes(StandardCharsets.UTF_8));
+        MavenProject app = project("app", temp.resolve("app"));
+        Parent parent = new Parent();
+        parent.setGroupId("test");
+        parent.setArtifactId("parent");
+        parent.setVersion("1.0");
+        app.getModel().setParent(parent);
+        MavenSession session = new MavenSession(null, null, new DefaultMavenExecutionRequest(),
+                new DefaultMavenExecutionResult());
+        session.setProjects(Arrays.asList(app));
+
+        AgentOptions options = AgentOptions.forRun("false", null, null, null, "true", null, app, session);
+        assertTrue(options.hotReloadFoldersFromReactor);
+        assertEquals(2, options.hotReloadFolders.size());
+        assertEquals(temp.resolve("app/target/classes").toAbsolutePath().normalize().toFile(),
+                options.hotReloadFolders.get(0));
+        assertEquals(temp.resolve("lib/target/classes").toAbsolutePath().normalize().toFile(),
+                options.hotReloadFolders.get(1));
+        List<String> lines = new ArrayList<String>();
+        options.logMode(new RecordingLog(lines));
+        assertTrue(contains(lines, "Hot reload class folders (Maven reactor):"));
+        assertTrue(contains(lines, temp.resolve("lib/target/classes").toAbsolutePath().normalize().toString()));
+
+        AgentOptions explicit = AgentOptions.forRun("false", null, null, null, "true", "target/classes", app,
+                session);
+        assertFalse(explicit.hotReloadFoldersFromReactor);
+        assertEquals(1, explicit.hotReloadFolders.size());
+        assertEquals(temp.resolve("app/target/classes").toAbsolutePath().normalize().toFile(),
+                explicit.hotReloadFolders.get(0));
+
+        AgentOptions explicitlyEmpty = AgentOptions.forRun("false", null, null, null, "true", "", app, session);
+        assertFalse(explicitlyEmpty.hotReloadFoldersFromReactor);
+        assertTrue(explicitlyEmpty.hotReloadFolders.isEmpty());
+    }
+
+    private static boolean contains(List<String> lines, String fragment) {
+        for (String line : lines) {
+            if (line.contains(fragment)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final class RecordingLog implements Log {
+        private final List<String> lines;
+
+        RecordingLog(List<String> lines) {
+            this.lines = lines;
+        }
+
+        @Override
+        public boolean isDebugEnabled() {
+            return false;
+        }
+
+        @Override
+        public void debug(CharSequence content) {
+            lines.add(String.valueOf(content));
+        }
+
+        @Override
+        public void debug(CharSequence content, Throwable error) {
+            lines.add(String.valueOf(content));
+        }
+
+        @Override
+        public void debug(Throwable error) {
+            lines.add(String.valueOf(error));
+        }
+
+        @Override
+        public boolean isInfoEnabled() {
+            return true;
+        }
+
+        @Override
+        public void info(CharSequence content) {
+            lines.add(String.valueOf(content));
+        }
+
+        @Override
+        public void info(CharSequence content, Throwable error) {
+            lines.add(String.valueOf(content));
+        }
+
+        @Override
+        public void info(Throwable error) {
+            lines.add(String.valueOf(error));
+        }
+
+        @Override
+        public boolean isWarnEnabled() {
+            return true;
+        }
+
+        @Override
+        public void warn(CharSequence content) {
+            lines.add(String.valueOf(content));
+        }
+
+        @Override
+        public void warn(CharSequence content, Throwable error) {
+            lines.add(String.valueOf(content));
+        }
+
+        @Override
+        public void warn(Throwable error) {
+            lines.add(String.valueOf(error));
+        }
+
+        @Override
+        public boolean isErrorEnabled() {
+            return true;
+        }
+
+        @Override
+        public void error(CharSequence content) {
+            lines.add(String.valueOf(content));
+        }
+
+        @Override
+        public void error(CharSequence content, Throwable error) {
+            lines.add(String.valueOf(content));
+        }
+
+        @Override
+        public void error(Throwable error) {
+            lines.add(String.valueOf(error));
+        }
     }
 
     @Test

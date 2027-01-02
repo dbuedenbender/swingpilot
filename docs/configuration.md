@@ -55,7 +55,12 @@ with `readonly=true` reports `hotreload=false` in `swing_health`.
 Classes are only accepted from the configured class folders in `swingpilot.hotreloadFolders` (environment
 `SWINGPILOT_HOTRELOAD_FOLDERS`, agent argument or config key `hotreloadFolders`, plugin parameter
 `hotreloadFolders`). The value is a comma or path-separator separated list; the Maven plugin resolves relative
-folders against the project folder and passes them as `-Dswingpilot.hotreloadFolders=...`. A class outside every
+folders against the project folder and passes them as `-Dswingpilot.hotreloadFolders=...`. Without the plugin
+parameter, `swingpilot:run` and `swingpilot:replay` automatically use the output folders of all Maven reactor
+modules, including sibling modules found through the parent POM when only one module is started, and print the
+folders they use; the parameter overrides the list for other build tools and special layouts. If a class exists in
+more than one configured folder, the agent reports a warning with the class name and folders and uses the first
+folder. A class outside every
 configured folder is rejected with `HOTRELOAD_REJECTED`, as is a class file whose symbolic link resolves outside
 its configured folder; no folder configured rejects every reload. A `class=<name>` deny pattern also blocks hot
 reload of that class (`NODE_DENIED`). The permission is reported by `swing_health` as `hotreload` (effective

@@ -115,8 +115,10 @@ public class ReplayMojo extends AbstractMojo {
     private String hotreload;
 
     /**
-     * Comma-separated class folders from which hot reload may load compiled classes. Relative paths are resolved
-     * against the project folder and passed to the application as {@code -Dswingpilot.hotreloadFolders}.
+     * Comma-separated class folders from which hot reload may load compiled classes; overrides the automatic
+     * output folders of the Maven reactor modules (for other build tools and special layouts). Relative paths are
+     * resolved against the project folder and passed to the application as
+     * {@code -Dswingpilot.hotreloadFolders}.
      */
     @Parameter(property = "swingpilot.hotreloadFolders")
     private String hotreloadFolders;
@@ -203,7 +205,7 @@ public class ReplayMojo extends AbstractMojo {
         }
         File basedir = project.getBasedir();
         AgentOptions options = AgentOptions.forReplay(readonly, deny, strictSelectors, auditFile, hotreload,
-                hotreloadFolders, basedir);
+                hotreloadFolders, project, session);
         List<File> planFiles = resolvePlans(basedir);
         Variables variables = resolveVariables(basedir);
         if (!variables.env.isEmpty() || !variables.file.isEmpty()) {

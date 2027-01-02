@@ -141,8 +141,28 @@ below the Windows limit. The class folder and jar order is kept in the jar manif
 | `deny` | `swingpilot.deny` | none | Comma-separated selectors of components that must not be driven, or `bean=`/`class=` screen patterns |
 | `strictSelectors` | `swingpilot.strictSelectors` | `false` | Reject actions whose selector matches several components |
 | `hotreload` | `swingpilot.hotreload` | `false` | Separate permission for hot reload; always rejected in read-only mode |
-| `hotreloadFolders` | `swingpilot.hotreloadFolders` | none | Comma-separated class folders from which hot reload may load classes; relative paths use the project folder; empty rejects every class |
+| `hotreloadFolders` | `swingpilot.hotreloadFolders` | Maven reactor output folders | Overrides the automatic class folders for other build tools and special layouts; comma-separated, relative paths use the project folder, explicitly empty rejects every class |
 | `auditFile` | `swingpilot.auditFile` | none | Optional JSONL audit log for write requests and opened/rejected screens; relative paths use the project folder |
+
+### Hot reload class folders in a reactor
+
+Without the `hotreloadFolders` parameter, the goal passes the compiled output folders of all reactor modules to the
+agent. The current module's output folder comes first, then the other reactor projects, then the sibling modules
+declared in the parent POM. When only one module is built (`mvn -pl app -am swingpilot:run` or
+`mvn -f app/pom.xml swingpilot:run`), the sibling modules are found through the parent project, so a change in a
+shared module reaches the running application without extra parameters. POM-packaging modules have no class folder.
+
+The folders that are used are printed before the application starts:
+
+```text
+Hot reload class folders (Maven reactor): C:\work\app\target\classes,C:\work\lib\target\classes
+```
+
+A wrong choice is visible in that line. Setting `<hotreloadFolders>` (or `-Dswingpilot.hotreloadFolders=...`)
+overrides the automatic list for other build tools and special layouts; an explicitly empty value keeps rejecting
+every class. If the same class exists in more than one configured class folder, the agent writes a warning naming
+the class and all matching folders and uses the first folder. The agent startup log still reports the number of
+folders.
 
 ### Safe defaults and project rules
 
@@ -151,7 +171,8 @@ Without any setting `swingpilot:run` starts the application read-only: the agent
 strict selectors, deny pattern count, audit file, hot reload state and class folder count) and, while actions are
 rejected, how to allow them with `<readonly>false</readonly>` or `-Dswingpilot.readonly=false`. Hot reload is off
 unless `<hotreload>true</hotreload>` (or `-Dswingpilot.hotreload=true`) is set; it is still rejected in read-only
-mode and classes are accepted only from `<hotreloadFolders>`.
+mode and classes are accepted only from `<hotreloadFolders>` or, when it is not set, from the output folders of
+the Maven reactor modules.
 
 Put the rules in the POM so they apply to the whole team and every start:
 
@@ -269,7 +290,7 @@ failed plan leaves no application process behind.
 | `deny` | `swingpilot.deny` | none | Comma-separated selectors of components that must not be driven, or `bean=`/`class=` screen patterns |
 | `strictSelectors` | `swingpilot.strictSelectors` | `false` | Reject actions whose selector matches several components |
 | `hotreload` | `swingpilot.hotreload` | `false` | Separate permission for hot reload; always rejected in read-only mode |
-| `hotreloadFolders` | `swingpilot.hotreloadFolders` | none | Comma-separated class folders from which hot reload may load classes; relative paths use the project folder; empty rejects every class |
+| `hotreloadFolders` | `swingpilot.hotreloadFolders` | Maven reactor output folders | Overrides the automatic class folders for other build tools and special layouts; comma-separated, relative paths use the project folder, explicitly empty rejects every class |
 | `auditFile` | `swingpilot.auditFile` | none | Optional JSONL audit log for write requests and opened/rejected screens; relative paths use the project folder |
 | `port` | `swingpilot.replayPort` | `0` | Fixed loopback port for the application endpoint; `0` picks a free port |
 | `startupTimeout` | `swingpilot.startupTimeout` | `60` | Seconds to wait for the endpoint to answer before failing |
@@ -395,7 +416,8 @@ failure screenshot writing, environment and file variables without leaking their
 startup timeout, always stopping the application and skipping parent POMs and library modules. Integration tests
 in `swingpilot-maven-plugin/src/it` run `swingpilot:help`, `swingpilot:run`, `swingpilot:replay`,
 `swingpilot:setup` and `swingpilot:uninstall` against small sample projects with the plugin entry from above,
-including a multi-module project, a sample that selects the application JDK with the `javaHome` parameter, a
+including a multi-module project, a sample that starts only the main module from a reactor and hot reloads a class
+of its sibling module, a sample that selects the application JDK with the `javaHome` parameter, a
 sample that checks the default read-only `swing_health` answer, a sample with POM deny/strict/audit rules, an
 invalid setting that breaks the build before start, a setup sample for every client and a repeated
 setup/uninstall sample; replay samples cover a successful lifecycle-bound run with a plan directory and file

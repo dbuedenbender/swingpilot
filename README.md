@@ -94,7 +94,9 @@ own code instead, see [Connect your own application](docs/getting-started.md#con
   (`swingpilot.auditFile`).
 - Closing windows and file access outside the working directory are off by default.
 - Hot reload has its own permission (`swingpilot.hotreload`, off by default and rejected in read-only mode) and
-  only loads classes from the configured class folders (`swingpilot.hotreloadFolders`). It snapshots loaded
+  only loads classes from the configured class folders (`swingpilot.hotreloadFolders`), or from the output
+  folders of all Maven reactor modules when started with `swingpilot:run`/`swingpilot:replay` (including sibling
+  modules found through the parent POM, with the used folders printed and duplicate classes reported). It snapshots loaded
   classes in the background, detects real changes by method (ignoring line numbers and constant pool order) and
   `swing_hot_reload` applies changed method bodies in one step or rejects new methods, fields or lambdas as
   structural changes before anything is applied. It rebuilds affected open screens automatically (`mode=automatic`,
@@ -129,7 +131,9 @@ Projects built with Maven can add one `swingpilot-maven-plugin` entry and run `m
 and start the application with the agent, or `mvn swingpilot:help` to list the goals and parameters. The plugin
 starts read-only by default (`readonly=true` in `swing_health`); `readonly=false`, `deny`, `strictSelectors`,
 `hotreload`, `hotreloadFolders` and `auditFile` can be put in the POM so the rules apply to the whole team, and
-invalid values stop the build before the application starts. The application can run on its own JDK through `javaHome` / `-Dswingpilot.javaHome` or
+invalid values stop the build before the application starts. With `hotreload=true` it passes the Maven reactor
+class folders to the agent automatically, including sibling modules when only the main module is started;
+`hotreloadFolders` overrides that for other build tools and special layouts. The application can run on its own JDK through `javaHome` / `-Dswingpilot.javaHome` or
 a Maven toolchain, so Maven on a newer Java can start a Java 7 app. `mvn swingpilot:replay` (default phase
 `integration-test`, requires an explicit `<readonly>false</readonly>`) starts the application, waits for the
 endpoint, replays the configured plans from environment or file variables without printing their values, writes
