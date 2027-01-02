@@ -64,9 +64,11 @@ instructions.
 - Actions wait up to `waitMs` (default 2000) for their target to exist, be visible and enabled and for modal dialogs
   or busy glass panes to clear; on timeout they answer with the reason and `executed=false`. `swing_wait_for` is for
   other conditions.
-- Answer a `status: "pending"` dialog before any other action (`swing_window action=accept|dismiss` or click one of
-  its buttons). Actions report a new modal dialog as soon as it is showing; `settleMs` catches dialogs the app
-  opens a moment later.
+- Answer a `status: "pending"` dialog before any other action (`swing_dialog` with a role such as `ok`, `yes`,
+  `no`, `cancel`, `open`, `save` or `close` or the button text, `swing_window action=accept|dismiss`, or click one
+  of its buttons). `swing_dialog` takes `text` for input dialogs and `path` for file choosers. For a dialog an
+  action opens, pass `dialog=<role or text>` to that action to answer it in one call. Actions report a new modal
+  dialog as soon as it is showing; `settleMs` catches dialogs the app opens a moment later.
 - Never repeat an action blindly. `pending` without a dialog: ask `swing_action_status` with the `actionId`.
   `EDT_TIMEOUT` with `executed: false`: it did not run, repeat it later. `RESULT_UNKNOWN`: check the state of the app
   first.

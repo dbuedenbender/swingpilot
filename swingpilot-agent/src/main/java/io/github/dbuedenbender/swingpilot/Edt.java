@@ -130,6 +130,7 @@ final class Edt {
         if (EventQueue.isDispatchThread()) {
             return call(work);
         }
+        final Dialogs.Plan plan = Dialogs.currentPlan();
         final AtomicReference<Set<Window>> before = new AtomicReference<>();
         EdtTask<Map<String, Object>> task = new EdtTask<>(new Callable<Map<String, Object>>() {
             @Override
@@ -142,6 +143,7 @@ final class Edt {
         long timeoutMs = actionTimeoutMs();
         long deadline = System.nanoTime() + timeoutMs * 1000000L;
         List<Map<String, Object>> opened = null;
+        Map<String, Object> answered = null;
         try {
             while (!task.isFinished()) {
                 long left = millisUntil(deadline);
@@ -161,8 +163,16 @@ final class Edt {
                     break;
                 }
                 if (!dialogs.isEmpty()) {
-                    opened = dialogs;
-                    break;
+                    if (plan == null) {
+                        opened = dialogs;
+                        break;
+                    }
+                    if (answered == null) {
+                        answered = Dialogs.answerNewDialog(baseline, plan);
+                        if (answered != null) {
+                            deadline = System.nanoTime() + timeoutMs * 1000000L;
+                        }
+                    }
                 }
             }
         } catch (InterruptedException e) {
@@ -190,16 +200,83 @@ final class Edt {
             }
         }
         Throwable t = task.failure();
-        if (t instanceof SwingPilotException) {
-            throw (SwingPilotException) t;
-        }
-        if (t instanceof NumberFormatException) {
-            throw new SwingPilotException(400, Codes.INVALID_NUMBER, "invalid number: " + t.getMessage());
-        }
         if (t != null) {
+            if (t instanceof SwingPilotException) {
+                throw (SwingPilotException) t;
+            }
+            if (t instanceof NumberFormatException) {
+                throw new SwingPilotException(400, Codes.INVALID_NUMBER, "invalid number: " + t.getMessage());
+            }
             throw new SwingPilotException(500, Codes.ACTION_FAILED, "Action failed: " + t);
         }
-        return task.result();
+        Map<String, Object> result = task.result();
+        if (plan != null) {
+            if (result != null && result.get(WAITING_KEY) instanceof Problem) {
+                return result;
+            }
+            if (answered == null) {
+                answered = waitForLateDialog(before.get(), plan, timeoutMs);
+                if (answered == null) {
+                    Map<String, Object> details = new LinkedHashMap<>();
+                    details.put("executed", Boolean.TRUE);
+                    details.put("hint", "The action ran but opened no modal dialog; check the screen before repeating "
+                            + "it.");
+                    throw new SwingPilotException(409, Codes.DIALOG_NOT_FOUND,
+                            "the action did not open a modal dialog", details);
+                }
+            }
+            try {
+                idle();
+            } catch (SwingPilotException e) {
+                if (!noAnswer(e)) {
+                    throw e;
+                }
+            }
+            return Dialogs.attach(result, answered);
+        }
+        return result;
+    }
+
+    /** Waits up to {@code timeoutMs} for a dialog that the application opens through invokeLater. */
+    private static Map<String, Object> waitForLateDialog(final Set<Window> before, final Dialogs.Plan plan,
+            long timeoutMs) {
+        long deadline = System.nanoTime() + Math.max(1, timeoutMs) * 1000000L;
+        while (true) {
+            boolean present;
+            try {
+                final long wait = Math.max(1, millisUntil(deadline));
+                present = query(new Callable<Boolean>() {
+                    @Override
+                    public Boolean call() {
+                        return Boolean.valueOf(Dialogs.hasNewDialog(before));
+                    }
+                }, wait).booleanValue();
+            } catch (SwingPilotException e) {
+                if (!noAnswer(e)) {
+                    throw e;
+                }
+                present = false;
+            }
+            if (present) {
+                Map<String, Object> info = Dialogs.answerNewDialog(before, plan);
+                if (info != null) {
+                    return info;
+                }
+            }
+            long left = millisUntil(deadline);
+            if (left <= 0) {
+                return null;
+            }
+            try {
+                Thread.sleep(Math.min(ACTION_POLL_MS, left));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                Map<String, Object> details = new LinkedHashMap<>();
+                details.put("executed", Boolean.TRUE);
+                throw new SwingPilotException(500, Codes.INTERRUPTED,
+                        "interrupted while waiting for the dialog the action opens", details);
+            }
+        }
     }
 
     /**

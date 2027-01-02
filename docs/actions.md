@@ -135,6 +135,29 @@ Some applications open their dialogs later through `invokeLater`, after the list
 then answers `done`. Pass `settleMs` (up to 10000) to any write action: the endpoint then waits for a modal dialog
 and adds it as `dialogs` to the answer. It answers as soon as a dialog is open; without one it waits the full time.
 
+## Answering dialogs in one step (from 0.4.0)
+
+`swing_dialog` (write operation `dialog`, direct `POST /dialog`) answers an open modal dialog. `button` takes a
+role (`ok`, `yes`, `no`, `cancel`, `open`, `save`, `close`) or a button text. Role texts come from the look and
+feel and the component locale, so the same call works with a German, English or French interface; `close` presses
+a Close button when there is one and otherwise closes the dialog window. `text` fills an input dialog (or picks
+the value of its combo box) and `path` selects a file or directory in a file chooser; without an explicit button,
+a path presses the chooser's Open/Save button and text presses OK. `window` selects a dialog by index or
+`title:<text>`; without it the newest open dialog is used. The answer contains `status: done`, the dialog's
+`title`, `message`, `buttons`, `defaultButton`, the `button` that was pressed, `stillOpen` and the nested `dialog`
+entry. When no dialog is open it fails with `DIALOG_NOT_FOUND`.
+
+Action tools (`swing_click`, `swing_press_key`, `swing_click_menu`, `swing_table` and the other write actions,
+HTTP operations too) accept `dialog=<role or text>` to answer the modal dialog the action opens in the same call,
+so deleting a row and confirming it is one request. Optional `dialogText`/`dialogPath` fill input and file
+dialogs. The action fails with `DIALOG_NOT_FOUND` when no dialog opens within `actionTimeoutMs`, including
+dialogs opened later through `invokeLater`. Answers carry the dialog's title, message and button next to the
+action's own result and updated screen. Deny-list patterns for the predicted dialog button are checked before the
+action starts where possible; the actual button is checked again before it is pressed, so a denied dialog button
+is never pressed and its action does not run. Paths outside the application's working directory are rejected with
+`DANGEROUS_DISABLED` unless the endpoint runs with `swingpilot.dangerous=true`, before the action starts or the
+dialog button is pressed. Text and paths are only applied after the target button passed the deny check.
+
 ## Updated screen in the answer (from 0.4.0)
 
 Write actions return what changed on screen in the same answer, so a second read call is usually not needed.

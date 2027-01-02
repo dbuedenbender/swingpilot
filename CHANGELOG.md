@@ -87,6 +87,17 @@
 
 ### New
 
+- Dialogs can be answered in one step and in any interface language. The new `swing_dialog` tool (write operation
+  `dialog`, direct `POST /dialog`) presses a button by role (`ok`, `yes`, `no`, `cancel`, `open`, `save`, `close`)
+  using the texts of the look and feel, or by button text; `text` fills input dialogs (or picks a combo value) and
+  `path` selects a file or directory in a file chooser, pressing Open/Save unless another button is named. Action
+  tools accept `dialog=<role or text>` to answer a modal dialog they open in the same call, with optional
+  `dialogText`/`dialogPath`. Answers always include the dialog's title and message; an action that opens no dialog
+  fails with `DIALOG_NOT_FOUND`. Dialog buttons are checked against the deny list before the action starts where
+  possible and again before they are pressed, so a denied button is never pressed and its action does not run.
+  File chooser paths outside the working directory need `swingpilot.dangerous=true` (`DANGEROUS_DISABLED`).
+  Confirm, input and file dialogs are covered with German and English interfaces. See
+  [Actions](docs/actions.md#answering-dialogs-in-one-step-from-040) and [Tools](docs/tools.md).
 - Write actions now return the updated screen in the same answer. `view=changes` (the default) compares the
   compact text view before and after the action and returns `new`, `removed` and `changed` entries in `view`
   (`added` is an alias for `new`); components and windows are paired by `uid`, so new windows, dialogs and a

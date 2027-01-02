@@ -11,7 +11,7 @@ Endpoint (system property or environment variable):
 | `swingpilot.token` | `SWINGPILOT_TOKEN` | Static token, `auto` (default) for a token file, or `none` to turn the check off |
 | `swingpilot.tokenDir` | `SWINGPILOT_TOKEN_DIR` | Directory of the token and process registry files |
 | `swingpilot.readonly` | `SWINGPILOT_READONLY` | `true` rejects every POST |
-| `swingpilot.dangerous` | `SWINGPILOT_DANGEROUS` | `true` enables dangerous operations (closing windows, file tools and `swing_drag` file drops outside the working directory); default `false` |
+| `swingpilot.dangerous` | `SWINGPILOT_DANGEROUS` | `true` enables dangerous operations (closing windows, file tools, `swing_drag` file drops and dialog file-chooser paths outside the working directory); default `false` |
 | `swingpilot.hotreload` | `SWINGPILOT_HOTRELOAD` | *From 0.4.0:* separate permission for hot reload of compiled classes; default `false`, and always rejected in read-only mode |
 | `swingpilot.hotreloadFolders` | `SWINGPILOT_HOTRELOAD_FOLDERS` | *From 0.4.0:* comma or path-separator separated class folders from which hot reload may load classes; empty rejects every class |
 | `swingpilot.auditFile` | `SWINGPILOT_AUDIT_FILE` | Optional JSONL audit log for write requests; blank disables it |

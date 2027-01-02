@@ -91,14 +91,19 @@ with the endpoint; give the user the setup command instead of guessing UI state.
 modal dialog first; JSON remains the default for scripts. Action tools also return the updated screen in the same
 answer: `view=changes` (default) gives `new`/`removed`/`changed` compact-view entries including new windows,
 dialogs and focus, `view=full` the complete compact text and `view=none` no view; `settleMs` is respected and
-`swing_batch` returns only the last action's view.
+`swing_batch` returns only the last action's view. From 0.4.0, `swing_dialog` answers an open modal dialog by role
+(`ok`, `yes`, `no`, `cancel`, `open`, `save`, `close`, taking the look and feel's texts, so it works in any
+language) or button text, with `text` for input dialogs and `path` for file choosers (outside the working
+directory only with `dangerous=true`); action tools accept `dialog=<role or text>` to answer the dialog they open
+in one call, fail with `DIALOG_NOT_FOUND` when none opens, always return its title and message, and never press a
+denied dialog button.
 
 ## Tools
 
 `SWINGPILOT_TOOLS` selects `core`, `standard` (default) or `all`. Read tools include `swing_health`,
 `swing_list_apps` (from 0.4.0), `swing_list_windows`, `swing_get_view`, `swing_get_node`, `swing_find`, `swing_screenshot`, `swing_wait_for`,
 `swing_assert`, `swing_action_status` (from 0.4.0); standard adds `swing_get_tree`, `swing_table`, `swing_click_menu`, `swing_window`,
-`swing_screenshot_diff` and record/replay (`swing_record_start`, `swing_record_stop`, `swing_replay`). `swing_exec`
+`swing_dialog` (from 0.4.0), `swing_screenshot_diff` and record/replay (`swing_record_start`, `swing_record_stop`, `swing_replay`). `swing_exec`
 is opt-in with `SWINGPILOT_EXEC=true`. Table rows can be addressed by content (`row=Code=SP01`). From 0.4.0, the
 agent finds a Spring `ApplicationContext` by reflection only, without a Spring dependency, through `GET /exec?op=springContext`
 or `GET /spring` (static fields, shutdown hooks and visible windows; bounded by `maxDepth`/`maxObjects`, weak

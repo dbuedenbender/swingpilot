@@ -125,28 +125,40 @@ final class WindowInfo {
             if (!(w instanceof Dialog) || !((Dialog) w).isModal() || exclude.contains(w)) {
                 continue;
             }
-            List<String> texts = new ArrayList<>();
-            List<String> buttons = new ArrayList<>();
-            dialogTexts(w, texts, buttons, 0);
-            StringBuilder message = new StringBuilder();
-            for (String t : texts) {
-                if (message.length() > 0) {
-                    message.append('\n');
-                }
-                message.append(t);
-            }
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("window", i);
-            m.put("title", title(w));
-            m.put("message", message.length() > MAX_MESSAGE ? message.substring(0, MAX_MESSAGE) + " ..." : message.toString());
-            m.put("buttons", buttons);
-            String defaultButton = defaultButtonText(w);
-            if (defaultButton != null) {
-                m.put("defaultButton", defaultButton);
-            }
-            out.add(m);
+            out.add(dialogInfo(w, i));
         }
         return out;
+    }
+
+    /** Title, message, buttons and default button of one dialog, like an entry of {@link #modalDialogs()}. */
+    static Map<String, Object> dialogInfo(Window w) {
+        List<Window> windows = showingWindows();
+        return dialogInfo(w, windows.indexOf(w));
+    }
+
+    private static Map<String, Object> dialogInfo(Window w, int index) {
+        List<String> texts = new ArrayList<>();
+        List<String> buttons = new ArrayList<>();
+        dialogTexts(w, texts, buttons, 0);
+        StringBuilder message = new StringBuilder();
+        for (String t : texts) {
+            if (message.length() > 0) {
+                message.append('\n');
+            }
+            message.append(t);
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (index >= 0) {
+            m.put("window", index);
+        }
+        m.put("title", title(w));
+        m.put("message", message.length() > MAX_MESSAGE ? message.substring(0, MAX_MESSAGE) + " ..." : message.toString());
+        m.put("buttons", buttons);
+        String defaultButton = defaultButtonText(w);
+        if (defaultButton != null) {
+            m.put("defaultButton", defaultButton);
+        }
+        return m;
     }
 
     private static void dialogTexts(Component c, List<String> texts, List<String> buttons, int depth) {

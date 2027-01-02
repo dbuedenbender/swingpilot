@@ -247,6 +247,12 @@ final class Operations {
                 return WindowOps.windowAction(p);
             }
         });
+        write("dialog", new Handler() {
+            @Override
+            public Map<String, Object> apply(Map<String, String> p) {
+                return Dialogs.command(p);
+            }
+        });
         read("actionStatus", new Handler() {
             @Override
             public Map<String, Object> apply(Map<String, String> p) {

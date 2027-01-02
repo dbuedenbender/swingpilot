@@ -50,7 +50,17 @@ final class Settle {
 
     static Map<String, Object> apply(Operations.Operation op, Map<String, String> p) {
         rememberSensitive(p);
-        return UncaughtExceptions.attach(run(op, p));
+        Dialogs.Plan plan = op.kind == Operations.Kind.WRITE && !"dialog".equals(op.name)
+                ? Dialogs.actionPlan(p) : null;
+        if (plan != null) {
+            Dialogs.precheck(plan);
+        }
+        Dialogs.setPlan(plan);
+        try {
+            return UncaughtExceptions.attach(run(op, p));
+        } finally {
+            Dialogs.clearPlan();
+        }
     }
 
     private static Map<String, Object> run(Operations.Operation op, Map<String, String> p) {

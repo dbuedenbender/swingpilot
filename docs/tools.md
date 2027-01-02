@@ -34,6 +34,7 @@ release; builds from `main` report `0.4.0-SNAPSHOT`.
 | `swing_table` | standard | Read cells or all rows (also of tables that load rows on scrolling), edit, click into a cell, open the lookup dialog of a cell editor, sort, select, scroll; rows by content (`row=Code=SP01`); snapshot and diff of the rows |
 | `swing_tab` | standard | Select a tab |
 | `swing_window` | standard | Focus, close, iconify, maximize, move, resize; accept or dismiss a dialog; reports `stillOpen` after close/dismiss |
+| `swing_dialog` | standard | *From 0.4.0:* Answer an open modal dialog by button role (`ok`, `yes`, `no`, `cancel`, `open`, `save`, `close`, using the look and feel's texts) or button text; `text` fills an input dialog and `path` selects a file or directory in a file chooser (outside the working directory only with `dangerous=true`); returns title and message; fails when no dialog is open |
 | `swing_focus`, `swing_selection`, `swing_hover`, `swing_idle` | standard | Focus, multi-selection, hover (default `mode=user`, which checks coverage, checks the actual receiver against the deny list and scrolls into view; `mode=mouse` sends synthetic events; `SWINGPILOT_HOVER_MODE=mouse` restores the old default), wait for the event thread |
 | `swing_action_status` | core | *From 0.4.0:* Outcome of an action that answered `pending`: running, done or failed |
 | `swing_robot_click`, `swing_robot_drag` | all | Real mouse at window coordinates; the deny list is checked against the actual receiver at the click point and every drag point |
@@ -48,6 +49,12 @@ release; builds from `main` report `0.4.0-SNAPSHOT`.
 From 0.4.0, action tools accept `waitMs` (default 2000, max 10000; `0` fails at once) and wait until the target exists, is
 visible and enabled and no modal dialog or visible glass pane blocks it. On timeout the action does not run and the
 error gives the reason (`details.executed=false`), naming a blocking dialog by its title or name.
+
+From 0.4.0, action tools also accept `dialog=<role or text>` to answer a modal dialog that the action opens in
+the same call (the same roles as `swing_dialog`), with optional `dialogText` and `dialogPath` for input and file
+dialogs. The action fails with `DIALOG_NOT_FOUND` when no dialog opens, and its answer always includes the dialog's
+title and message. A dialog button that matches a deny pattern is checked before the action starts where possible
+and otherwise before it is pressed, so a denied button is never pressed.
 
 From 0.4.0, action tools accept `view`: `changes` (default) compares the compact text view before and after the
 action and returns `view` with `new`/`added`, `removed` and `changed` entries (`before`/`after`); new windows,

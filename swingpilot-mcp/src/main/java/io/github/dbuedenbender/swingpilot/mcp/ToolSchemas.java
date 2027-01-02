@@ -29,10 +29,10 @@ final class ToolSchemas {
     static Map<String, Object> selectorProps(String selectorDescription) {
         Map<String, Object> m = new LinkedHashMap<>();
         // one line per tool; SwingPilotMcpServer.instructions() explains the selectors in detail
-        m.put("selector", prop("string", selectorDescription + ": name/type, "
-                + "text=, text*=, label=, tooltip=, title=, accessible=, ref=/uid=. No CSS."));
-        m.put("within", prop("string", "Search inside this selector"));
-        m.put("nth", prop("string", "0-based index or 'last'"));
+        m.put("selector", prop("string", selectorDescription
+                + ": name/type,text=,text*=,label=,tooltip=,title=,accessible=,ref=/uid=. No CSS."));
+        m.put("within", prop("string", "Inside this selector"));
+        m.put("nth", prop("string", "0-based or last"));
         return m;
     }
 
@@ -42,22 +42,28 @@ final class ToolSchemas {
         m.put("waitMs", waitProp());
         m.put("settleMs", settleProp());
         m.put("view", viewProp());
+        m.put("dialog", dialogProp());
         return m;
+    }
+
+    /** dialog of action tools: answer the modal dialog the action opens in the same call. */
+    static Map<String, Object> dialogProp() {
+        return prop("string", "Dialog answer: role or text");
     }
 
     /** view of action tools: what the answer says about the screen after the action. */
     static Map<String, Object> viewProp() {
-        return prop("string", "changes(default)/full/none");
+        return prop("string", "changes/full/none");
     }
 
     /** waitMs of actions: wait for the target to exist, be visible and enabled and unblocked. */
     static Map<String, Object> waitProp() {
-        return prop("integer", "Ready wait ms, default 2000");
+        return prop("integer", "Wait ms (2000)");
     }
 
     /** settleMs of write actions: wait for dialogs that the application opens later through invokeLater. */
     static Map<String, Object> settleProp() {
-        return prop("integer", "Late dialog wait ms, max 10000");
+        return prop("integer", "Late dialog wait ms (10000)");
     }
 
     /** A property that accepts either of two JSON types. */
@@ -67,9 +73,8 @@ final class ToolSchemas {
 
     /** commit of swing_set_text and swing_type. */
     static Map<String, Object> commitProp() {
-        return prop2("boolean", "string", "Hand the text to the app: true/enter sends ENTER; tab sends TAB and moves the "
-                + "focus (needs a focused window); focus only tells the field's listeners it lost the "
-                + "focus; false (default) does nothing");
+        return prop2("boolean", "string", "Give value to app: true/enter sends ENTER, tab sends TAB and moves focus, "
+                + "focus tells focus listeners, false (default) does nothing");
     }
 
     /**
