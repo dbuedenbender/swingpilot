@@ -19,9 +19,15 @@ import io.github.dbuedenbender.swingpilot.internal.Json;
 import io.github.dbuedenbender.swingpilot.springtest.SpringApp;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -32,11 +38,15 @@ import static org.junit.Assert.assertTrue;
 /** The write operation and direct endpoint of screen opening, including validation and read-only mode. */
 public class OpenScreenEndpointTest {
 
+    @Rule
+    public TemporaryFolder temp = new TemporaryFolder();
+
     private String savedCommand;
 
     @Before
     public void clearFixture() {
         SpringApp.clear();
+        DenyList.setDenyPatterns(Collections.<String>emptyList());
         savedCommand = System.getProperty("sun.java.command");
     }
 
@@ -44,6 +54,7 @@ public class OpenScreenEndpointTest {
     public void restore() {
         SwingPilotServer.stop();
         SpringApp.clear();
+        DenyList.setDenyPatterns(Collections.<String>emptyList());
         if (savedCommand == null) {
             System.clearProperty("sun.java.command");
         } else {
@@ -91,5 +102,50 @@ public class OpenScreenEndpointTest {
         assertEquals(403, direct.status);
         assertTrue(direct.hasCode("READ_ONLY"));
         assertEquals(0, SpringApp.ScreenPanel.created);
+    }
+
+    @Test
+    public void deniedScreensReturnNodeDeniedWithoutRunningCodeAndAreAudited() throws Exception {
+        Path auditFile = temp.newFile("screen-audit.jsonl").toPath();
+        String deniedClass = SpringApp.class.getName() + "$DeniedScreen";
+        Map<String, String> args = new HashMap<String, String>();
+        args.put("deny", "class=" + deniedClass + ",bean=secretFrame");
+        args.put("auditFile", auditFile.toString());
+        SwingPilotServer.start(0, "none", args);
+        try {
+            RawHttp exec = RawHttp.post("/exec", "op=openScreen&className=" + deniedClass, CLIENT);
+            assertEquals(403, exec.status);
+            assertTrue(exec.hasCode("NODE_DENIED"));
+            assertTrue(exec.body, exec.body.contains("class=" + deniedClass));
+            RawHttp direct = RawHttp.post("/screen/open", "className=" + deniedClass, CLIENT);
+            assertEquals(403, direct.status);
+            assertTrue(direct.hasCode("NODE_DENIED"));
+            RawHttp bean = RawHttp.post("/screen/open", "bean=secretFrame", CLIENT);
+            assertEquals(403, bean.status);
+            assertTrue(bean.hasCode("NODE_DENIED"));
+            assertTrue(bean.body, bean.body.contains("bean=secretFrame"));
+            assertFalse("a denied screen must not run its static initialiser", SpringApp.deniedScreenInitialized);
+            assertEquals(0, SpringApp.deniedScreenCreated);
+        } finally {
+            SwingPilotServer.stop();
+        }
+        List<String> lines = Files.readAllLines(auditFile, StandardCharsets.UTF_8);
+        boolean rejectedClass = false;
+        boolean rejectedBean = false;
+        for (String line : lines) {
+            Map<?, ?> entry = (Map<?, ?>) Json.parse(line);
+            if ("screen".equals(entry.get("event"))) {
+                assertEquals("rejected", entry.get("outcome"));
+                assertEquals("NODE_DENIED", entry.get("code"));
+                if (deniedClass.equals(entry.get("className"))) {
+                    rejectedClass = true;
+                }
+                if ("secretFrame".equals(entry.get("bean"))) {
+                    rejectedBean = true;
+                }
+            }
+        }
+        assertTrue(lines.toString(), rejectedClass);
+        assertTrue(lines.toString(), rejectedBean);
     }
 }

@@ -52,26 +52,46 @@ import javax.swing.text.TextAction;
 
 /**
  * Selector patterns from {@code swingpilot.deny} (comma separated; name, type, {@code text=}, {@code label=},
- * {@code accessible=}). A component that matches a pattern, or whose ancestor does, cannot be driven, which
- * turns the advisory notes into a real lock. Besides direct actions this covers the indirect ways to trigger a
- * component: menu items through their menu, context-menu items through the component that opened them, tabs,
- * keys and typed text that reach a denied focus owner, ENTER on a denied default button, accelerators of denied menu items,
- * mnemonics (ALT+letter) and other window-wide key bindings of denied components, and mouse events that reach a
- * denied component through the window, a parent panel, a sibling, a popup, a glass pane or a layered pane. Must be
- * called on the EDT.
+ * {@code accessible=}, plus {@code bean=} and {@code class=} for screens opened by the agent). A component that
+ * matches a pattern, or whose ancestor does, cannot be driven, which turns the advisory notes into a real lock.
+ * Besides direct actions this covers the indirect ways to trigger a component: menu items through their menu,
+ * context-menu items through the component that opened them, tabs, keys and typed text that reach a denied focus
+ * owner, ENTER on a denied default button, accelerators of denied menu items, mnemonics (ALT+letter) and other
+ * window-wide key bindings of denied components, and mouse events that reach a denied component through the
+ * window, a parent panel, a sibling, a popup, a glass pane or a layered pane. {@code bean=} and {@code class=}
+ * patterns are checked before a screen is created or its class is initialised. Must be called on the EDT.
  */
 final class DenyList {
 
     private static volatile List<String> denyPatterns = Collections.emptyList();
+    private static volatile List<String> beanPatterns = Collections.emptyList();
+    private static volatile List<String> classPatterns = Collections.emptyList();
 
     private DenyList() {
     }
 
     /** Invalid patterns fail here, so the endpoint does not start with a lock that does not work. */
     static void setDenyPatterns(List<String> patterns) {
-        List<String> copy = new ArrayList<>();
+        List<String> component = new ArrayList<>();
+        List<String> beans = new ArrayList<>();
+        List<String> classes = new ArrayList<>();
         if (patterns != null) {
             for (String p : patterns) {
+                String raw = p == null ? "" : p.trim();
+                if (raw.startsWith("bean=") || raw.startsWith("class=")) {
+                    int equals = raw.indexOf('=');
+                    String value = raw.substring(equals + 1).trim();
+                    if (value.isEmpty()) {
+                        throw new IllegalArgumentException("deny pattern '" + p + "' has no value");
+                    }
+                    String canonical = raw.substring(0, equals + 1) + value;
+                    if (raw.startsWith("bean=")) {
+                        beans.add(canonical);
+                    } else {
+                        classes.add(canonical);
+                    }
+                    continue;
+                }
                 String sel;
                 try {
                     sel = Selectors.normalize(p);
@@ -84,14 +104,58 @@ final class DenyList {
                 if (sel.substring(sel.indexOf('=') + 1).trim().isEmpty()) {
                     throw new IllegalArgumentException("deny pattern '" + p + "' has no value");
                 }
-                copy.add(p.trim());
+                component.add(p.trim());
             }
         }
-        denyPatterns = Collections.unmodifiableList(copy);
+        denyPatterns = Collections.unmodifiableList(component);
+        beanPatterns = Collections.unmodifiableList(beans);
+        classPatterns = Collections.unmodifiableList(classes);
     }
 
     static boolean isEmpty() {
-        return denyPatterns.isEmpty();
+        return denyPatterns.isEmpty() && beanPatterns.isEmpty() && classPatterns.isEmpty();
+    }
+
+    /** Rejects opening a Spring bean whose name matches a {@code bean=} pattern. */
+    static void checkBean(String bean) {
+        List<String> patterns = beanPatterns;
+        if (patterns.isEmpty() || bean == null) {
+            return;
+        }
+        for (String pattern : patterns) {
+            if (bean.equals(pattern.substring("bean=".length()))) {
+                throw denied("Spring bean '" + bean + "'", pattern);
+            }
+        }
+    }
+
+    /**
+     * Rejects opening a screen whose class name matches a {@code class=} pattern. Runs on class name strings only,
+     * before the class is loaded or initialised, so no code of a denied class runs.
+     */
+    static void checkClass(String className, String what) {
+        List<String> patterns = classPatterns;
+        if (patterns.isEmpty() || className == null) {
+            return;
+        }
+        for (String pattern : patterns) {
+            if (matchesClassName(className, pattern.substring("class=".length()))) {
+                throw denied(what, pattern);
+            }
+        }
+    }
+
+    private static boolean matchesClassName(String className, String pattern) {
+        if (className.equals(pattern)) {
+            return true;
+        }
+        int dot = className.lastIndexOf('.');
+        String simple = dot >= 0 ? className.substring(dot + 1) : className;
+        if (simple.equals(pattern)) {
+            return true;
+        }
+        int dollar = simple.lastIndexOf('$');
+        return dollar >= 0 && simple.substring(dollar + 1).equals(pattern);
     }
 
     /** The component and every ancestor; menu items lead to their menu, popup menus to their invoker. */

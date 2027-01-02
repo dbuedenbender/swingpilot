@@ -34,7 +34,9 @@ import java.util.Map;
 /**
  * Optional JSONL audit trail for write requests. Configured with {@code swingpilot.auditFile} /
  * {@code SWINGPILOT_AUDIT_FILE}; disabled when the value is blank. Only request metadata is logged: never the
- * token, request body, text field contents or password values.
+ * token, request body, text field contents or password values. Screen opening additionally writes a
+ * {@code screen} entry with outcome {@code opened} or {@code rejected}, the bean or class name and the window
+ * {@code uid} when opened.
  */
 final class AuditLog {
 
@@ -65,7 +67,44 @@ final class AuditLog {
         putIfPresent(entry, "source", p.get("source"));
         putIfPresent(entry, "target", p.get("target"));
         putIfPresent(entry, "action", p.get("action") != null ? p.get("action") : p.get("dropAction"));
+        putIfPresent(entry, "bean", p.get("bean"));
+        putIfPresent(entry, "className", className(p));
         append(entry);
+    }
+
+    /** One screen opened by the agent, with its source and whether it was newly created or reused. */
+    void screenOpened(String source, String bean, String className, boolean created, String uid) {
+        if (file == null) {
+            return;
+        }
+        Map<String, Object> entry = screen("opened", source, bean, className);
+        entry.put("created", Boolean.valueOf(created));
+        putIfPresent(entry, "uid", uid);
+        append(entry);
+    }
+
+    /** One rejected attempt to open a screen, with the stable error code and no request body. */
+    void screenRejected(String source, String bean, String className, String code) {
+        if (file == null) {
+            return;
+        }
+        Map<String, Object> entry = screen("rejected", source, bean, className);
+        putIfPresent(entry, "code", code);
+        append(entry);
+    }
+
+    private Map<String, Object> screen(String outcome, String source, String bean, String className) {
+        Map<String, Object> entry = base("screen");
+        entry.put("outcome", outcome);
+        putIfPresent(entry, "source", source);
+        putIfPresent(entry, "bean", bean);
+        putIfPresent(entry, "className", className);
+        return entry;
+    }
+
+    private static String className(Map<String, String> p) {
+        String className = p.get("className");
+        return Config.isBlank(className) ? p.get("class") : className;
     }
 
     /** One failed write request; the message is omitted because it can contain typed text. */

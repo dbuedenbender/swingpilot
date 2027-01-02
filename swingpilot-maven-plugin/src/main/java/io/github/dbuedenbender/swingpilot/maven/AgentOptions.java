@@ -31,7 +31,7 @@ final class AgentOptions {
 
     private static final String[] SELECTOR_PREFIXES = {"name=", "text=", "text*=", "accessible=",
             "accessible*=", "label=", "label*=", "tooltip=", "tooltip*=", "title=", "title*=", "ref=", "uid=",
-            "type="};
+            "type=", "bean=", "class="};
     private static final String BARE_NAME = "[a-z_$][A-Za-z0-9_$\\-]*";
     private static final String TYPE_NAME = "[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*";
 
@@ -140,7 +140,7 @@ final class AgentOptions {
                 normalized = "type=" + pattern;
             } else {
                 throw invalidDeny(pattern, "use a component name, a type name or one of name=, text=, text*=, "
-                        + "tooltip=, title=, accessible=, label=");
+                        + "tooltip=, title=, accessible=, label=, bean=, class=");
             }
         }
         if (normalized.startsWith("ref=") || normalized.startsWith("uid=")) {

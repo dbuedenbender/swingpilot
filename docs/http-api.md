@@ -42,8 +42,9 @@ matches name or type case-insensitively, `limit` defaults to 200 (maximum 2000),
 `openScreen` (write operation) opens a window or panel from a Spring bean (`bean`) or a class with a constructor
 without parameters (`className`, without Spring). A panel is shown in a new frame, an already open screen is
 brought to the front, and an unsuitable class or bean fails with `UNSUPPORTED_NODE` without opening an empty
-window. It returns `status`, `created`/`reused`, `source`, `bean`/`className`, `window` (with `uid`) and the
-window `uid` at the top level. The direct endpoint is `POST /screen/open`; see
+window. A screen denied by a `bean=` or `class=` deny pattern fails with `NODE_DENIED` before the bean or class is
+created or initialised. It returns `status`, `created`/`reused`, `source`, `bean`/`className`, `window` (with
+`uid`) and the window `uid` at the top level. The direct endpoint is `POST /screen/open`; see
 [Opening screens](actions.md#opening-screens).
 
 ## Actions

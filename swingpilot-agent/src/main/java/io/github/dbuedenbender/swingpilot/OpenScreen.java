@@ -46,8 +46,10 @@ import javax.swing.SwingUtilities;
  * twice, and the result names the window with its stable {@code uid}.
  *
  * <p>Classes and bean types are checked before anything is created, so an unsuitable class or non-screen bean is
- * rejected with a clear error and no empty window. All reflective access to Spring is by class and method name;
- * the agent keeps no Spring dependency and remains Java 7 compatible.
+ * rejected with a clear error and no empty window. Deny patterns for bean and class names ({@code bean=},
+ * {@code class=}) run on names before a denied bean or class is created or its static initialiser can run. All
+ * reflective access to Spring is by class and method name; the agent keeps no Spring dependency and remains
+ * Java 7 compatible.
  */
 final class OpenScreen {
 
@@ -77,6 +79,11 @@ final class OpenScreen {
             throw new SwingPilotException(400, Codes.BAD_REQUEST,
                     "give either 'bean' or 'className', not both");
         }
+        if (!Config.isBlank(beanName)) {
+            DenyList.checkBean(beanName);
+        } else {
+            DenyList.checkClass(typeName, "Class '" + typeName + "'");
+        }
         return Edt.interact(new Callable<Map<String, Object>>() {
             @Override
             public Map<String, Object> call() {
@@ -101,6 +108,9 @@ final class OpenScreen {
         Object context = discovery.chosen.get();
         String key = "bean:" + System.identityHashCode(context) + ":" + bean;
         Component existing = reusableTracked(key);
+        if (existing != null) {
+            DenyList.checkClass(existing.getClass().getName(), "Spring bean '" + bean + "'");
+        }
         if (existing == null) {
             Object factory = getBeanFactory(context);
             Object singleton = invoke(factory, "getSingleton", new Class<?>[]{String.class}, bean);
@@ -110,6 +120,7 @@ final class OpenScreen {
                         + ", which is not a window (java.awt.Window) or panel (javax.swing.JComponent)");
             }
             if (singleton instanceof Component) {
+                DenyList.checkClass(singleton.getClass().getName(), "Spring bean '" + bean + "'");
                 existing = (Component) singleton;
                 requireScreenInstance(existing, "Spring bean '" + bean + "'");
             }
@@ -141,6 +152,7 @@ final class OpenScreen {
                     + (instance == null ? "null" : "of type " + instance.getClass().getName())
                     + ", not a window (java.awt.Window) or panel (javax.swing.JComponent)");
         }
+        DenyList.checkClass(instance.getClass().getName(), "Spring bean '" + bean + "'");
         Component component = (Component) instance;
         requireScreenInstance(component, "Spring bean '" + bean + "'");
         return show(component, "spring", bean, null, true, key);
@@ -166,13 +178,19 @@ final class OpenScreen {
         }
         String typeName = definition == null ? null
                 : string(invoke(definition, "getBeanClassName", new Class<?>[0]));
-        if (Config.isBlank(typeName) && resolvedType instanceof Class) {
-            typeName = ((Class<?>) resolvedType).getName();
+        if (Config.isBlank(typeName)) {
+            if (resolvedType == null) {
+                resolvedType = invoke(factory, "getType", new Class<?>[]{String.class}, bean);
+            }
+            if (resolvedType instanceof Class) {
+                typeName = ((Class<?>) resolvedType).getName();
+            }
         }
         if (Config.isBlank(typeName) || typeName.indexOf('#') >= 0) {
             // created by a factory method: the type is only known after getBean, which checks it before showing
             return;
         }
+        DenyList.checkClass(typeName, "Spring bean '" + bean + "' (class " + typeName + ")");
         Class<?> type = loadClass(typeName, classLoader(context));
         if (type == null) {
             return;
@@ -207,6 +225,7 @@ final class OpenScreen {
     // ---------------------------------------------------------------- class without Spring
 
     private static Map<String, Object> openClass(String className) {
+        DenyList.checkClass(className, "Class '" + className + "'");
         String key = "class:" + className;
         Component existing = reusableTracked(key);
         if (existing != null) {

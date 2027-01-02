@@ -544,7 +544,7 @@ public class ActionsTest {
         });
         assertFalse(DenyList.isEmpty());
         for (String bad : new String[]{"#css", "ref=JFrame[0]", "uid=c1", " uid=c1 ", "text=", "text*=", "name= ",
-            "label*=  "}) {
+            "label*=  ", "bean=", "bean= ", "class=", "class=  ", "class*=Screen"}) {
             try {
                 DenyList.setDenyPatterns(Collections.singletonList(bad));
                 fail(bad);

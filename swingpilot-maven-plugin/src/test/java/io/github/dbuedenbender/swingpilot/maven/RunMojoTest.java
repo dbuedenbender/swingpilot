@@ -239,6 +239,8 @@ class RunMojoTest {
                 {"strictSelectors", "maybe", "strictSelectors", "true or false"},
                 {"deny", "ref=frame/path", "deny", "ref= and uid="},
                 {"deny", "text=", "deny", "no value"},
+                {"deny", "bean=", "deny", "no value"},
+                {"deny", "class= ", "deny", "no value"},
                 {"deny", "not a selector!", "deny", "Invalid deny pattern"}
         };
         for (String[] values : invalid) {

@@ -330,6 +330,7 @@ public final class SwingPilotServer {
         requests.incrementAndGet();
         String requestPath = ex.getRequestURI().getPath();
         boolean actionAnswer = ACTION_ROUTES.containsKey(requestPath);
+        Map<String, String> parsedParams = null;
         try {
             if (!fromLoopbackClient(ex) || !authorized(ex)) {
                 return;
@@ -345,6 +346,7 @@ public final class SwingPilotServer {
                 return;
             }
             final Map<String, String> p = params(ex);
+            parsedParams = p;
             if (isPost(ex)) {
                 audit.request(method, requestPath, p);
             }
@@ -449,7 +451,11 @@ public final class SwingPilotServer {
                     if (op.kind != Operations.Kind.READ) {
                         requirePost(ex);
                     }
-                    sendJson(ex, 200, Settle.apply(op, p));
+                    Map<String, Object> answer = Settle.apply(op, p);
+                    if ("openScreen".equals(op.name)) {
+                        auditScreenOpened(p, answer);
+                    }
+                    sendJson(ex, 200, answer);
                     break;
                 }
                 default: {
@@ -462,25 +468,68 @@ public final class SwingPilotServer {
                     if (op.kind != Operations.Kind.READ) {
                         requirePost(ex);
                     }
-                    sendJson(ex, 200, Settle.apply(op, p));
+                    Map<String, Object> answer = Settle.apply(op, p);
+                    if ("openScreen".equals(op.name)) {
+                        auditScreenOpened(p, answer);
+                    }
+                    sendJson(ex, 200, answer);
                 }
             }
         } catch (SwingPilotException e) {
             lastErrorCode = e.code;
+            auditScreenRejected(requestPath, parsedParams, isPost(ex), e.code);
             audit.error(requestPath, e.code);
             sendError(ex, e.status, e.code, e.getMessage(), e.details, actionAnswer);
         } catch (NumberFormatException e) {
             lastErrorCode = Codes.INVALID_NUMBER;
+            auditScreenRejected(requestPath, parsedParams, isPost(ex), Codes.INVALID_NUMBER);
             audit.error(requestPath, Codes.INVALID_NUMBER);
             sendError(ex, 400, Codes.INVALID_NUMBER, "invalid number: " + e.getMessage(), null, actionAnswer);
         } catch (Exception | LinkageError | StackOverflowError e) {
             // an Error would otherwise close the connection without any response
             lastErrorCode = Codes.INTERNAL_ERROR;
+            auditScreenRejected(requestPath, parsedParams, isPost(ex), Codes.INTERNAL_ERROR);
             audit.error(requestPath, Codes.INTERNAL_ERROR);
             sendError(ex, 500, Codes.INTERNAL_ERROR, e.toString(), null, actionAnswer);
         } finally {
             ex.close();
         }
+    }
+
+    private void auditScreenOpened(Map<String, String> p, Map<String, Object> answer) {
+        String bean = p.get("bean");
+        String className = screenClassName(p);
+        Object source = answer.get("source");
+        String sourceName = source != null ? String.valueOf(source)
+                : (Config.isBlank(bean) ? "class" : "spring");
+        boolean created = Boolean.TRUE.equals(answer.get("created"));
+        Object uid = answer.get("uid");
+        audit.screenOpened(sourceName, bean, className, created, uid == null ? null : String.valueOf(uid));
+    }
+
+    private void auditScreenRejected(String path, Map<String, String> p, boolean post, String code) {
+        if (!post || !isOpenScreenRequest(path, p)) {
+            return;
+        }
+        String bean = p == null ? null : p.get("bean");
+        String className = screenClassName(p);
+        String source = Config.isBlank(bean) ? (Config.isBlank(className) ? null : "class") : "spring";
+        audit.screenRejected(source, bean, className, code);
+    }
+
+    private static boolean isOpenScreenRequest(String path, Map<String, String> p) {
+        if ("/screen/open".equals(path)) {
+            return true;
+        }
+        return "/exec".equals(path) && p != null && "openScreen".equals(p.get("op"));
+    }
+
+    private static String screenClassName(Map<String, String> p) {
+        if (p == null) {
+            return null;
+        }
+        String className = p.get("className");
+        return Config.isBlank(className) ? p.get("class") : className;
     }
 
     private Map<String, Object> health() {
