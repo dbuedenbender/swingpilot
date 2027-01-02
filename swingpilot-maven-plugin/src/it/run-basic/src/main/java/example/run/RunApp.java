@@ -48,6 +48,8 @@ public final class RunApp {
         out.append("pid=").append(pid).append('\n');
         out.append("args=").append(input).append('\n');
         out.append("classpath=").append(System.getProperty("java.class.path")).append('\n');
+        out.append("java.home=").append(System.getProperty("java.home")).append('\n');
+        out.append("java.version=").append(System.getProperty("java.version")).append('\n');
         out.append("registry=").append(json).append('\n');
         Path marker = Paths.get("target", "run-marker.txt");
         Files.createDirectories(marker.getParent());

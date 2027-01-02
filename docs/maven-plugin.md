@@ -49,6 +49,80 @@ The main class is found from the first configured source:
 
 If none is found in an application module, the goal stops with a message naming the parameter and plugins.
 
+## Application JDK
+
+`swingpilot:run` can start the application on a different JDK than the one running Maven. It chooses the
+application JDK in this order:
+
+1. the `javaHome` parameter (property `swingpilot.javaHome`),
+2. the JDK toolchain selected in the Maven build context by `maven-toolchains-plugin`,
+3. the JVM that runs Maven (`java.home`).
+
+The chosen Java executable and source, and the Java version reported by `java -version`, are logged before the
+application starts. An invalid Java home (a path that is not a directory or has no `bin/java` / `bin/java.exe`)
+stops the goal with an error before the application starts.
+
+Select the application JDK with the parameter:
+
+```bash
+mvn swingpilot:run -Dswingpilot.javaHome=C:\jdk7
+```
+
+```xml
+<plugin>
+  <groupId>io.github.dbuedenbender</groupId>
+  <artifactId>swingpilot-maven-plugin</artifactId>
+  <version>0.3.0</version>
+  <configuration>
+    <javaHome>C:\jdk7</javaHome>
+  </configuration>
+</plugin>
+```
+
+Or declare a JDK toolchain in `~/.m2/toolchains.xml` and select it with `maven-toolchains-plugin`:
+
+```xml
+<toolchains>
+  <toolchain>
+    <type>jdk</type>
+    <provides>
+      <version>1.7</version>
+    </provides>
+    <configuration>
+      <jdkHome>C:\jdk7</jdkHome>
+    </configuration>
+  </toolchain>
+</toolchains>
+```
+
+```xml
+<plugin>
+  <groupId>org.apache.maven.plugins</groupId>
+  <artifactId>maven-toolchains-plugin</artifactId>
+  <version>3.3.0</version>
+  <executions>
+    <execution>
+      <phase>validate</phase>
+      <goals>
+        <goal>toolchain</goal>
+      </goals>
+    </execution>
+  </executions>
+  <configuration>
+    <toolchains>
+      <jdk>
+        <version>1.7</version>
+      </jdk>
+    </toolchains>
+  </configuration>
+</plugin>
+```
+
+Pass `-t path/to/toolchains.xml` to use a toolchains file outside `~/.m2`. When no `javaHome` is set and no JDK
+toolchain is selected, the application runs on Maven's JVM. The `javaHome` parameter avoids affecting other
+plugins when only the application should run on the older JDK; a selected toolchain is also visible to plugins
+such as the compiler.
+
 The application runs in its own JVM with the bundled agent:
 `-javaagent:...swingpilot-agent.jar=port=0,token=auto`. The agent picks a free port and writes its token and
 per-process registry file (`<pid>.json`), so an MCP server without `SWINGPILOT_URL` finds the single running
@@ -63,6 +137,7 @@ below the Windows limit. The class folder and jar order is kept in the jar manif
 | Parameter | Property | Default | Meaning |
 |---|---|---|---|
 | `mainClass` | `swingpilot.mainClass` | automatic | Overrides the main class found in the jar, assembly or exec plugin settings |
+| `javaHome` | `swingpilot.javaHome` | automatic | Java home for the application JVM; overrides the Maven toolchain and Maven's JVM |
 
 The demo in this repository declares the plugin and starts with:
 
@@ -100,10 +175,12 @@ The module is part of the Maven reactor:
 ```
 
 Unit tests check the plugin descriptor, the help output, main class discovery, class path order, the Windows
-pathing jar and stopping the application process; they also check the bundled jars. Integration tests in
-`swingpilot-maven-plugin/src/it` run `swingpilot:help` and `swingpilot:run` against small sample projects with the
-plugin entry from above, including a multi-module project. CI also runs `swingpilot:help` with Maven on Java 8,
-11 and 21.
+pathing jar, stopping the application process, JDK selection order and validation, and the printed Java version;
+they also check the bundled jars. Integration tests in `swingpilot-maven-plugin/src/it` run `swingpilot:help` and
+`swingpilot:run` against small sample projects with the plugin entry from above, including a multi-module project
+and a sample that selects the application JDK with the `javaHome` parameter. CI also runs `swingpilot:help` with
+Maven on Java 8, 11 and 21, and starts a Java 7 sample application from Maven on Java 17 with both `javaHome` and
+a Maven toolchain (sample in `swingpilot-maven-plugin/src/it-toolchain`).
 
 The plugin is published to Maven Central together with the parent POM, the agent and the MCP server; see
 [Maven Central publishing](maven-central.md) and [Release](release.md).

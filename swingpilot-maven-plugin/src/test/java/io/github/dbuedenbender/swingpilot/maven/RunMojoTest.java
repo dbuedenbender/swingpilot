@@ -21,15 +21,19 @@ import org.apache.maven.model.Dependency;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.logging.Log;
 import org.apache.maven.project.MavenProject;
+import org.apache.maven.toolchain.Toolchain;
+import org.apache.maven.toolchain.ToolchainManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -68,6 +72,50 @@ class RunMojoTest {
         set(mojo, "mainClass", mainClass);
         mojo.setLog(log);
         return mojo;
+    }
+
+    private static MavenSession session(MavenProject... projects) {
+        MavenSession session = new MavenSession(null,
+                (org.eclipse.aether.RepositorySystemSession) null,
+                new org.apache.maven.execution.DefaultMavenExecutionRequest(),
+                new org.apache.maven.execution.DefaultMavenExecutionResult());
+        session.setProjects(Arrays.asList(projects));
+        return session;
+    }
+
+    private static ToolchainManager toolchainManager(final Toolchain toolchain) {
+        return new ToolchainManager() {
+            @Override
+            public Toolchain getToolchainFromBuildContext(String type, MavenSession session) {
+                return "jdk".equals(type) ? toolchain : null;
+            }
+
+            @Override
+            public List<Toolchain> getToolchains(MavenSession session, String type,
+                                                java.util.Map<String, String> requirements) {
+                return toolchain == null ? Collections.<Toolchain>emptyList()
+                        : Collections.singletonList(toolchain);
+            }
+        };
+    }
+
+    private static Toolchain toolchain(final String javaExecutable) {
+        return new Toolchain() {
+            @Override
+            public String getType() {
+                return "jdk";
+            }
+
+            @Override
+            public String findTool(String tool) {
+                return "java".equals(tool) ? javaExecutable : null;
+            }
+        };
+    }
+
+    private static String currentJavaExecutable() {
+        return ApplicationJava.executable(new File(System.getProperty("java.home")), RunMojo.isWindows())
+                .getAbsolutePath();
     }
 
     @Test
@@ -149,6 +197,97 @@ class RunMojoTest {
     }
 
     @Test
+    void startsTheApplicationWithTheJavaHomeParameterAndIgnoresTheToolchain(@TempDir Path temp) throws Exception {
+        MavenProject project = project("app", "jar", temp);
+        project.getBuild().setOutputDirectory(testClasses().toString());
+        MavenSession session = session(project);
+        String previousTokenDir = System.getProperty("swingpilot.tokenDir");
+        System.setProperty("swingpilot.tokenDir", temp.resolve("tokens").toString());
+        try {
+            List<String> lines = new ArrayList<String>();
+            RunMojo mojo = mojo(project, session, MarkerMain.class.getName(), new RecordingLog(lines));
+            set(mojo, "javaHome", new File(System.getProperty("java.home")));
+            set(mojo, "toolchainManager", toolchainManager(
+                    toolchain(temp.resolve("missing/bin/java").toString())));
+            mojo.execute();
+            String marker = new String(Files.readAllBytes(temp.resolve("run-marker.txt")),
+                    StandardCharsets.UTF_8);
+            assertTrue(marker.contains("java.home=" + System.getProperty("java.home")), marker);
+            assertTrue(contains(lines, "Java: ") && contains(lines, "(parameter javaHome)"),
+                    String.valueOf(lines));
+            assertTrue(contains(lines, "Java version: "), String.valueOf(lines));
+        } finally {
+            restoreTokenDir(previousTokenDir);
+        }
+    }
+
+    @Test
+    void startsTheApplicationWithTheMavenToolchain(@TempDir Path temp) throws Exception {
+        MavenProject project = project("app", "jar", temp);
+        project.getBuild().setOutputDirectory(testClasses().toString());
+        MavenSession session = session(project);
+        String previousTokenDir = System.getProperty("swingpilot.tokenDir");
+        System.setProperty("swingpilot.tokenDir", temp.resolve("tokens").toString());
+        try {
+            List<String> lines = new ArrayList<String>();
+            RunMojo mojo = mojo(project, session, MarkerMain.class.getName(), new RecordingLog(lines));
+            set(mojo, "toolchainManager", toolchainManager(toolchain(currentJavaExecutable())));
+            mojo.execute();
+            String marker = new String(Files.readAllBytes(temp.resolve("run-marker.txt")),
+                    StandardCharsets.UTF_8);
+            assertTrue(marker.contains("java.version="), marker);
+            assertTrue(contains(lines, "(Maven toolchain)"), String.valueOf(lines));
+            assertTrue(contains(lines, "Java version: "), String.valueOf(lines));
+        } finally {
+            restoreTokenDir(previousTokenDir);
+        }
+    }
+
+    @Test
+    void reportsInvalidJavaHomeBeforeStartingTheApplication(@TempDir Path temp) throws Exception {
+        MavenProject project = project("app", "jar", temp);
+        project.getBuild().setOutputDirectory(testClasses().toString());
+        List<String> lines = new ArrayList<String>();
+        RunMojo mojo = mojo(project, session(project), MarkerMain.class.getName(), new RecordingLog(lines));
+        set(mojo, "javaHome", temp.resolve("missing-jdk").toFile());
+        MojoExecutionException error = assertThrows(MojoExecutionException.class, mojo::execute);
+        assertTrue(error.getMessage().contains("Invalid Java home for parameter javaHome"), error.getMessage());
+        assertTrue(error.getMessage().contains("does not exist"), error.getMessage());
+        assertFalse(Files.exists(temp.resolve("run-marker.txt")), "the application must not start");
+    }
+
+    @Test
+    void reportsInvalidToolchainJavaHomeBeforeStartingTheApplication(@TempDir Path temp) throws Exception {
+        MavenProject project = project("app", "jar", temp);
+        project.getBuild().setOutputDirectory(testClasses().toString());
+        List<String> lines = new ArrayList<String>();
+        RunMojo mojo = mojo(project, session(project), MarkerMain.class.getName(), new RecordingLog(lines));
+        set(mojo, "toolchainManager", toolchainManager(
+                toolchain(temp.resolve("missing-toolchain/bin/java").toString())));
+        MojoExecutionException error = assertThrows(MojoExecutionException.class, mojo::execute);
+        assertTrue(error.getMessage().contains("Invalid Java home for Maven toolchain"), error.getMessage());
+        assertTrue(error.getMessage().contains("does not exist"), error.getMessage());
+        assertFalse(Files.exists(temp.resolve("run-marker.txt")), "the application must not start");
+    }
+
+    private static boolean contains(List<String> lines, String fragment) {
+        for (String line : lines) {
+            if (line.contains(fragment)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void restoreTokenDir(String previousTokenDir) {
+        if (previousTokenDir == null) {
+            System.clearProperty("swingpilot.tokenDir");
+        } else {
+            System.setProperty("swingpilot.tokenDir", previousTokenDir);
+        }
+    }
+
+    @Test
     void failsWhenTheApplicationExitsWithAnError(@TempDir Path temp) throws Exception {
         MavenProject project = project("app", "jar", temp);
         project.getBuild().setOutputDirectory(testClasses().toString());
@@ -175,6 +314,8 @@ class RunMojoTest {
             out.append("args=").append(java.lang.management.ManagementFactory.getRuntimeMXBean()
                     .getInputArguments()).append('\n');
             out.append("classpath=").append(System.getProperty("java.class.path")).append('\n');
+            out.append("java.home=").append(System.getProperty("java.home")).append('\n');
+            out.append("java.version=").append(System.getProperty("java.version")).append('\n');
             Files.write(java.nio.file.Paths.get("run-marker.txt"),
                     out.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }

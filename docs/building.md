@@ -41,4 +41,6 @@ This produces:
 | `examples/swing-demo/target/swing-demo.jar` | 7 | Demo app |
 
 The Maven plugin's integration tests run `swingpilot:help` and `swingpilot:run` against the sample projects in
-`swingpilot-maven-plugin/src/it` during `verify`, including a multi-module project.
+`swingpilot-maven-plugin/src/it` during `verify`, including a multi-module project and explicit `javaHome`
+selection. CI runs `swingpilot:run` with Maven on Java 17 against a Java 7 sample, selecting the application JDK
+with `javaHome` and with a Maven toolchain.
