@@ -236,6 +236,23 @@ class DemoContractTest {
     }
 
     @Test
+    void actionViewReturnsTheChangedScreenInTheSameAnswer() throws Exception {
+        t.ok("/select", "selector=tabs&index=0");
+        t.ok("/setText", "selector=nameField&text=Ada&view=none");
+        Map<?, ?> saved = t.ok("/click", "selector=saveButton&mode=fire&view=changes");
+        Map<?, ?> view = (Map<?, ?>) saved.get("view");
+        assertTrue(view != null, String.valueOf(saved));
+        assertTrue(Json.write(view).contains("Saved Ada"), Json.write(view));
+        assertTrue(Json.write(view).contains("label status"), Json.write(view));
+
+        Map<?, ?> none = t.ok("/click", "selector=saveButton&mode=fire&view=none");
+        assertFalse(none.containsKey("view"), none.toString());
+        Map<?, ?> full = t.ok("/click", "selector=saveButton&mode=fire&view=full");
+        assertTrue(String.valueOf(full.get("view")).contains("saveButton"));
+        assertTrue(String.valueOf(full.get("view")).contains("Saved Ada"));
+    }
+
+    @Test
     void menuAndAccelerator() throws Exception {
         t.ok("/select", "selector=tabs&index=0");
         t.ok("/menu", "path=" + q("File > Save"));

@@ -110,7 +110,8 @@ own code instead, see [Connect your own application](docs/getting-started.md#con
   `swing_launch_app` that waits until ready and replays an explicitly marked return plan (`"returnPlan": true`),
   stopping at the first failure and reporting the current screen; restarting loses unsaved input.
 - *From 0.4.0:* Attaching to a running JVM, launching and stopping applications, Spring context and bean discovery,
-  opening screens, drag and drop, `mode=user` mouse input and the wait-before-action check are also available;
+  opening screens, drag and drop, `mode=user` mouse input, the wait-before-action check and the updated screen in
+  each action answer (`view=changes`, `full` or `none`) are also available;
   see [Configuration](docs/configuration.md), [Tools](docs/tools.md) and [Actions](docs/actions.md).
 - An invalid switch or deny pattern keeps the endpoint from starting. Your application starts anyway.
 - When an action answers `pending`, `EDT_TIMEOUT` or an unknown result, do not repeat it blindly; see

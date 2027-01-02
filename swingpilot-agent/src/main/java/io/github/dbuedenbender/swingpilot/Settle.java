@@ -19,6 +19,7 @@ import java.awt.Window;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -28,11 +29,21 @@ import java.util.concurrent.Callable;
  * {@code invokeLater}, after the listener of the action has returned. The action then answers {@code done}
  * although a modal dialog is about to block the UI. With {@code settleMs > 0} the endpoint looks for modal
  * dialogs that were not open before and answers as soon as there is one; without one it waits that long.
+ *
+ * <p>Write operations also return the updated screen: {@code view=changes} (default) compares the compact
+ * screen text before and after the action, {@code view=full} returns the full compact text and
+ * {@code view=none} leaves it out. The snapshot is taken after {@code settleMs}, so late updates are included.
  */
 final class Settle {
 
     static final int MAX_SETTLE_MS = 10000;
+    static final int VIEW_MAX_DEPTH = 50;
+    static final int VIEW_LIMIT = 500;
+    /** A busy event thread must not make the before-snapshot outlast the action's own time limits. */
+    private static final long BEFORE_VIEW_TIMEOUT_MS = 1000;
     private static final long POLL_MS = 50;
+
+    private enum View { NONE, CHANGES, FULL }
 
     private Settle() {
     }
@@ -43,11 +54,30 @@ final class Settle {
     }
 
     private static Map<String, Object> run(Operations.Operation op, Map<String, String> p) {
-        int settleMs = op.kind == Operations.Kind.WRITE ? Params.intParam(p, "settleMs", 0, 0, MAX_SETTLE_MS) : 0;
-        if (settleMs == 0) {
-            return op.handler.apply(p);
+        boolean write = op.kind == Operations.Kind.WRITE;
+        int settleMs = write ? Params.intParam(p, "settleMs", 0, 0, MAX_SETTLE_MS) : 0;
+        View view = write ? viewMode(p) : View.NONE;
+        boolean explicitView = write && !Config.isBlank(p.get("view"));
+        String before = null;
+        if (view == View.CHANGES) {
+            try {
+                before = Edt.query(new Callable<String>() {
+                    @Override
+                    public String call() {
+                        return TextView.formatAll(VIEW_MAX_DEPTH, VIEW_LIMIT);
+                    }
+                }, BEFORE_VIEW_TIMEOUT_MS);
+            } catch (SwingPilotException e) {
+                if (!Edt.noAnswer(e)) {
+                    throw e;
+                }
+                view = View.NONE;
+            }
         }
-        final Set<Window> before = Edt.query(new Callable<Set<Window>>() {
+        if (settleMs == 0) {
+            return addView(op.handler.apply(p), view, before, explicitView);
+        }
+        final Set<Window> beforeDialogs = Edt.query(new Callable<Set<Window>>() {
             @Override
             public Set<Window> call() {
                 return WindowInfo.modalWindows();
@@ -57,12 +87,77 @@ final class Settle {
         if (!"done".equals(result.get("status"))) {
             return result;
         }
-        return waitForDialogs(result, settleMs, new Callable<List<Map<String, Object>>>() {
+        result = waitForDialogs(result, settleMs, new Callable<List<Map<String, Object>>>() {
             @Override
             public List<Map<String, Object>> call() {
-                return WindowInfo.modalDialogs(before);
+                return WindowInfo.modalDialogs(beforeDialogs);
             }
         });
+        return addView(result, view, before, explicitView);
+    }
+
+    private static View viewMode(Map<String, String> p) {
+        String raw = p.get("view");
+        if (Config.isBlank(raw)) {
+            return View.CHANGES;
+        }
+        String v = raw.trim().toLowerCase(Locale.ROOT);
+        if ("changes".equals(v)) {
+            return View.CHANGES;
+        }
+        if ("full".equals(v)) {
+            return View.FULL;
+        }
+        if ("none".equals(v)) {
+            return View.NONE;
+        }
+        throw new SwingPilotException(400, Codes.INVALID_VALUE,
+                "view must be changes, full or none, not '" + raw + "'");
+    }
+
+    /** Compact text of all showing windows, read on the event dispatch thread. */
+    private static String snapshot() {
+        return Edt.query(new Callable<String>() {
+            @Override
+            public String call() {
+                return TextView.formatAll(VIEW_MAX_DEPTH, VIEW_LIMIT);
+            }
+        });
+    }
+
+    /**
+     * Adds the updated screen to a finished action. A read that fails after the action ran becomes a warning:
+     * an error would say {@code executed: false} about an action that happened.
+     */
+    private static Map<String, Object> addView(Map<String, Object> result, View view, String before,
+            boolean explicitView) {
+        if (view == View.NONE || !"done".equals(result.get("status"))) {
+            return result;
+        }
+        try {
+            String after = snapshot();
+            Map<String, Object> details = new LinkedHashMap<>();
+            if (view == View.FULL) {
+                if (after.isEmpty() && !explicitView) {
+                    return result;
+                }
+                details.put("view", after);
+            } else {
+                if (before == null || before.isEmpty() && after.isEmpty() && !explicitView) {
+                    return result;
+                }
+                details.put("view", ScreenDiff.diff(before, after));
+            }
+            return Edt.addDetails(result, details);
+        } catch (SwingPilotException e) {
+            if (!Edt.noAnswer(e)) {
+                throw e;
+            }
+            Map<String, Object> warning = new LinkedHashMap<>();
+            warning.put("warning", "The action was executed, but the updated screen could not be read afterwards ("
+                    + e.code + "). Do not repeat the action; check the state of the UI.");
+            return Edt.addDetails(result, warning);
+        }
     }
 
     /** Values marked sensitive in a request must not appear in an uncaught exception report later. */

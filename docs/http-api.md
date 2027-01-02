@@ -126,6 +126,12 @@ Every write operation accepts `settleMs` (0 to 10000, default 0): after a `done`
 for a modal dialog, adds it as `dialogs` and answers as soon as one is open. Dialog entries carry `defaultButton`, the button
 that ENTER and `window action=accept` press.
 
+Write operations also accept `view`: `changes` (default) compares the compact text view before and after the
+action (after `settleMs`) and returns `view` with `new`/`added`, `removed` and `changed` entries (changed entries
+have `before` and `after`; windows, dialogs and focus are included); `full` returns the complete compact text view
+as `view`; `none` omits it. Snapshots include up to 500 components and `maxDepth` 50. An invalid value answers
+`INVALID_VALUE` before the action runs. See [Actions](actions.md#updated-screen-in-the-answer-from-040).
+
 An action that opens a modal dialog that was not open before answers `status: pending` with an `actionId` as soon
 as the dialog is showing. An action that is still running in a listener without a dialog answers `status: pending`
 after `swingpilot.actionTimeoutMs`.

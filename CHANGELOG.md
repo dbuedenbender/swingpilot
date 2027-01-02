@@ -87,6 +87,14 @@
 
 ### New
 
+- Write actions now return the updated screen in the same answer. `view=changes` (the default) compares the
+  compact text view before and after the action and returns `new`, `removed` and `changed` entries in `view`
+  (`added` is an alias for `new`); components and windows are paired by `uid`, so new windows, dialogs and a
+  changed focus are included. `view=full` returns the complete compact text view and `view=none` leaves the view
+  out. The comparison runs after `settleMs`, so late updates are included, the snapshot is capped at 500
+  components, and a single changed field stays under 1 KB even on a screen with 400 components. `swing_batch`
+  returns only the last action's view. Every action tool schema documents `view`; the HTTP write operations and
+  direct action endpoints accept it too. See [Actions](docs/actions.md) and [HTTP API](docs/http-api.md).
 - `swing_get_view` and `GET /view` accept `format=text` for a compact indented screen description; JSON stays the
   default for scripts. The text outline shows each control's role, name, label, value, non-default state and
   `uid`, includes the first table rows with row count and columns, tab names, combo box entries and closed menus

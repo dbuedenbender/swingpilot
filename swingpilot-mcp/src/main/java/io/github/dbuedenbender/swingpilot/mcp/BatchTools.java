@@ -16,6 +16,8 @@
  */
 package io.github.dbuedenbender.swingpilot.mcp;
 
+import io.github.dbuedenbender.swingpilot.internal.Json;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +36,7 @@ final class BatchTools {
         List<?> calls = (List<?>) raw;
         StringBuilder log = new StringBuilder();
         int failed = 0;
+        Object lastView = null;
         for (int i = 0; i < calls.size(); i++) {
             Map<String, Object> call = Results.asMap(calls.get(i));
             String tool = Results.str(call.get("tool"));
@@ -56,6 +59,9 @@ final class BatchTools {
             boolean ok = !Boolean.TRUE.equals(result.get("isError"));
             if (!ok) {
                 failed++;
+            } else if (ToolCatalog.hasViewArgument(tool)) {
+                // Only the view of the last action is returned: intermediate screens are already past.
+                lastView = viewOf(result);
             }
             log.append(i + 1).append(' ').append(tool).append(": ").append(ok ? "ok" : "FAIL").append('\n');
             if (!ok) {
@@ -63,7 +69,53 @@ final class BatchTools {
             }
         }
         String summary = "Batch: " + calls.size() + " call(s), failed=" + failed + "\n" + log;
+        if (lastView != null) {
+            summary += renderView(lastView);
+        }
         return failed == 0 ? Results.text(summary) : Results.toolError(summary);
+    }
+
+    private static Object viewOf(Map<String, Object> result) {
+        try {
+            Object parsed = Json.parse(Results.textOf(result));
+            return parsed instanceof Map ? ((Map<?, ?>) parsed).get("view") : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static String renderView(Object view) {
+        if (view instanceof String) {
+            return "Screen view:\n" + view + (String.valueOf(view).endsWith("\n") ? "" : "\n");
+        }
+        if (!(view instanceof Map)) {
+            return "Screen view: " + view + "\n";
+        }
+        Map<?, ?> m = (Map<?, ?>) view;
+        StringBuilder out = new StringBuilder("Screen changes:\n");
+        appendLines(out, "+ ", m.containsKey("new") ? m.get("new") : m.get("added"));
+        appendLines(out, "- ", m.get("removed"));
+        Object changed = m.get("changed");
+        if (changed instanceof List) {
+            for (Object entry : (List<?>) changed) {
+                if (entry instanceof Map) {
+                    Map<?, ?> pair = (Map<?, ?>) entry;
+                    out.append("  ~ ").append(pair.get("before")).append(" -> ").append(pair.get("after")).append('\n');
+                } else {
+                    out.append("  ~ ").append(entry).append('\n');
+                }
+            }
+        }
+        return out.toString();
+    }
+
+    private static void appendLines(StringBuilder out, String marker, Object list) {
+        if (!(list instanceof List)) {
+            return;
+        }
+        for (Object line : (List<?>) list) {
+            out.append("  ").append(marker).append(line).append('\n');
+        }
     }
 
     static Map<String, Object> retryTool(Map<String, Object> a) throws Exception {

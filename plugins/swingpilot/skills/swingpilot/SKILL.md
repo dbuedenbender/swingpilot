@@ -49,7 +49,10 @@ Operator hints can be set with `SwingPilotServer.setNotes("...")` or `-Dswingpil
    `accessible=`, `title=` or `uid=`.
 4. Act with `swing_click`, `swing_set_text` (use `commit=enter|tab|focus` for validating bindings),
    `swing_type`, `swing_select`, `swing_set_checked`, `swing_table`, `swing_click_menu`, `swing_window` or
-   `swing_press_key`.
+   `swing_press_key`. From 0.4.0 the answer carries the updated screen as `view`: `changes` (default) lists
+   `new`/`removed`/`changed` entries, including new windows, dialogs and focus; `view=full` gives the full compact
+   view and `view=none` turns it off. Put `settleMs` on the action to include late updates; `swing_batch` returns
+   only the last action's view.
 5. Verify with `swing_wait_for`, `swing_assert`, `swing_get_node`, `swing_screenshot` or `swing_screenshot_diff`.
 
 Start read-only (`-Dswingpilot.readonly=true`) when exploring an unfamiliar or production-like app. `swing_health`

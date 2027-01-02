@@ -48,3 +48,9 @@ release; builds from `main` report `0.4.0-SNAPSHOT`.
 From 0.4.0, action tools accept `waitMs` (default 2000, max 10000; `0` fails at once) and wait until the target exists, is
 visible and enabled and no modal dialog or visible glass pane blocks it. On timeout the action does not run and the
 error gives the reason (`details.executed=false`), naming a blocking dialog by its title or name.
+
+From 0.4.0, action tools accept `view`: `changes` (default) compares the compact text view before and after the
+action and returns `view` with `new`/`added`, `removed` and `changed` entries (`before`/`after`); new windows,
+dialogs and a changed focus are included, and the comparison runs after `settleMs` so late updates are not lost.
+`view=full` returns the complete compact text view as `view`, `view=none` omits it. `swing_batch` returns only the
+last action's view. One changed field stays under 1 KB even on a screen with 400 components.
