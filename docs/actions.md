@@ -1,5 +1,8 @@
 # Actions, dialogs and tables
 
+The version numbers here name 0.3.0, the latest release. What needs the unreleased 0.4.0 is marked *from 0.4.0*:
+the wait before an action runs, `mode=user` mouse input, drag and drop, opening screens and uncaught exceptions.
+
 Actions go through the components' own API (`doClick`, `setSelectedIndex`, the table's cell editor), so the
 application's listeners and validation run as for a user. Key and mouse events are sent to the component
 directly and work while the window is in the background. Only the robot tools move the real mouse.
@@ -39,7 +42,7 @@ action fails with `NODE_COVERED` without firing anything; the error names the co
 name and text. A target outside the visible area of a scroll pane is scrolled into view first, and the point is
 checked and used at its new position. A target that cannot be brought into the window fails with `NODE_OFFSCREEN`.
 
-## Dragging
+## Dragging (from 0.4.0)
 
 `swing_drag` (operation `drag`) drags inside the JVM without moving the user's mouse. It dispatches enter, move,
 press, several drag steps (`steps`, default 10) and release to the window at the source and target points, so AWT
@@ -141,7 +144,7 @@ do not repeat it.
 `swing_action_status` reports `RUNNING`, `DONE` or `FAILED` for the last 100 actions that answered `pending`. It
 leaves out entered text and the original error message, because both can contain passwords.
 
-## Opening screens
+## Opening screens (from 0.4.0)
 
 `swing_open_screen` (operation `openScreen`, direct endpoint `POST /screen/open`) opens a window or a Swing panel
 directly, without going through a menu. Give either `bean` (the name of a Spring bean that is a `java.awt.Window`
@@ -161,7 +164,7 @@ Opening a screen is a write operation: read-only mode rejects it with `READ_ONLY
 `class=` pattern in `swingpilot.deny` fails with `NODE_DENIED` before the bean or class is created or its static
 initialiser runs. Opened and rejected screens are recorded in the audit log.
 
-## Uncaught application exceptions
+## Uncaught application exceptions (from 0.4.0)
 
 While the endpoint runs it wraps the JVM's default uncaught exception handler and passes every exception on to the
 previous handler, so the application's own error handling works as before. The original handler is restored when the

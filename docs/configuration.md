@@ -1,5 +1,8 @@
 # Configuration
 
+The version numbers here name 0.3.0, the latest release. What needs the unreleased 0.4.0 is marked *from 0.4.0*;
+builds from `main` report `0.4.0-SNAPSHOT`.
+
 Endpoint (system property or environment variable):
 
 | Property | Environment | Meaning |
@@ -9,8 +12,8 @@ Endpoint (system property or environment variable):
 | `swingpilot.tokenDir` | `SWINGPILOT_TOKEN_DIR` | Directory of the token and process registry files |
 | `swingpilot.readonly` | `SWINGPILOT_READONLY` | `true` rejects every POST |
 | `swingpilot.dangerous` | `SWINGPILOT_DANGEROUS` | `true` enables dangerous operations (closing windows, file tools and `swing_drag` file drops outside the working directory); default `false` |
-| `swingpilot.hotreload` | `SWINGPILOT_HOTRELOAD` | Separate permission for hot reload of compiled classes; default `false`, and always rejected in read-only mode |
-| `swingpilot.hotreloadFolders` | `SWINGPILOT_HOTRELOAD_FOLDERS` | Comma or path-separator separated class folders from which hot reload may load classes; empty rejects every class |
+| `swingpilot.hotreload` | `SWINGPILOT_HOTRELOAD` | *From 0.4.0:* separate permission for hot reload of compiled classes; default `false`, and always rejected in read-only mode |
+| `swingpilot.hotreloadFolders` | `SWINGPILOT_HOTRELOAD_FOLDERS` | *From 0.4.0:* comma or path-separator separated class folders from which hot reload may load classes; empty rejects every class |
 | `swingpilot.auditFile` | `SWINGPILOT_AUDIT_FILE` | Optional JSONL audit log for write requests; blank disables it |
 | `swingpilot.notes` | | Notes for the agent, returned by `/health` |
 | `swingpilot.deny` | `SWINGPILOT_DENY` | Comma-separated selectors of components that must not be driven, or `bean=`/`class=` screen patterns |
@@ -36,7 +39,7 @@ An agent argument wins over the system property, which wins over the environment
 exception: `true` from any of them wins. At the start the endpoint prints the effective switches to stderr, and
 `swing_health` reports them.
 
-When the Maven plugin starts the application, `swingpilot:run` uses `readonly=true` unless `<readonly>false</readonly>`
+*From 0.4.0*, when the Maven plugin starts the application, `swingpilot:run` uses `readonly=true` unless `<readonly>false</readonly>`
 or `-Dswingpilot.readonly=false` is set. The plugin parameters `readonly`, `deny`, `strictSelectors`, `hotreload`,
 `hotreloadFolders` and `auditFile` map to the same properties and environment names above; deny, audit and class
 folder settings are passed to the application JVM before the application starts, so they are active before the
@@ -44,7 +47,7 @@ first action. The plugin rejects invalid values before starting the application,
 `swingpilot:replay` requires an explicit `readonly=false` to allow actions.
 See [Maven plugin](maven-plugin.md#safe-defaults-and-project-rules).
 
-## Hot reload permission
+## Hot reload permission (from 0.4.0)
 
 Hot reload loads compiled classes into the running application. It has its own switch, separate from
 `dangerous`: `swingpilot.hotreload` (environment `SWINGPILOT_HOTRELOAD`, agent argument `hotreload`, config or
@@ -74,7 +77,7 @@ the class names and, when rejected, the error code. Enabling hot reload allows c
 to run inside the application JVM; see [SECURITY.md](../SECURITY.md) for the risk and keep it off outside
 development.
 
-### Changed class detection
+### Changed class detection (from 0.4.0)
 
 When hot reload is enabled, the agent records the class files loaded by the application in a background daemon
 thread at startup. The JDK bootstrap classes and SwingPilot's own classes are skipped. For classes loaded after
@@ -97,7 +100,7 @@ class is reported as:
 Each result also carries a readable `message` for the agent. Applied classes update the recorded state, so the
 same class is not reported as changed again until it is rebuilt.
 
-### Applying changed classes
+### Applying changed classes (from 0.4.0)
 
 `swing_hot_reload` (`hotReload` write operation, `POST /exec?op=hotReload&classes=com.example.First,com.example.Second`)
 applies compiled classes from the configured class folders to the running application without a restart. The
@@ -130,7 +133,7 @@ The contract tests exercise the full path on Java 7, 8 and 21: a changed button 
 entered field values and the open window are kept, a structural change is rejected without changing the class,
 and a mixed batch with a valid method change and a structural change applies neither.
 
-### Structural changes on JetBrains Runtime
+### Structural changes on JetBrains Runtime (from 0.4.0)
 
 JetBrains Runtime (JBR) can apply structural changes when it is started with
 `-XX:+AllowEnhancedClassRedefinition`. SwingPilot detects this from the running JVM (`java.vendor` contains
@@ -163,7 +166,7 @@ Remaining limits:
   unchanged. See [Compatibility](compatibility.md#hot-reload-on-jetbrains-runtime) for the tested runtime and how
   to repeat the CI check.
 
-### Rebuilding affected screens
+### Rebuilding affected screens (from 0.4.0)
 
 Redefining a class changes its code, but a screen that was already built keeps its old layout until it is
 created again. `swing_hot_reload` therefore rebuilds affected open screens after applying the changed classes.
@@ -194,7 +197,7 @@ static registry, a parent container or a Spring bean) may be registered twice. U
 deliberately for such screens; if only a listener, painting or business logic changed, the default
 `automatic` mode does not rebuild them and the duplication cannot happen.
 
-### Restart and return with a return plan
+### Restart and return with a return plan (from 0.4.0)
 
 When `swing_hot_reload` rejects a structural change (on a standard JVM, or when the JVM refuses the structural
 redefinition), the answer offers a restart. SwingPilot only restarts an
@@ -238,7 +241,7 @@ screen (showing windows and visible components) together with the failed step. P
 application is stopped. The answer carries `restarted`, `oldPid`, the new `pid` and `port`, `returnPlan`, the
 replay result and, on failure, `currentScreen`.
 
-## Spring context discovery
+## Spring context discovery (from 0.4.0)
 
 Tested against Spring 3.2, 4.3, 5.3 and 6.2; see [Compatibility](compatibility.md#spring).
 
@@ -262,7 +265,7 @@ When the agent runs without `-javaagent` on Java 9+, inspecting registered shutd
 `--add-opens java.base/java.lang=ALL-UNNAMED` (the agent opens it itself when loaded as an agent or attached).
 The other sources work without it.
 
-### Spring beans
+### Spring beans (from 0.4.0)
 
 The read operation `springBeans` (`GET /exec?op=springBeans`) and the endpoint `GET /spring/beans` list the bean
 definitions of the chosen Spring context, or the MCP tool `swing_spring_beans` does the same. Parameters are
@@ -283,7 +286,7 @@ property values or bean attributes, so listing the beans creates no new bean ins
 property values cannot appear in the answer. Without Spring or a context the answer is clear and has no error,
 as for `springContext`.
 
-### Opening screens
+### Opening screens (from 0.4.0)
 
 The write operation `openScreen` (`POST /exec?op=openScreen`), the direct endpoint `POST /screen/open` and the MCP
 tool `swing_open_screen` open a window (`java.awt.Window`) or a Swing panel (`javax.swing.JComponent`) directly.
@@ -304,7 +307,7 @@ read-only mode rejects it with `READ_ONLY`; a screen denied by a `bean=` or `cla
 `NODE_DENIED` before the bean or class is created or initialised, so no code of a denied class runs. Opened and
 rejected screens are written to the audit log. See [Opening screens](actions.md#opening-screens).
 
-## Process registry
+## Process registry (from 0.4.0)
 
 Every running endpoint writes one registry file per process ID, `<pid>.json`, next to the token files
 (`%LOCALAPPDATA%\SwingPilot\ports` on Windows, `~/.swingpilot/ports` elsewhere). It contains the process ID,
@@ -335,7 +338,7 @@ rejects the whole drag with `NODE_DENIED` before any handler or event runs. This
 and `typed` options of `swing_set_text` send. `ref=` and `uid=` name a position or a component of the current run
 and are rejected, as are patterns without a value; an invalid pattern keeps the endpoint from starting.
 
-The list also restricts `swing_open_screen`. `bean=<bean name>` denies a Spring bean by its bean name, and
+From 0.4.0, the list also restricts `swing_open_screen`. `bean=<bean name>` denies a Spring bean by its bean name, and
 `class=<class name>` denies a screen class (by fully qualified name, simple name or nested class simple name, for
 example `class=com.example.CustomerFrame`). Both are checked on the name alone before the screen is created or its
 class is initialised, so a denied class does not run its static initialiser and a denied screen cannot be opened by
@@ -356,7 +359,7 @@ with the stable code. Screen opens also write a `screen` line with outcome `open
 with outcome `applied`, `unchanged` or `rejected`, the class names and the error code when rejected. Tokens, request bodies,
 text field contents, the data transferred by a drag, dropped file lists and drop contents are never written.
 
-## Attaching
+## Attaching (from 0.4.0)
 
 `swing_connect_app` passes the MCP server's settings to the attached agent in an owner-only temporary config
 file. If the MCP server runs on a JRE without the Attach API, it starts the attach helper on an installed JDK
@@ -369,7 +372,7 @@ read-only by default (`readonly=true`); a developer can allow actions with
 (`SWINGPILOT_AUDIT_FILE`) are forwarded; hot reload is omitted unless the operator sets it and a tool call cannot
 change or lift any of them. An existing agent is connected directly without reloading or changing its settings.
 
-## Launch and stop
+## Launch and stop (from 0.4.0)
 
 `swing_launch_app` runs `command` in `workingDir` (default: current directory), optionally selecting a JDK with
 `javaVersion` (a Java home, a java executable or a version number such as `17`, resolved through

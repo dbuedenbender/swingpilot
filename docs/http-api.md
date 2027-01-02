@@ -1,5 +1,8 @@
 # HTTP API
 
+The version numbers here name 0.3.0, the latest release. Spring context and bean discovery, `openScreen`,
+`hotReload`, `drag`, `springBeans` and the wait/`mode=user` behaviour are *from 0.4.0*, the unreleased next release.
+
 The agent endpoint listens on `127.0.0.1` only. Every request needs the `Host` header of this endpoint and no
 `Origin`, and every request needs `X-SwingPilot-Token`. Only with `token=none` the token check is off; POSTs
 then need `X-SwingPilot-Client: swingpilot-mcp`.
@@ -16,12 +19,12 @@ then need `X-SwingPilot-Client: swingpilot-mcp`.
 | `/matches` | `selector`, `within`, `limit` | All selector matches |
 | `/operations` | – | `{"read":[...],"write":[...]}` from the operation registry |
 | `/screenshot` | `window`, `selector`, `within`, `nth`, `x`, `y`, `width`, `height`, `mode` | PNG |
-| `/spring` | `maxDepth`, `maxObjects` | Spring context discovery result (`found`, `springPresent`, `count`, `chosen`, `contexts`, `message`, `scannedObjects`, `truncated`); also available as read operation `/exec?op=springContext` |
-| `/spring/beans` | `filter`, `limit`, `includeSpring`, `maxDepth`, `maxObjects` | Spring bean definitions (`found`, `springPresent`, `readable`, `message`, `context`, `total`, `matched`, `returned`, `truncated`, `springBeansHidden`, `windows`, `panels`, `beans`); also available as read operation `/exec?op=springBeans` |
+| `/spring` | `maxDepth`, `maxObjects` | *From 0.4.0:* Spring context discovery result (`found`, `springPresent`, `count`, `chosen`, `contexts`, `message`, `scannedObjects`, `truncated`); also available as read operation `/exec?op=springContext` |
+| `/spring/beans` | `filter`, `limit`, `includeSpring`, `maxDepth`, `maxObjects` | *From 0.4.0:* Spring bean definitions (`found`, `springPresent`, `readable`, `message`, `context`, `total`, `matched`, `returned`, `truncated`, `springBeansHidden`, `windows`, `panels`, `beans`); also available as read operation `/exec?op=springBeans` |
 
 `/exec` with a READ operation also accepts GET; this is what read-only mode uses.
 
-`springContext` finds `org.springframework.context.ApplicationContext` instances by reflection only, with no
+From 0.4.0, `springContext` finds `org.springframework.context.ApplicationContext` instances by reflection only, with no
 Spring dependency, in static fields of application classes, registered shutdown hooks and objects reachable from
 visible windows. `maxDepth` defaults to 8 (maximum 32) and `maxObjects` to 5000 (maximum 100000); `truncated` is
 true when the limit stopped the search. The answer has no error when Spring or a context is missing:

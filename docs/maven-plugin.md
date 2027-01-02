@@ -3,6 +3,10 @@
 `swingpilot-maven-plugin` connects Maven projects to SwingPilot. It is compiled for Java 8 and runs inside Maven
 on Java 8, 11 and 21. It provides the `help`, `run`, `replay`, `setup` and `uninstall` goals.
 
+The plugin is new in 0.4.0 and 0.4.0 is not yet published to Maven Central. The examples below name version
+`0.4.0`; until 0.4.0 is released, build the plugin from source on `main` (`0.4.0-SNAPSHOT`) with
+`./mvnw -B -pl swingpilot-maven-plugin -am install`, or use a version from a local build.
+
 ## Add the plugin
 
 Add one plugin entry to the project POM (the goal prefix is `swingpilot`):
@@ -13,7 +17,7 @@ Add one plugin entry to the project POM (the goal prefix is `swingpilot`):
     <plugin>
       <groupId>io.github.dbuedenbender</groupId>
       <artifactId>swingpilot-maven-plugin</artifactId>
-      <version>0.3.0</version>
+      <version>0.4.0</version>
     </plugin>
   </plugins>
 </build>
@@ -71,7 +75,7 @@ mvn swingpilot:run -Dswingpilot.javaHome=C:\jdk7
 <plugin>
   <groupId>io.github.dbuedenbender</groupId>
   <artifactId>swingpilot-maven-plugin</artifactId>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
   <configuration>
     <javaHome>C:\jdk7</javaHome>
   </configuration>
@@ -180,7 +184,7 @@ Put the rules in the POM so they apply to the whole team and every start:
 <plugin>
   <groupId>io.github.dbuedenbender</groupId>
   <artifactId>swingpilot-maven-plugin</artifactId>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
   <configuration>
     <readonly>false</readonly>
     <strictSelectors>true</strictSelectors>
@@ -226,7 +230,7 @@ or `verify`:
 <plugin>
   <groupId>io.github.dbuedenbender</groupId>
   <artifactId>swingpilot-maven-plugin</artifactId>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
   <executions>
     <execution>
       <id>swingpilot-replay</id>

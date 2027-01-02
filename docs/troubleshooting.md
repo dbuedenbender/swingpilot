@@ -1,5 +1,9 @@
 # Troubleshooting
 
+The version numbers here name 0.3.0, the latest release. Attaching, launching and stopping apps, hot reload,
+Spring support, drag and drop, the wait-before-action check and `mode=user` are *from 0.4.0*, the unreleased next
+release.
+
 ## The endpoint does not start
 
 - `swingpilot.port` / `SWINGPILOT_PORT` must be set; without it the endpoint stays off.
@@ -10,7 +14,7 @@
 - A token that contains a comma cannot be an agent argument; use `-Dswingpilot.token` or `SWINGPILOT_TOKEN`.
 - A port can only be used once. Use `port=0` to let the JVM pick one in tests, or a free port.
 
-## `swing_connect_app` fails
+## `swing_connect_app` fails (from 0.4.0)
 
 Attach errors carry a stable code in the message and structured result:
 
