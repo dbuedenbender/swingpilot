@@ -39,6 +39,13 @@ matches name or type case-insensitively, `limit` defaults to 200 (maximum 2000),
 `org.springframework.` beans are hidden unless `includeSpring=true`. `matched` counts matches before the limit and
 `truncated` says whether the limit cut the list. See [Spring beans](configuration.md#spring-beans).
 
+`openScreen` (write operation) opens a window or panel from a Spring bean (`bean`) or a class with a constructor
+without parameters (`className`, without Spring). A panel is shown in a new frame, an already open screen is
+brought to the front, and an unsuitable class or bean fails with `UNSUPPORTED_NODE` without opening an empty
+window. It returns `status`, `created`/`reused`, `source`, `bean`/`className`, `window` (with `uid`) and the
+window `uid` at the top level. The direct endpoint is `POST /screen/open`; see
+[Opening screens](actions.md#opening-screens).
+
 ## Actions
 
 Direct endpoints are aliases of `/exec`. They exist for clients that do not want to build an operation `op`:
@@ -52,7 +59,12 @@ Direct endpoints are aliases of `/exec`. They exist for clients that do not want
 /exec?op=tableClick&selector=ordersTable&row=Code%3DSP01&column=Recipe&clicks=2
 /exec?op=tableLookup&selector=ordersTable&row=3&column=Recipe
 /exec?op=window&action=accept
+/exec?op=openScreen&bean=customerFrame
+/exec?op=openScreen&className=example.CustomerPanel
 ```
+
+`POST /screen/open` is the direct alias of the `openScreen` write operation; both need POST and are rejected in
+read-only mode with `READ_ONLY`.
 
 Table operations take `row` as an index or as `Column=Value[;Column=Value]`, matched against the rendered text
 of the loaded rows. `tableRows` accepts `where` (answer: `matches`, the matching row indices) and `cells=true`

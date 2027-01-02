@@ -97,6 +97,7 @@ public final class SwingPilotServer {
         ACTION_ROUTES.put("/menu", "menu");
         ACTION_ROUTES.put("/robotClick", "robotClick");
         ACTION_ROUTES.put("/robotDrag", "robotDrag");
+        ACTION_ROUTES.put("/screen/open", "openScreen");
     }
 
     private final HttpServer server;

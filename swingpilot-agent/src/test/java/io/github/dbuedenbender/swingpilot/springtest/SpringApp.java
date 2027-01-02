@@ -16,6 +16,8 @@
 package io.github.dbuedenbender.swingpilot.springtest;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.EventQueue;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import javax.swing.JButton;
@@ -50,6 +52,10 @@ public final class SpringApp {
         contextB = null;
         root = null;
         LazyService.created = 0;
+        ScreenPanel.created = 0;
+        ScreenPanel.createdOnEdt = false;
+        ScreenFrame.created = 0;
+        ScreenFrame.createdOnEdt = false;
     }
 
     public static final class Node {
@@ -135,6 +141,45 @@ public final class SpringApp {
     }
 
     public static final class CustomerService {
+    }
+
+    /** A panel opened through swing_open_screen in tests; records the thread and the instance count. */
+    public static final class ScreenPanel extends JPanel {
+        private static final long serialVersionUID = 1L;
+        public static int created;
+        public static boolean createdOnEdt;
+
+        public ScreenPanel() {
+            created++;
+            createdOnEdt = EventQueue.isDispatchThread();
+            setName("openedScreenPanel");
+            add(new JButton("Opened"));
+            setPreferredSize(new Dimension(240, 140));
+        }
+    }
+
+    /** A window opened through swing_open_screen in tests. */
+    public static final class ScreenFrame extends JFrame {
+        private static final long serialVersionUID = 1L;
+        public static int created;
+        public static boolean createdOnEdt;
+
+        public ScreenFrame() {
+            super("Opened Screen");
+            created++;
+            createdOnEdt = EventQueue.isDispatchThread();
+            setName("openedScreenFrame");
+            setSize(240, 140);
+        }
+    }
+
+    /** A panel whose only constructor needs parameters, for the clear constructor error. */
+    public static final class ParamPanel extends JPanel {
+        private static final long serialVersionUID = 1L;
+
+        public ParamPanel(String title, int count) {
+            setName("paramPanel");
+        }
     }
 
     public static final class LazyService {

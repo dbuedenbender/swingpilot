@@ -141,6 +141,24 @@ do not repeat it.
 `swing_action_status` reports `RUNNING`, `DONE` or `FAILED` for the last 100 actions that answered `pending`. It
 leaves out entered text and the original error message, because both can contain passwords.
 
+## Opening screens
+
+`swing_open_screen` (operation `openScreen`, direct endpoint `POST /screen/open`) opens a window or a Swing panel
+directly, without going through a menu. Give either `bean` (the name of a Spring bean that is a `java.awt.Window`
+or `javax.swing.JComponent`, found through the same reflective context discovery as `swing_spring_beans`) or
+`className` (the fully qualified name of a class with a constructor without parameters, for applications without
+Spring). A panel is placed in a new frame that is disposed when closed. The bean or class is constructed and
+shown on the event dispatch thread. If the screen is already open, it is brought to the front instead of being
+created twice.
+
+An unsuitable class or bean (not a window or panel, abstract, or a Spring bean that is not a screen) fails with
+`UNSUPPORTED_NODE` and creates no empty window. A class whose constructors need parameters fails with
+`UNSUPPORTED_NODE` and lists the constructor parameter types (and names from `@ConstructorProperties`, when
+present); use `bean` for a Spring-managed screen that has dependencies. A missing class or bean is
+`NODE_NOT_FOUND`. The answer carries `status: done`, `created`/`reused`, `source` (`spring` or `class`), `bean` or
+`className`, the `window` entry with index, type, `uid`, title and bounds, and the window `uid` at the top level.
+Opening a screen is a write operation: read-only mode rejects it with `READ_ONLY`.
+
 ## Uncaught application exceptions
 
 While the endpoint runs it wraps the JVM's default uncaught exception handler and passes every exception on to the

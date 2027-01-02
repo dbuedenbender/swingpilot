@@ -75,7 +75,10 @@ a clear message and no error. `swing_spring_beans` (standard) lists the Spring c
 scope through `GET /spring/beans` (or `springBeans`), keeping Swing windows and panels separate and marking currently
 showing screens `open`; it supports `filter`, `limit` (default 200, max 2000) and `includeSpring` (Spring's own
 beans are hidden by default), reads bean definitions only so it creates no lazy beans and never returns property
-values. `swing_click` and
+values. `swing_open_screen` (standard; `openScreen`, `POST /screen/open`) opens a window or panel on the event
+thread from a Spring bean (`bean`) or a class with a constructor without parameters (`className`), puts a panel
+in a new frame, brings an already open screen to the front, names constructor parameters in errors, rejects
+unsuitable classes without an empty window, and returns the window with its `uid`. `swing_click` and
 `swing_hover` accept `mode=user` to dispatch mouse events through the window so AWT picks the receiver like a real mouse;
 they move the focus first so `InputVerifier`s and focus listeners run before the action (a refused focus change is
 `FOCUS_REJECTED` and names the field keeping the focus), reject covered targets (`NODE_COVERED`), scroll targets

@@ -83,6 +83,25 @@ property values or bean attributes, so listing the beans creates no new bean ins
 property values cannot appear in the answer. Without Spring or a context the answer is clear and has no error,
 as for `springContext`.
 
+### Opening screens
+
+The write operation `openScreen` (`POST /exec?op=openScreen`), the direct endpoint `POST /screen/open` and the MCP
+tool `swing_open_screen` open a window (`java.awt.Window`) or a Swing panel (`javax.swing.JComponent`) directly.
+With Spring, pass `bean=<bean name>`; the chosen context is found with the same reflective discovery and
+`maxDepth`/`maxObjects` limits as `springContext`. An existing singleton instance or an already open screen is
+reused and brought to the front instead of being created twice; only when no screen instance exists is `getBean`
+called (with reflection, still without a Spring dependency). Without Spring, or for a screen class the
+application constructs itself, pass `className=<fully qualified class name>`; the class is loaded by the
+application class loader, checked before it is initialised, and instantiated through a constructor without
+parameters.
+
+Panels are shown in a new frame (titled with the bean name or simple class name, disposed on close). Construction
+and showing run on the event dispatch thread. Unsuitable classes and beans fail before anything is shown with
+`UNSUPPORTED_NODE` and no empty window; a class without a constructor without parameters names the parameter
+types of its constructors in the error. The answer reports `created`/`reused`, `source`, `bean`/`className`, the
+window description with its `uid`, and the top-level window `uid`. Opening a screen is a write operation, so
+read-only mode rejects it with `READ_ONLY`. See [Opening screens](actions.md#opening-screens).
+
 ## Process registry
 
 Every running endpoint writes one registry file per process ID, `<pid>.json`, next to the token files
