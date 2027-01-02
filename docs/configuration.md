@@ -18,19 +18,23 @@ Endpoint (system property or environment variable):
 | `swingpilot.notes` | | Notes for the agent, returned by `/health` |
 | `swingpilot.deny` | `SWINGPILOT_DENY` | Comma-separated selectors of components that must not be driven, or `bean=`/`class=` screen patterns |
 | `swingpilot.strictSelectors` | `SWINGPILOT_STRICT` | `true` rejects actions whose selector matches several components |
+| `swingpilot.clickMode` | `SWINGPILOT_CLICK_MODE` | Default click mode when a call gives no `mode`: `user` (default, window point like a real mouse), or `fire`/`mouse` for the old defaults |
+| `swingpilot.hoverMode` | `SWINGPILOT_HOVER_MODE` | Default hover mode when a call gives no `mode`: `user` (default, window point) or `mouse` (synthetic, old default) |
 | `swingpilot.actionTimeoutMs` | `SWINGPILOT_ACTION_TIMEOUT_MS` | How long a listener may take before an action answers `pending` (a new modal dialog is reported as soon as it opens), or before `EDT_TIMEOUT` when it has not started (default 2000, 100–60000) |
 
 `readonly`, `dangerous`, `strictSelectors` and `hotreload` accept only `true` and `false` (in any case). Any other
 value, for example `yes`, keeps the endpoint off and is reported on stderr; the application itself runs on.
+`clickMode` accepts `user`, `fire` or `mouse`, and `hoverMode` accepts `user` or `mouse`; any other value keeps the
+endpoint off the same way.
 
 The Java agent takes the same switches as arguments, separated by commas:
 `-javaagent:swingpilot-agent.jar=port=8766,readonly=true`. Valid arguments are `port`, `token`, `readonly`,
-`dangerous`, `strictSelectors`, `hotreload`, `hotreloadFolders` and `config`. An unknown or repeated argument also
+`dangerous`, `strictSelectors`, `clickMode`, `hoverMode`, `hotreload`, `hotreloadFolders` and `config`. An unknown or repeated argument also
 keeps the endpoint off. `deny`, `notes` and multiple `hotreloadFolders` may contain commas and are therefore set
 with `-Dswingpilot.deny=...`, `-Dswingpilot.notes=...`, `-Dswingpilot.hotreloadFolders=...` or a `config` file.
 
 `config=<path>` names a small owner-only JSON object with the attach settings `readonly`, `dangerous`,
-`strictSelectors`, `hotreload`, `hotreloadFolders`, `deny`, `notes` and `auditFile` (strings or booleans). The
+`strictSelectors`, `clickMode`, `hoverMode`, `hotreload`, `hotreloadFolders`, `deny`, `notes` and `auditFile` (strings or booleans). The
 agent reads it during start and deletes it immediately, also when a setting is invalid; an invalid file or setting
 keeps the endpoint off. `swing_connect_app` writes this file for attaching, so values with commas (deny lists,
 notes, class folders) arrive intact.
@@ -366,7 +370,8 @@ file. If the MCP server runs on a JRE without the Attach API, it starts the atta
 found through `JAVA_HOME`, `JAVA_HOME_<version>_X64`, `JDK<version>_HOME` or common JDK folders. Attaching is
 read-only by default (`readonly=true`); a developer can allow actions with
 `SWINGPILOT_READONLY=false` or `SWINGPILOT_DANGEROUS=true`. The same settings `swingpilot.readonly`,
-`swingpilot.dangerous`, `swingpilot.strictSelectors` (`SWINGPILOT_STRICT`), `swingpilot.hotreload`
+`swingpilot.dangerous`, `swingpilot.strictSelectors` (`SWINGPILOT_STRICT`), `swingpilot.clickMode`
+(`SWINGPILOT_CLICK_MODE`), `swingpilot.hoverMode` (`SWINGPILOT_HOVER_MODE`), `swingpilot.hotreload`
 (`SWINGPILOT_HOTRELOAD`), `swingpilot.hotreloadFolders` (`SWINGPILOT_HOTRELOAD_FOLDERS`), `swingpilot.deny`
 (`SWINGPILOT_DENY`), `swingpilot.notes` (`SWINGPILOT_NOTES`) and `swingpilot.auditFile`
 (`SWINGPILOT_AUDIT_FILE`) are forwarded; hot reload is omitted unless the operator sets it and a tool call cannot
@@ -392,7 +397,9 @@ running them) and can be disabled with `SWINGPILOT_PROCESS_TOOLS=false` or hidde
 `SWINGPILOT_URL` (default `http://127.0.0.1:8766`, unless exactly one live application is registered and no
 URL was set), `SWINGPILOT_TOKEN`,
 `SWINGPILOT_TOOLS` (`core`, `standard` or `all`, default `standard`), `SWINGPILOT_DANGEROUS` (default
-`false`) and `SWINGPILOT_EXEC` (default `false`, enables `swing_exec`). The launchers read `SWINGPILOT_JAVA`
+`false`), `SWINGPILOT_EXEC` (default `false`, enables `swing_exec`), `SWINGPILOT_CLICK_MODE` (default `user`;
+`fire` or `mouse` restores the old defaults) and `SWINGPILOT_HOVER_MODE` (default `user`; `mouse` restores the old
+default). The launchers read `SWINGPILOT_JAVA`
 (Java 11+ executable, default `java`); the SSH wrappers also read `SWINGPILOT_JAR` and `SWINGPILOT_WORKDIR`.
 
 SwingPilot uses its own names and port 8766, so FxPilot (8765) and SwingPilot can run side by side in one agent.

@@ -90,9 +90,11 @@ try {
     )
     if ($java8) {
         $hotReloadArgs += "-Dcontract.hotReloadUrl8=http://127.0.0.1:$Java8Port", "-Dcontract.hotReloadFolder8=$hotReload8"
+        $hotReloadArgs += "-Dcontract.java8Url=http://127.0.0.1:$Java8Port"
     }
     if ($java21) {
         $hotReloadArgs += "-Dcontract.hotReloadUrl21=http://127.0.0.1:$Java21Port", "-Dcontract.hotReloadFolder21=$hotReload21"
+        $hotReloadArgs += "-Dcontract.java21Url=http://127.0.0.1:$Java21Port"
     }
     & $mvnw -B -pl contract-tests -am verify "-Dtest=*ContractTest" "-Dsurefire.failIfNoSpecifiedTests=false" `
         "-Dcontract.skip=false" `

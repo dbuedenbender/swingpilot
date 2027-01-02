@@ -185,8 +185,8 @@ public final class SwingPilotServer {
     }
 
     /**
-     * {@code agentArgs} may hold readonly, dangerous, strictSelectors, hotreload, hotreloadFolders, deny, notes
-     * and auditFile; they apply to this start only.
+     * {@code agentArgs} may hold readonly, dangerous, strictSelectors, clickMode, hoverMode, hotreload,
+     * hotreloadFolders, deny, notes and auditFile; they apply to this start only.
      */
     static synchronized void start(int port, String token, Map<String, String> agentArgs) {
         if (instance != null) {
@@ -201,6 +201,10 @@ public final class SwingPilotServer {
             boolean readOnly = Config.flag(agentArgs, "readonly", "SWINGPILOT_READONLY", true);
             boolean dangerous = Config.flag(agentArgs, "dangerous", "SWINGPILOT_DANGEROUS", false);
             boolean strict = Config.strictSelectors(agentArgs);
+            String clickMode = Config.mode(agentArgs, "clickMode", "SWINGPILOT_CLICK_MODE", "user",
+                    "user", "fire", "mouse");
+            String hoverMode = Config.mode(agentArgs, "hoverMode", "SWINGPILOT_HOVER_MODE", "user",
+                    "user", "mouse");
             boolean hotReload = Config.flag(agentArgs, "hotreload", "SWINGPILOT_HOTRELOAD", false);
             String hotReloadFoldersRaw = agentArgs.containsKey("hotreloadFolders")
                     ? agentArgs.get("hotreloadFolders")
@@ -222,6 +226,7 @@ public final class SwingPilotServer {
             Policy.setStrictSelectors(strict);
             Policy.setReadOnly(readOnly);
             Policy.setHotReloadAllowed(hotReload);
+            InputOps.setDefaultModes(clickMode, hoverMode);
             HotReload.setClassFolders(hotReloadFolders);
             if (HotReload.enabled()) {
                 ClassSnapshots.startBackgroundSnapshot(JdkAccess.instrumentation());
@@ -257,7 +262,8 @@ public final class SwingPilotServer {
                     + strict + " token=" + instance.tokenRequired() + " denyPatterns=" + deny.size()
                     + " hotreload=" + HotReload.enabled() + " hotreloadFolders="
                     + HotReload.classFolders().size() + " structuralChanges="
-                    + HotReload.structuralChangesSupported());
+                    + HotReload.structuralChangesSupported() + " clickMode=" + clickMode
+                    + " hoverMode=" + hoverMode);
             System.err.println("[swingpilot] listening on http://127.0.0.1:" + bound);
         } catch (IOException | IllegalArgumentException e) {
             if (instance != null) {
@@ -269,6 +275,7 @@ public final class SwingPilotServer {
             Policy.setStrictSelectors(null);
             Policy.setHotReloadAllowed(false);
             Policy.setReadOnly(true);
+            InputOps.resetDefaultModes();
             HotReload.clear();
             System.err.println("[swingpilot] could not start on port " + port + ": "
                     + (e instanceof IllegalArgumentException ? e.getMessage() : e.toString()));
@@ -340,6 +347,7 @@ public final class SwingPilotServer {
             Policy.setStrictSelectors(null);
             Policy.setReadOnly(true);
             Policy.setHotReloadAllowed(false);
+            InputOps.resetDefaultModes();
             HotReload.clear();
             PendingActions.clear();
         }
@@ -629,6 +637,8 @@ public final class SwingPilotServer {
         m.put("hotreloadFolders", hotReloadFolders);
         m.put("structuralChanges", HotReload.structuralChangesSupported());
         m.put("strictSelectors", Edt.strictSelectors());
+        m.put("clickMode", InputOps.defaultClickMode());
+        m.put("hoverMode", InputOps.defaultHoverMode());
         m.put("actionTimeoutMs", Edt.actionTimeoutMs());
         m.put("token", tokenRequired());
         m.put("audit", audit.enabled());

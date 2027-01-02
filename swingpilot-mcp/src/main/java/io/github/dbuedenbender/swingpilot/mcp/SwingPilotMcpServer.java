@@ -38,8 +38,9 @@ import java.util.function.BooleanSupplier;
  *
  * <p>Environment: SWINGPILOT_URL (default http://127.0.0.1:8766), SWINGPILOT_TOKEN (optional; without it the
  * token file of an endpoint started with {@code token=auto} is used), SWINGPILOT_TOOLS
- * ({@code core|standard|all}, default {@code standard}) and SWINGPILOT_DANGEROUS ({@code false} hides the
- * dangerous tools). Every tool also accepts an optional "port" argument to address another app on 127.0.0.1.
+ * ({@code core|standard|all}, default {@code standard}), SWINGPILOT_DANGEROUS ({@code false} hides the
+ * dangerous tools), SWINGPILOT_CLICK_MODE (default {@code user}) and SWINGPILOT_HOVER_MODE (default {@code user}).
+ * Every tool also accepts an optional "port" argument to address another app on 127.0.0.1.
  */
 public final class SwingPilotMcpServer {
 

@@ -278,7 +278,7 @@ public class ActionsUiTest {
 
     @Test
     public void modalDialogIsPendingAndCanBeAccepted() throws Exception {
-        Map<?, ?> r = post("/click", "selector=dialogButton");
+        Map<?, ?> r = post("/click", "selector=dialogButton&mode=fire");
         assertEquals("pending", r.get("status"));
         List<?> dialogs = (List<?>) r.get("dialogs");
         assertEquals("the pending answer reports the dialog", 1, dialogs.size());
@@ -323,7 +323,7 @@ public class ActionsUiTest {
 
     @Test
     public void dismissClosesADialogWithEscape() throws Exception {
-        assertEquals("pending", post("/click", "selector=dialogButton").get("status"));
+        assertEquals("pending", post("/click", "selector=dialogButton&mode=fire").get("status"));
         post("/exec", "op=window&action=dismiss&window=" + q("title:Confirm"));
         waitForStatus("Dialog answer -1");
     }

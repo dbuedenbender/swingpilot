@@ -442,11 +442,17 @@ public class UserMouseUiTest {
             }
         });
         try {
+            RawHttp noMode = RawHttp.post("/click", "selector=coveredButton", "X-SwingPilot-Client: test");
+            assertTrue(noMode.toString(), noMode.hasCode("NODE_COVERED"));
+            assertTrue(noMode.toString(), noMode.body.contains("mode=fire"));
+            assertTrue(noMode.toString(), noMode.body.contains("user could not"));
             RawHttp r = RawHttp.post("/click", "selector=coveredButton&mode=user", "X-SwingPilot-Client: test");
             assertTrue(r.toString(), r.hasCode("NODE_COVERED"));
             assertTrue(r.toString(), r.body.contains("JLabel"));
             assertTrue(r.toString(), r.body.contains("coverLabel"));
             assertTrue(r.toString(), r.body.contains("Covering label"));
+            assertTrue(r.toString(), r.body.contains("mode=fire"));
+            assertTrue(r.toString(), r.body.contains("user could not"));
             assertEquals(0, Edt.query(new Callable<Integer>() {
                 @Override
                 public Integer call() {
@@ -455,6 +461,16 @@ public class UserMouseUiTest {
             }).intValue());
             RawHttp hover = RawHttp.post("/hover", "selector=coveredButton&mode=user", "X-SwingPilot-Client: test");
             assertTrue(hover.toString(), hover.hasCode("NODE_COVERED"));
+            RawHttp hoverNoMode = RawHttp.post("/hover", "selector=coveredButton", "X-SwingPilot-Client: test");
+            assertTrue(hoverNoMode.toString(), hoverNoMode.hasCode("NODE_COVERED"));
+            RawHttp fire = RawHttp.post("/click", "selector=coveredButton&mode=fire", "X-SwingPilot-Client: test");
+            assertEquals(fire.toString(), 200, fire.status);
+            assertEquals(1, Edt.query(new Callable<Integer>() {
+                @Override
+                public Integer call() {
+                    return clicks[0];
+                }
+            }).intValue());
         } finally {
             EventQueue.invokeAndWait(new Runnable() {
                 @Override

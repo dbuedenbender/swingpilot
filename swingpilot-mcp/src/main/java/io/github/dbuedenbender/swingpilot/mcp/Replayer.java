@@ -160,6 +160,7 @@ final class Replayer {
                     ? new LinkedHashMap<>(Results.asMap(step.get("args")))
                     : new LinkedHashMap<>();
             args = resolveArgs(args, variables);
+            InputModes.applyLegacyModes(tool, args);
             if (a.get("port") != null) {
                 args.put("port", a.get("port"));
             }

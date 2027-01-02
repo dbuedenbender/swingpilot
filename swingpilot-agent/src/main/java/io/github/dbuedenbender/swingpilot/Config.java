@@ -15,6 +15,7 @@
  */
 package io.github.dbuedenbender.swingpilot;
 
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -68,6 +69,44 @@ final class Config {
             }
         }
         return trueWins && any || first != null && first;
+    }
+
+    /**
+     * One of a fixed set of mode names: the agent argument wins over the system property, which wins over the
+     * environment variable. Blank values mean the default; any other unknown value is an error.
+     *
+     * @throws IllegalArgumentException if a source has a value outside {@code allowed}
+     */
+    static String mode(Map<String, String> agentArgs, String name, String env, String defaultValue,
+                       String... allowed) {
+        String property = "swingpilot." + name;
+        String[] sources = {"agent argument " + name, agentArgs.get(name),
+                "system property " + property, System.getProperty(property),
+                "environment variable " + env, System.getenv(env)};
+        for (int i = 0; i < sources.length; i += 2) {
+            String raw = sources[i + 1];
+            if (raw == null) {
+                continue;
+            }
+            String v = raw.trim().toLowerCase(Locale.ROOT);
+            if (v.isEmpty()) {
+                continue;
+            }
+            for (int a = 0; a < allowed.length; a++) {
+                if (v.equals(allowed[a])) {
+                    return v;
+                }
+            }
+            StringBuilder choices = new StringBuilder();
+            for (int a = 0; a < allowed.length; a++) {
+                if (a > 0) {
+                    choices.append(a == allowed.length - 1 ? " or " : ", ");
+                }
+                choices.append(allowed[a]);
+            }
+            throw new IllegalArgumentException(sources[i] + " must be " + choices + ", not '" + raw + "'");
+        }
+        return defaultValue;
     }
 
     static boolean strictSelectors(Map<String, String> agentArgs) {

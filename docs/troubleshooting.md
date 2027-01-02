@@ -83,6 +83,12 @@ modal dialog or visible glass pane. With `details.executed=false` the action did
 glass pane. Answer the dialog, hide the glass pane, wait for loading, or pass a larger `waitMs` (up to 10000).
 `swing_wait_for` is only needed for conditions beyond a ready target.
 
+`NODE_COVERED` can also mean that another component is on top of the target at the click point (a label over a
+button, for example). Clicks and hover use `mode=user` by default, so the answer names the covering component and
+says that a user could not do this. Close or move the covering component, or use `swing_click mode=fire` to trigger
+the button directly when the coverage is intended; `SWINGPILOT_CLICK_MODE=fire` restores the old default for calls
+without a mode.
+
 ## `EDT_TIMEOUT` or `RESULT_UNKNOWN`
 
 `EDT_TIMEOUT` with `details.executed=false` means that the application was busy and the action was cancelled before

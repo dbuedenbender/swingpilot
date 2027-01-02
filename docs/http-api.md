@@ -11,7 +11,7 @@ then need `X-SwingPilot-Client: swingpilot-mcp`.
 
 | Path | Query | Result |
 |---|---|---|
-| `/health` | – | Status, version, Java, look and feel, windows, notes, uptime, request count and the `readonly`, `dangerous`, `hotreload`, `hotreloadFolders`, `structuralChanges`, `strictSelectors`, `token` and `audit` switches, and the effective `actionTimeoutMs` |
+| `/health` | - | Status, version, Java, look and feel, windows, notes, uptime, request count and the `readonly`, `dangerous`, `hotreload`, `hotreloadFolders`, `structuralChanges`, `strictSelectors`, `clickMode`, `hoverMode`, `token` and `audit` switches, and the effective `actionTimeoutMs` |
 | `/windows` | – | Showing windows with index, uid, type, title, owner, bounds |
 | `/tree` | `window`, `selector`, `within`, `nth`, `full`, `maxDepth`, `limit` | Component tree; `truncated` when the node budget is reached |
 | `/view` | `window`, `maxDepth`, `limit`, `format` | Compact flat component list; *from 0.4.0* `format=text` gives an indented text outline (`text/plain`) |
@@ -117,6 +117,10 @@ event dispatch thread. When the limit is reached the action has not run: the ans
 (`NODE_NOT_FOUND`, `NODE_HIDDEN`, `NODE_DISABLED` or `NODE_COVERED`) and `details.executed=false` plus
 `details.reason`; a blocking modal dialog or glass pane is named in the message and `details.blockedBy`. The MCP
 client adds `waitMs` to its timeout for write calls, so a late answer is not lost.
+
+`click` and `hover` default to `mode=user` when no `mode` is given; `mode=fire` (click) and `mode=mouse` (click or
+hover) remain available, and `swingpilot.clickMode=fire` / `swingpilot.hoverMode=mouse` restore the old defaults.
+Replayed plans without a mode keep `fire` for click and `mouse` for hover; recorded plans store the mode.
 
 Every write operation accepts `settleMs` (0 to 10000, default 0): after a `done`, the endpoint waits up to that long
 for a modal dialog, adds it as `dialogs` and answers as soon as one is open. Dialog entries carry `defaultButton`, the button

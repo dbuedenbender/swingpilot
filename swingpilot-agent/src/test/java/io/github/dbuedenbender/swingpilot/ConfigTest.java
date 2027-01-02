@@ -47,6 +47,26 @@ public class ConfigTest {
     }
 
     @Test
+    public void modeTakesTheFirstNonBlankSourceAndRejectsUnknownValues() {
+        assertEquals("user", Config.mode(java.util.Collections.<String, String>emptyMap(), "clickMode",
+                "SWINGPILOT_CLICK_MODE", "user", "user", "fire", "mouse"));
+        java.util.Map<String, String> args = new java.util.HashMap<String, String>();
+        args.put("clickMode", " FIRE ");
+        assertEquals("fire", Config.mode(args, "clickMode", "SWINGPILOT_CLICK_MODE", "user",
+                "user", "fire", "mouse"));
+        args.put("clickMode", " ");
+        assertEquals("user", Config.mode(args, "clickMode", "SWINGPILOT_CLICK_MODE", "user",
+                "user", "fire", "mouse"));
+        args.put("clickMode", "drag");
+        try {
+            Config.mode(args, "clickMode", "SWINGPILOT_CLICK_MODE", "user", "user", "fire", "mouse");
+            fail("unknown mode");
+        } catch (IllegalArgumentException e) {
+            assertEquals("agent argument clickMode must be user, fire or mouse, not 'drag'", e.getMessage());
+        }
+    }
+
+    @Test
     public void anInvalidValueInAnySourceIsAnError() {
         for (String bad : new String[]{"yes", "1", "0", "on", "tru e"}) {
             for (boolean trueWins : new boolean[]{true, false}) {

@@ -386,6 +386,21 @@ public final class DemoApp {
         cover.setOpaque(true);
         cover.setBounds(60, 40, 180, 40);
         layers.add(cover, JLayeredPane.PALETTE_LAYER);
+        JButton coveredClickButton = new JButton("Covered click");
+        coveredClickButton.setName("coveredClickButton");
+        coveredClickButton.setBounds(260, 40, 140, 40);
+        coveredClickButton.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                status.setText("Covered clicked");
+            }
+        });
+        layers.add(coveredClickButton, JLayeredPane.DEFAULT_LAYER);
+        JLabel coveredClickCover = new JLabel("Covered cover");
+        coveredClickCover.setName("coveredClickCover");
+        coveredClickCover.setOpaque(true);
+        coveredClickCover.setBounds(260, 40, 140, 40);
+        layers.add(coveredClickCover, JLayeredPane.PALETTE_LAYER);
         layersHolder.add(layers);
         fixtures.addTab("Layers", layersHolder);
         fixtures.addTab("Drag", securityDragPanel(status));

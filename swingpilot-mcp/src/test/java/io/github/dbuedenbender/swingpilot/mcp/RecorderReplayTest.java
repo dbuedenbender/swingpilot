@@ -120,6 +120,35 @@ class RecorderReplayTest {
     }
 
     @Test
+    void recordedClickAndHoverWithoutModeStoreTheDefaultMode() throws Exception {
+        Recorder.startRecording(Map.of("name", "default-mode"));
+        Recorder.recordStep("swing_click", Map.of("selector", "save"), Results.text("done"));
+        Recorder.recordStep("swing_hover", Map.of("selector", "help"), Results.text("done"));
+        String plan = Results.textOf(Recorder.stopRecording(Map.of()));
+        assertTrue(plan.contains("\"tool\":\"swing_click\",\"args\":{\"selector\":\"save\",\"mode\":\"user\"}"), plan);
+        assertTrue(plan.contains("\"tool\":\"swing_hover\",\"args\":{\"selector\":\"help\",\"mode\":\"user\"}"), plan);
+    }
+
+    @Test
+    void replayWithoutModeUsesTheOldClickAndHoverDefaults() throws Exception {
+        try (StubEndpoint app = new StubEndpoint()) {
+            Path path = write("legacy-modes.json", "{\"steps\":["
+                    + "{\"tool\":\"swing_click\",\"args\":{\"selector\":\"save\"}},"
+                    + "{\"tool\":\"swing_hover\",\"args\":{\"selector\":\"help\"}},"
+                    + "{\"tool\":\"swing_click\",\"args\":{\"selector\":\"send\",\"mode\":\"user\"}},"
+                    + "{\"tool\":\"swing_exec\",\"args\":{\"op\":\"click\",\"args\":{\"selector\":\"menu\"}}}]}");
+            Map<String, Object> result = Replayer.replay(Map.of(
+                    "file", path.toString(), "port", app.port(), "delayMs", 0));
+            assertFalse(Boolean.TRUE.equals(result.get("isError")), Results.textOf(result));
+            assertEquals(4, app.posts.size());
+            assertTrue(app.posts.get(0).contains("mode=fire"), app.posts.get(0));
+            assertTrue(app.posts.get(1).contains("mode=mouse"), app.posts.get(1));
+            assertTrue(app.posts.get(2).contains("mode=user"), app.posts.get(2));
+            assertTrue(app.posts.get(3).contains("mode=fire"), app.posts.get(3));
+        }
+    }
+
+    @Test
     void recordedDragKeepsSelectorsAndOffsets() throws Exception {
         Recorder.startRecording(Map.of("name", "drag"));
         Recorder.recordStep("swing_drag", Map.of("source", "slider", "target", "slider", "dx", 80),

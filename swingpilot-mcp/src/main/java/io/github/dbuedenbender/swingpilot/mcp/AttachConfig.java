@@ -73,6 +73,8 @@ final class AttachConfig {
         settings.put("readonly", readonly);
         settings.put("dangerous", dangerous);
         putIfPresent(settings, "strictSelectors", setting("swingpilot.strictSelectors", "SWINGPILOT_STRICT"));
+        putIfPresent(settings, "clickMode", setting("swingpilot.clickMode", "SWINGPILOT_CLICK_MODE"));
+        putIfPresent(settings, "hoverMode", setting("swingpilot.hoverMode", "SWINGPILOT_HOVER_MODE"));
         putIfPresent(settings, "hotreload", setting("swingpilot.hotreload", "SWINGPILOT_HOTRELOAD"));
         putIfPresent(settings, "hotreloadFolders", setting("swingpilot.hotreloadFolders",
                 "SWINGPILOT_HOTRELOAD_FOLDERS"));

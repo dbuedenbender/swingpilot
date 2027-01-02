@@ -274,18 +274,18 @@ final class ToolCatalog {
         Map<String, Object> click = actionProps("Target component");
         click.put("clicks", prop("integer", "1 (default), 2 (double) or 3"));
         click.put("button", prop("string", "PRIMARY (default), SECONDARY or MIDDLE"));
-        click.put("mode", prop("string", "fire (default doClick), mouse (synthetic), user (window point)"));
+        click.put("mode", prop("string", "user (default), fire or mouse"));
         click.put("modifiers", prop("string", "CTRL, SHIFT, ALT, META (comma separated)"));
         click.put("x", prop("integer", "Click X (default: center)"));
         click.put("y", prop("integer", "Click Y (default: center)"));
         t.add(tool("swing_click", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("click", a, base),
-                "Click a component; mode=user clicks like a real mouse, focuses first (FOCUS_REJECTED). "
+                "Click a component; default mode=user clicks like a real mouse, focuses first (FOCUS_REJECTED). "
                 + "Check swing_health for real-world side effects. Modal dialog returns status=pending with "
                 + "dialogs (defaultButton = ENTER/accept); answer it first.",
                 click, "selector"));
         Map<String, Object> hover = selectorProps("Target component");
-        hover.put("mode", prop("string", "mouse (default) or user"));
+        hover.put("mode", prop("string", "user (default) or mouse"));
         hover.put("waitMs", waitProp());
         t.add(tool("swing_hover", Profile.STANDARD, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.exec("hover", a, base),
@@ -582,6 +582,7 @@ final class ToolCatalog {
         if (blocked != null) {
             return Results.toolError(blocked);
         }
+        a = InputModes.withDefaults(name, a);
         Map<String, Object> result = invoke(name, a, EndpointClient.baseUrl(a.get("port")));
         Recorder.recordStep(name, a, result);
         return result;
@@ -593,6 +594,7 @@ final class ToolCatalog {
         if (e == null) {
             throw new RpcError(-32602, "Unknown tool: " + name);
         }
+        a = InputModes.withDefaults(name, a);
         try {
             return e.handler.call(a, base);
         } catch (ToolError ex) {
