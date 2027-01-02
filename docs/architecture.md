@@ -37,6 +37,7 @@ filter copies only `internal/**` and leaves the endpoint out. If this contract g
 | Selectors | `Selectors`, `VisibleText` (HTML captions), `InferredLabel`, `ComponentRegistry` (`uid`) |
 | Read model | `NodeInfo`, `TreeInfo`, `CellText`, `WindowInfo`, `Screenshots` |
 | Actions | `Actions`, `InputOps`, `MenuOps`, `TableOps`, `WindowOps` |
+| Spring | `SpringContexts` (reflection only, weak references, bounded search) |
 | Security | `DenyList`, `Policy`, `TokenFile`, `AuditLog` |
 | Shared | `internal/Json`, `internal/TokenFiles` (token and PID registry files) |
 

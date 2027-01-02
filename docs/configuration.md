@@ -40,6 +40,28 @@ application JVM before the application starts, so they are active before the fir
 invalid values before starting the application, prints the active mode, and `swingpilot:replay` requires an
 explicit `readonly=false` to allow actions. See [Maven plugin](maven-plugin.md#safe-defaults-and-project-rules).
 
+## Spring context discovery
+
+The agent can find the Spring `ApplicationContext` of an application without a Spring dependency and without
+any change to the application. It recognises `org.springframework.context.ApplicationContext` by class name and
+uses reflection only. The search looks in static fields of application classes (main class, classes on thread
+stacks, shutdown hook classes and visible window classes), in registered shutdown hooks, and in objects
+reachable from visible windows (fields, arrays, collections, maps, Swing component trees, models and listeners).
+It is bounded by `maxDepth` (default 8, maximum 32) and `maxObjects` (default 5000, maximum 100000), which can
+be passed to the `springContext` read operation or the `/spring` endpoint.
+
+The result reports `found`, `springPresent`, `count`, `message`, `scannedObjects`, `truncated`, `maxDepth`,
+`maxObjects`, and a list of all discovered contexts with `type`, `source` (`static-field`, `shutdown-hook` or
+`window`), `where`, `active` (when the context exposes `isActive()`) and `chosen`. When several contexts are
+found, the first active one is chosen, preferring static fields over shutdown hooks over visible windows;
+`chosenReason` says why. Contexts are held only through `WeakReference`s, so a closed context can be collected.
+Without Spring on the classpath the answer is `springPresent=false`, `found=false` with a clear message and no
+error; the same is true when Spring is present but no context was found.
+
+When the agent runs without `-javaagent` on Java 9+, inspecting registered shutdown hooks needs
+`--add-opens java.base/java.lang=ALL-UNNAMED` (the agent opens it itself when loaded as an agent or attached).
+The other sources work without it.
+
 ## Process registry
 
 Every running endpoint writes one registry file per process ID, `<pid>.json`, next to the token files

@@ -12,6 +12,11 @@ supported but not continuously verified.
 | Maven plugin | 8+ | Compiled with `--release 8`; `mvn swingpilot:help` is tested with Maven on Java 8, 11 and 21; `mvn swingpilot:run` compiles and starts the demo and a multi-module sample project and can run the application on a separate JDK chosen by `javaHome` or a Maven toolchain (tested with Maven on Java 17 starting a Java 7 sample) |
 | Build | 11–19 | Enforced by `maven-enforcer-plugin`; JDK 20+ cannot compile for 7. With `-Pjdk11-toolchain` Maven may run on 20+ while the compiler uses a JDK 11 toolchain; see [Build with a JDK 11 toolchain](build-toolchain.md) |
 
+Spring context discovery uses reflection only and keeps no Spring dependency in the published artifacts; it
+recognises `org.springframework.context.ApplicationContext` by name. On Java 9+ in library mode (without
+`-javaagent`) reading registered shutdown hooks needs `--add-opens java.base/java.lang=ALL-UNNAMED`; the agent
+opens it itself when loaded as an agent or attached.
+
 `swing_drag` on drag-enabled `TransferHandler` sources works on Java 7 and 8 through reflection. On Java 9+ the
 agent opens the needed `java.desktop` packages with `Instrumentation.redefineModule`. When the endpoint is started
 as a library without `-javaagent` on Java 16+, pass

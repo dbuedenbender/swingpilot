@@ -207,7 +207,7 @@ final class ToolCatalog {
         tree.put("limit", prop("integer", "Max nodes (default 2000, max 20000)"));
         t.add(tool("swing_get_tree", Profile.STANDARD, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/tree", ToolHandlers.withSelector(a, "window", "full", "maxDepth", "limit"), base)),
-                "Component tree with type, name, text, value, selection, bounds and ref; prefer swing_get_view.",
+                "Component tree with type, name, text, value, selection, bounds, ref; prefer swing_get_view.",
                 tree));
         t.add(tool("swing_get_view", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/view", ToolHandlers.pick(a, "window", "maxDepth", "limit"), base)),
@@ -483,11 +483,11 @@ final class ToolCatalog {
                         "x2", "number", "End x", "y2", "number", "End y"), "x1", "y1", "x2", "y2"));
         t.add(tool("swing_exec", Profile.CORE, Kind.WRITE, RECORDED,
                 (a, base) -> ToolHandlers.execGeneric(a, base),
-                "Disabled unless SWINGPILOT_EXEC=true. Run an endpoint operation directly, with its parameters in 'args': click, "
+                "Disabled unless SWINGPILOT_EXEC=true. Run endpoint operation, parameters in 'args': click, "
                 + "drag, hover, setText, type, pressKey, hotkey, select, value, check, expand, focus, selectRows, clearSelection, "
                 + "robotClick, robotDrag, tableCell, tableRows, tableClick, tableLookup, tableSelect, tableEdit, "
                 + "tableSort, tableScroll, tree, tab, "
-                + "menu, contextMenu, contextMenuItem, window, actionStatus, idle.",
+                + "menu, contextMenu, contextMenuItem, window, actionStatus, idle, springContext.",
                 props("op", "string", "Operation name", "args", "object", "Operation arguments"), "op"));
 
         t.add(tool("swing_batch", Profile.CORE, Kind.WRITE, NOT_RECORDED,

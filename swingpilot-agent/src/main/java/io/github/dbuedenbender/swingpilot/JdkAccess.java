@@ -36,6 +36,7 @@ final class JdkAccess {
 
     private static volatile Instrumentation instrumentation;
     private static volatile boolean swingOpened;
+    private static volatile boolean langOpened;
     private static volatile Method createTransferable;
     private static volatile Method exportDone;
 
@@ -45,6 +46,45 @@ final class JdkAccess {
     static void install(Instrumentation inst) {
         instrumentation = inst;
         openSwing();
+        openLang();
+    }
+
+    /**
+     * Java 9+ module access to {@code java.lang.Thread.target}, which {@link SpringContexts} reads to inspect
+     * shutdown hooks and their runnables. On Java 7 and 8 reflection needs no opening.
+     */
+    static synchronized void openLang() {
+        if (langOpened) {
+            return;
+        }
+        Instrumentation inst = instrumentation;
+        if (inst == null) {
+            return;
+        }
+        try {
+            Class<?> moduleClass = Class.forName("java.lang.Module");
+            Method getModule = Class.class.getMethod("getModule");
+            Object target = getModule.invoke(Runtime.class);
+            Object ours = getModule.invoke(JdkAccess.class);
+            if (!moduleClass.isInstance(target) || !moduleClass.isInstance(ours)) {
+                langOpened = true;
+                return;
+            }
+            Map<String, Set<Object>> opens = new HashMap<>();
+            opens.put("java.lang", Collections.singleton(ours));
+            Method redefine = Instrumentation.class.getMethod("redefineModule", moduleClass, Set.class, Map.class,
+                    Map.class, Set.class, Map.class);
+            redefine.invoke(inst, target, Collections.emptySet(), Collections.emptyMap(), opens,
+                    Collections.emptySet(), Collections.emptyMap());
+            langOpened = true;
+        } catch (ClassNotFoundException e) {
+            langOpened = true;
+        } catch (NoSuchMethodException e) {
+            // Java 7 and 8 have no module system
+            langOpened = true;
+        } catch (Exception e) {
+            // leave langOpened false: Spring context discovery reports that hooks cannot be inspected
+        }
     }
 
     private static synchronized void openSwing() {

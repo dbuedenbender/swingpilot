@@ -95,7 +95,7 @@
                     <version>3.7.0</version>
                     <configuration>
                         <!-- Tests run without an agent, so they need the package the agent opens at runtime. -->
-                        <argLine>@{argLine} ${surefire.jvmArgs} --add-opens java.desktop/javax.swing=ALL-UNNAMED --add-opens java.desktop/java.awt.dnd=ALL-UNNAMED</argLine>
+                        <argLine>@{argLine} ${surefire.jvmArgs} --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.desktop/javax.swing=ALL-UNNAMED --add-opens java.desktop/java.awt.dnd=ALL-UNNAMED</argLine>
                     </configuration>
                 </plugin>
                 <plugin>

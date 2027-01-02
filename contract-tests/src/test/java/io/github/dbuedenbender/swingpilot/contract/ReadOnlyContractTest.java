@@ -44,6 +44,8 @@ class ReadOnlyContractTest {
         assertTrue(((List<?>) t.read("/windows")).size() >= 1);
         assertEquals("saveButton", ((Map<?, ?>) t.read("/node?selector=saveButton")).get("name"));
         assertEquals(200, t.get("/exec?op=idle").statusCode());
+        assertEquals(200, t.get("/exec?op=springContext").statusCode());
+        assertEquals(200, t.get("/spring").statusCode());
         assertEquals(200, t.get("/exec?op=tableRows&selector=ordersTable").statusCode());
         assertEquals(200, t.get("/screenshot").statusCode());
     }

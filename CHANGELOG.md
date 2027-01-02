@@ -51,6 +51,14 @@
 
 ### New
 
+- The agent finds the Spring `ApplicationContext` of an application without a Spring dependency and without any
+  change to the application, using reflection only. The bounded search (`maxDepth` default 8, maximum 32;
+  `maxObjects` default 5000, maximum 100000) looks in static fields of application classes, registered shutdown
+  hooks and objects reachable from visible windows. Contexts are held weakly, several contexts are all reported
+  with the chosen one and the reason, and an application without Spring answers clearly with `found=false` and
+  no error. Read it with the `springContext` operation (`GET /exec?op=springContext`) or `GET /spring`. On Java
+  9+ in library mode, shutdown hooks need `--add-opens java.base/java.lang=ALL-UNNAMED`; the agent opens it
+  itself. See [Spring context discovery](docs/configuration.md#spring-context-discovery).
 - New `swingpilot:replay` Maven goal turns recorded plans into regression tests. It defaults to the
   `integration-test` phase (and runs in `verify`), starts the application with the bundled agent on a free
   loopback port, waits for the endpoint, replays configured plan files or directories with the bundled MCP
