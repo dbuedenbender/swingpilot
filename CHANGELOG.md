@@ -87,6 +87,15 @@
 
 ### New
 
+- Components can now be found by the Java field that holds them, which helps with older applications that never call
+  `setName()`. SwingPilot looks through the fields of the component's parent containers, windows and enclosing
+  application instances with reflection; results are cached weakly per component and the search is time-bounded.
+  `swing_get_node`, `/node`, the JSON view/tree and the compact text view show `field` and `fieldClass` (in text as
+  `field=Class.field`). New selector `field=<field>` and `field=<Class>.<field>` finds the component, is accepted in
+  deny patterns, and recorded actions use it when the target has no component name. When the Java module system
+  blocks reflection, the answer carries `fieldError` with the matching `--add-opens` option. The demo stores its input
+  fields as Java fields and the contract tests check them on Java 7, 8 and 21; `examples/plans/demo-save.json` uses
+  `field=CustomerPanel.password`. See [Selectors](docs/selectors.md).
 - Dialogs can be answered in one step and in any interface language. The new `swing_dialog` tool (write operation
   `dialog`, direct `POST /dialog`) presses a button by role (`ok`, `yes`, `no`, `cancel`, `open`, `save`, `close`)
   using the texts of the look and feel, or by button text; `text` fills input dialogs (or picks a combo value) and

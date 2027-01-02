@@ -331,7 +331,7 @@ applications, pass the `port` of the application to address; the registry files 
 
 ## Deny list
 
-The deny list takes names, types and the selectors `text=`, `tooltip=`, `title=`, `label=` and `accessible=`, for
+The deny list takes names, types and the selectors `text=`, `tooltip=`, `title=`, `label=`, `field=` and `accessible=`, for
 example `-Dswingpilot.deny=printButton,text=Delete all`. A denied component cannot be driven directly or through a
 child, its menu, the component that opens its context menu, its tab, its accelerator or mnemonic, ENTER on a
 denied default button, a mouse event in `mode=user` that reaches it through coordinates, a parent panel, a

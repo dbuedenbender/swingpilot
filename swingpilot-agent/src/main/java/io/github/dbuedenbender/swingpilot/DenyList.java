@@ -52,7 +52,7 @@ import javax.swing.text.TextAction;
 
 /**
  * Selector patterns from {@code swingpilot.deny} (comma separated; name, type, {@code text=}, {@code label=},
- * {@code accessible=}, plus {@code bean=} and {@code class=} for screens opened by the agent). A component that
+ * {@code field=}, {@code accessible=}, plus {@code bean=} and {@code class=} for screens opened by the agent). A component that
  * matches a pattern, or whose ancestor does, cannot be driven, which turns the advisory notes into a real lock.
  * Besides direct actions this covers the indirect ways to trigger a component: menu items through their menu,
  * context-menu items through the component that opened them, tabs, keys and typed text that reach a denied focus

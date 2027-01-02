@@ -11,7 +11,8 @@ The contract test runner (`contract-tests/run.ps1`, `run.sh`) replays them after
 | `demo-return.json` | Return plan (`"returnPlan": true`): switches to the nested tab and reopens the demo dialog after a restart |
 
 `demo-save.json` lists `password` under `secrets`. The plan stores `${password}` instead of the text that was
-typed, so a replay needs the value:
+typed, and reaches the unnamed password field with `field=CustomerPanel.password`; a recorded plan uses `field=` when
+the target has no component name. A replay needs the value:
 
 ```bat
 set DEMO_PASSWORD=anything

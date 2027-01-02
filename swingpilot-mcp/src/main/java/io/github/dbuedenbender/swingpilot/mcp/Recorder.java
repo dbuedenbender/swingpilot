@@ -115,13 +115,15 @@ final class Recorder {
             return;
         }
         Map<String, Object> recorded = InputModes.withDefaults(tool, copyArgs(args));
-        Map<?, ?> passwordField = passwordFieldOf(result);
+        Map<?, ?> node = resultNode(result);
+        Map<?, ?> passwordField = node != null && Boolean.TRUE.equals(node.get("redacted")) ? node : null;
         if (passwordField != null) {
             redact(recorded, "${" + secretName(passwordField, firstText(recorded)) + "}");
         } else if (Boolean.TRUE.equals(recorded.get("sensitive")) && firstText(recorded) != null) {
             // Custom password widgets are not JPasswordField; the caller can mark the value sensitive explicitly.
             redact(recorded, "${" + secretName(null, firstText(recorded)) + "}");
         }
+        preferFieldSelector(recorded, node);
         Map<String, Object> step = new LinkedHashMap<>();
         step.put("tool", tool);
         step.put("args", recorded);
@@ -129,10 +131,10 @@ final class Recorder {
     }
 
     /**
-     * The target node from an action result when it is a JPasswordField; the endpoint marks those as
-     * {@code redacted} and never returns their text.
+     * The target node of an action result. The endpoint marks password fields as {@code redacted} and never
+     * returns their text; actions also carry the Java field and class of the target when there is one.
      */
-    private static Map<?, ?> passwordFieldOf(Map<String, Object> result) {
+    private static Map<?, ?> resultNode(Map<String, Object> result) {
         Object body;
         try {
             body = Json.parse(Results.textOf(result));
@@ -140,7 +142,46 @@ final class Recorder {
             return null; // not every tool answers with JSON
         }
         Object node = body instanceof Map ? ((Map<?, ?>) body).get("node") : null;
-        return node instanceof Map && Boolean.TRUE.equals(((Map<?, ?>) node).get("redacted")) ? (Map<?, ?>) node : null;
+        return node instanceof Map ? (Map<?, ?>) node : null;
+    }
+
+    /**
+     * Plans prefer the Java field of an unnamed component over a positional ref or a label that may change.
+     * Components with a name keep the selector the caller used.
+     */
+    @SuppressWarnings("unchecked")
+    private static void preferFieldSelector(Map<String, Object> args, Map<?, ?> node) {
+        if (node != null) {
+            Object name = node.get("name");
+            boolean unnamed = name == null || String.valueOf(name).trim().isEmpty();
+            if (unnamed) {
+                Object current = args.get("selector");
+                if (current instanceof String && !String.valueOf(current).trim().startsWith("field=")) {
+                    String fieldSelector = fieldSelector(node);
+                    if (fieldSelector != null) {
+                        args.put("selector", fieldSelector);
+                    }
+                }
+            }
+        }
+        if (args.get("args") instanceof Map) {
+            Map<String, Object> nested = new LinkedHashMap<>((Map<String, Object>) args.get("args"));
+            preferFieldSelector(nested, node);
+            args.put("args", nested);
+        }
+    }
+
+    private static String fieldSelector(Map<?, ?> node) {
+        Object field = node.get("field");
+        if (field == null || String.valueOf(field).trim().isEmpty()) {
+            return null;
+        }
+        String name = String.valueOf(field).trim();
+        Object type = node.get("fieldClass");
+        if (type != null && !String.valueOf(type).trim().isEmpty()) {
+            return "field=" + String.valueOf(type).trim() + "." + name;
+        }
+        return "field=" + name;
     }
 
     /** swing_exec carries the operation arguments in a nested {@code args} object. */

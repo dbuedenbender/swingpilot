@@ -98,6 +98,13 @@ directory only with `dangerous=true`); action tools accept `dialog=<role or text
 in one call, fail with `DIALOG_NOT_FOUND` when none opens, always return its title and message, and never press a
 denied dialog button.
 
+From 0.4.0, components held by a Java field of their parent container, window or enclosing application instance show
+`field` and `fieldClass` in `swing_get_node`, the JSON view and the tree, and the text view as `field=Class.field`.
+The selector `field=<field>` (also `field=<Class>.<field>`) finds them, works in deny patterns and recorded plans,
+and recorded actions use it when the target has no component name. Lookups are cached weakly per component and
+bounded in time; when the Java module system blocks reflection the answer reports `fieldError` with the needed
+`--add-opens` option.
+
 ## Tools
 
 `SWINGPILOT_TOOLS` selects `core`, `standard` (default) or `all`. Read tools include `swing_health`,

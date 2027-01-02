@@ -15,7 +15,7 @@ then need `X-SwingPilot-Client: swingpilot-mcp`.
 | `/windows` | – | Showing windows with index, uid, type, title, owner, bounds |
 | `/tree` | `window`, `selector`, `within`, `nth`, `full`, `maxDepth`, `limit` | Component tree; `truncated` when the node budget is reached |
 | `/view` | `window`, `maxDepth`, `limit`, `format` | Compact flat component list; *from 0.4.0* `format=text` gives an indented text outline (`text/plain`) |
-| `/node` | `selector`, `within`, `nth` | Full state of one component |
+| `/node` | `selector`, `within`, `nth` | Full state of one component, including `field` and `fieldClass` for a Java field of the application |
 | `/matches` | `selector`, `within`, `limit` | All selector matches |
 | `/operations` | – | `{"read":[...],"write":[...]}` from the operation registry |
 | `/screenshot` | `window`, `selector`, `within`, `nth`, `x`, `y`, `width`, `height`, `mode` | PNG |
@@ -156,7 +156,9 @@ with GET and in read-only mode.
 
 ## Selectors
 
-See [Selectors](selectors.md). `ref=` is positional; `uid=` is stable for the lifetime of the
+From 0.4.0, `/node`, `/view`, `/tree` and `/matches` show `field` and `fieldClass` when a component is held by a
+Java field of its parent container, window or enclosing application instance; a blocked module read reports
+`fieldError` with the needed `--add-opens` option. See [Selectors](selectors.md). `ref=` is positional; `uid=` is stable for the lifetime of the
 component and survives popups/dialogs. A stale `uid` returns `STALE_UID` with details.
 
 ## Errors

@@ -74,6 +74,7 @@ final class NodeInfo {
         if (c.getName() != null) {
             m.put("name", c.getName());
         }
+        putField(c, m);
         putLabel(c, m);
         if (TreeInfo.borderTitle(c) != null) {
             m.put("title", TreeInfo.borderTitle(c));
@@ -174,6 +175,20 @@ final class NodeInfo {
             m.put("bounds", b);
         }
         return m;
+    }
+
+    /** The Java field of the application that holds the component, and its declaring class. */
+    static void putField(Component c, Map<String, Object> m) {
+        FieldInfo.Info field = FieldInfo.find(c);
+        if (field == null) {
+            return;
+        }
+        if (field.found()) {
+            m.put("field", field.field);
+            m.put("fieldClass", field.className);
+        } else if (field.error != null) {
+            m.put("fieldError", field.error);
+        }
     }
 
     /** Text of buttons, labels and text components; a password field gets {@code ***} and {@code redacted}. */

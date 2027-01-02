@@ -8,6 +8,7 @@
 | `tooltip=Print`, `tooltip*=Prin` | Components by tooltip, often the only text of an icon button |
 | `title=Recipe`, `title*=Rec` | Panels by the caption of their titled border, e.g. `within=title=Recipe` |
 | `label=Name` | The component a `JLabel` "Name" or "Name:" points at (`setLabelFor`), otherwise the field it stands next to |
+| `field=txtEmail`, `field=CustomerPanel.txtEmail` | The component held by a Java field of its parent container or window, optionally qualified with the declaring class |
 | `accessible=Save`, `accessible=push button` | Accessible name, description or role |
 | `ref=JFrame[0]/JRootPane[0]/...` | The path that `swing_find` and `swing_get_view` return |
 | `uid=c12` | The stable id that `swing_get_node`, `swing_get_view` and `swing_find` return; survives popups and dialogs |
@@ -24,9 +25,15 @@ the label directly before the field on the same line, or else the one directly a
 Such a component carries `labelInferred: true` in the results. When two labels or two fields are possible there is
 no match; use a name, `within=` or `uid=` then.
 
-Many older Swing apps never call `setName()`. For those, `label=`, `text=`, `tooltip=` and `ref=` are the way
-in. Paths break when the layout changes, so prefer labels, texts and tooltips. Panels with a titled border report
-their caption as `title`, which tells the agent which group a field or button belongs to.
+Many older Swing apps never call `setName()`. For those, `field=`, `label=`, `text=`, `tooltip=` and `ref=` are
+the way in. `swing_get_node`, the view and the tree show the Java field and its declaring application class
+(`field` and `fieldClass`) for a component that is stored in a field of its parent container, window or enclosing
+application instance. `field=` searches those fields with reflection through the parent containers, windows and
+enclosing instances; the result is cached weakly per component and each lookup has a short time limit. When the
+Java module system blocks reflection into an application class, the node and view carry `fieldError` with the
+`--add-opens` option that makes it readable. Recorded plans use `field=` when the target has no component name.
+Paths break when the layout changes, so prefer field, labels, texts and tooltips. Panels with a titled border
+report their caption as `title`, which tells the agent which group a field or button belongs to.
 
 Tables, lists, combo boxes and trees report the text their cell renderers show, not the `toString()` of the
 model values. Password fields show `***`, are marked `redacted` and cannot be found with `text=`.

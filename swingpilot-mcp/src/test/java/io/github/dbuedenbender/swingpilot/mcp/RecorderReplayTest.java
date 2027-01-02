@@ -112,6 +112,39 @@ class RecorderReplayTest {
     }
 
     @Test
+    void recordedActionUsesTheJavaFieldWhenTheComponentHasNoName() throws Exception {
+        Recorder.startRecording(Map.of("name", "field-selector"));
+        Map<String, Object> result = Results.text(Json.write(Map.of("status", "done",
+                "node", Map.of("type", "JTextField", "field", "txtPhone", "fieldClass", "CustomerPanel"))));
+        Recorder.recordStep("swing_set_text", Map.of("selector", "label=Phone", "text", "123"), result);
+        Recorder.recordStep("swing_exec", Map.of("op", "click", "args", Map.of("selector", "uid=c7")), result);
+        Map<String, Object> named = Results.text(Json.write(Map.of("status", "done",
+                "node", Map.of("type", "JTextField", "name", "nameField", "field", "txtName",
+                        "fieldClass", "CustomerPanel"))));
+        Recorder.recordStep("swing_set_text", Map.of("selector", "label=Name", "text", "Ada"), named);
+        String plan = Results.textOf(Recorder.stopRecording(Map.of()));
+        assertTrue(plan.contains("\"selector\":\"field=CustomerPanel.txtPhone\""), plan);
+        assertTrue(plan.contains("\"args\":{\"selector\":\"field=CustomerPanel.txtPhone\"}"), plan);
+        assertTrue(plan.contains("\"selector\":\"label=Name\""), plan);
+        assertFalse(plan.contains("label=Phone"), plan);
+    }
+
+    @Test
+    void replayAcceptsFieldSelectors() throws Exception {
+        try (StubEndpoint app = new StubEndpoint()) {
+            Path path = write("field.json", "{\"steps\":["
+                    + "{\"tool\":\"swing_set_text\",\"args\":{\"selector\":\"field=CustomerPanel.txtPhone\","
+                    + "\"text\":\"123\"}}]}");
+            Map<String, Object> result = Replayer.replay(Map.of(
+                    "file", path.toString(), "port", app.port(), "delayMs", 0));
+            assertFalse(Boolean.TRUE.equals(result.get("isError")), Results.textOf(result));
+            assertEquals(1, app.posts.size());
+            assertTrue(app.posts.get(0).contains("selector=field=CustomerPanel.txtPhone"),
+                    app.posts.get(0));
+        }
+    }
+
+    @Test
     void recordedClickKeepsTheUserMode() throws Exception {
         Recorder.startRecording(Map.of("name", "user-mode"));
         Recorder.recordStep("swing_click", Map.of("selector", "save", "mode", "user"), Results.text("done"));

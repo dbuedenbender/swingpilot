@@ -30,7 +30,7 @@ final class ToolSchemas {
         Map<String, Object> m = new LinkedHashMap<>();
         // one line per tool; SwingPilotMcpServer.instructions() explains the selectors in detail
         m.put("selector", prop("string", selectorDescription
-                + ": name/type,text=,text*=,label=,tooltip=,title=,accessible=,ref=/uid=. No CSS."));
+                + ": name/type,text=,label=,field=,tooltip=,title=,accessible=,ref=/uid=. No CSS."));
         m.put("within", prop("string", "Inside this selector"));
         m.put("nth", prop("string", "0-based or last"));
         return m;
