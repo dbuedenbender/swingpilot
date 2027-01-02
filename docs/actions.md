@@ -106,6 +106,9 @@ in `files`: write `${source}`, `${target}` or `${file}` in the plan and pass the
 `retries` it is not repeated after an unknown result or after an action that may have run, because a second drop
 could repeat the application's change. Each drag is its own step in the JUnit report. `examples/plans/demo-drag.json`
 shows a table row drag and a file drop using variables; the contract tests replay it on Java 7 and Java 21.
+The `swingpilot:replay` Maven goal runs plans in `integration-test`/`verify`, starts and stops the application,
+passes variables from environment variables or files and writes JUnit reports and failure screenshots; see
+[Maven plugin](maven-plugin.md#replay-goal).
 
 The answer reports `before` and `after` state, `changed`, and `beforeValue`/`afterValue` where there is one value:
 `value` with `min`/`max` for a slider or scroll bar, `dividerLocation` and `orientation` for a split pane,

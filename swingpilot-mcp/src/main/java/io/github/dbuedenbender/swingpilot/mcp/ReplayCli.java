@@ -48,7 +48,7 @@ final class ReplayCli {
         if (args.length < 2) {
             System.err.println("Usage: java -jar swingpilot.jar --replay <plan.json> "
                     + "[--port <n>] [--delay <ms>] [--continue-on-error] [--retry <n>] "
-                    + "[--screenshot-on-failure] [--report <xml>] [--var name=value] "
+                    + "[--screenshot-on-failure] [--screenshot-dir <dir>] [--report <xml>] [--var name=value] "
                     + "[--var-env name=ENVIRONMENT_VARIABLE] [--var-file name=path] [--dry-run] [--list-steps]");
             System.err.println("Use --var-env or --var-file for secrets; a --var value shows up in the process list.");
             return 2;
@@ -74,6 +74,9 @@ final class ReplayCli {
                         break;
                     case "--screenshot-on-failure":
                         a.put("screenshotOnFailure", true);
+                        break;
+                    case "--screenshot-dir":
+                        a.put("screenshotDir", args[++i]);
                         break;
                     case "--dry-run":
                         a.put("dryRun", true);

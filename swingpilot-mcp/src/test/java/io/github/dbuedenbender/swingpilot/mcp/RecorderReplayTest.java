@@ -184,6 +184,22 @@ class RecorderReplayTest {
     }
 
     @Test
+    void replayCliWritesFailureScreenshotsToTheConfiguredDirectory() throws Exception {
+        Path plan = write("screenshot.json", "{\"steps\":[{\"tool\":\"swing_unknown\",\"args\":{}}]}");
+        Path shots = work.resolve("failures/plan one");
+        Path report = work.resolve("reports/screenshot.xml");
+        try (StubEndpoint app = new StubEndpoint()) {
+            int code = ReplayCli.replayMain(new String[] {
+                    "--replay", plan.toString(), "--port", String.valueOf(app.port()), "--delay", "0",
+                    "--report", report.toString(), "--screenshot-on-failure",
+                    "--screenshot-dir", shots.toString()});
+            assertEquals(1, code);
+        }
+        assertTrue(Files.isRegularFile(shots.resolve("failure-step-1.png")), String.valueOf(shots));
+        assertTrue(Files.readString(report, StandardCharsets.UTF_8).contains("<failure "), report.toString());
+    }
+
+    @Test
     void replayCliCanListAndDryRunWithoutAnApplication() throws Exception {
         Path path = write("preview.json", "{\"steps\":["
                 + "{\"tool\":\"swing_click\",\"args\":{\"selector\":\"save\"}},"

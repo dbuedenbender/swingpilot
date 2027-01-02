@@ -16,6 +16,7 @@
 package io.github.dbuedenbender.swingpilot.maven;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -39,6 +40,22 @@ final class ApplicationProcess {
 
     int waitFor() throws InterruptedException {
         return process.waitFor();
+    }
+
+    boolean isAlive() {
+        return process.isAlive();
+    }
+
+    boolean waitFor(long timeout, TimeUnit unit) throws InterruptedException {
+        return process.waitFor(timeout, unit);
+    }
+
+    int exitValue() {
+        return process.exitValue();
+    }
+
+    InputStream inputStream() {
+        return process.getInputStream();
     }
 
     /** True when {@link #stop()} was called, for example from the Maven shutdown hook. */
