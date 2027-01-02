@@ -40,5 +40,5 @@ This produces:
 | `swingpilot-maven-plugin/target/swingpilot-maven-plugin-<version>.jar` | 8 | Maven plugin (bundles the matching agent and MCP server jars) |
 | `examples/swing-demo/target/swing-demo.jar` | 7 | Demo app |
 
-The Maven plugin's integration tests run `swingpilot:help` against the sample projects in
-`swingpilot-maven-plugin/src/it` during `verify`.
+The Maven plugin's integration tests run `swingpilot:help` and `swingpilot:run` against the sample projects in
+`swingpilot-maven-plugin/src/it` during `verify`, including a multi-module project.
