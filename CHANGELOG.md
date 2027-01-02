@@ -69,6 +69,10 @@
 - Date spinners reject dates that do not exist and trailing characters instead of rolling the date over.
 - `typed=true` on an editable combo box types into its editor; without `commit` the value is not selected yet.
 - `settleMs` is now an upper limit: the answer comes as soon as a modal dialog is open.
+- An action that opens a modal dialog now answers `pending` with its `dialogs` as soon as the new dialog is showing
+  (buttons, menu items, keys and table lookups), instead of waiting for `actionTimeoutMs`. Dialogs that were already
+  open before the action do not count. A listener that is busy without opening a dialog still waits the full
+  `actionTimeoutMs`.
 - Actions now require their target to be showing and enabled even without `requireVisible`/`requireEnabled`. A component
   in an inactive tab or hidden panel waits up to `waitMs` and then answers `NODE_HIDDEN` with `details.executed=false`;
   select the tab or show the component first. Explicit `requireVisible=false` no longer skips this check.

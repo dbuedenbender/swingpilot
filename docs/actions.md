@@ -118,11 +118,13 @@ The answer reports `before` and `after` state, `changed`, and `beforeValue`/`aft
 `columns`, `columnOrder` and `columnWidths` for a table, and `items`, `rowCount` and `selectedIndex` for a list.
 `from` and `to` are the window points that were used.
 
-A listener that opens a modal dialog does not return until the dialog closes. The action then answers
-`status: pending` after the configured timeout (default two seconds). Reading still works while the dialog is open, so the agent can list the
-windows, read the dialog and answer it with `swing_window action=accept` (default button) or `action=dismiss`
-(ESCAPE), or click one of its buttons. Each dialog in the answer names its `defaultButton`, the button that
-`accept` and ENTER press; some applications make Cancel the default, so check it before accepting.
+A listener that opens a modal dialog does not return until the dialog closes. The action answers `status: pending`
+as soon as the new modal dialog is showing (dialogs that were already open before the action do not count), instead
+of waiting for the configured timeout (default two seconds); the timeout still applies to a listener that is busy
+without opening a dialog. Reading still works while the dialog is open, so the agent can list the windows, read
+the dialog and answer it with `swing_window action=accept` (default button) or `action=dismiss` (ESCAPE), or click
+one of its buttons. Each dialog in the answer names its `defaultButton`, the button that `accept` and ENTER press;
+some applications make Cancel the default, so check it before accepting.
 
 Some applications open their dialogs later through `invokeLater`, after the listener has returned; the action
 then answers `done`. Pass `settleMs` (up to 10000) to any write action: the endpoint then waits for a modal dialog

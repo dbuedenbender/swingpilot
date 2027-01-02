@@ -18,11 +18,14 @@ package io.github.dbuedenbender.swingpilot;
 
 import java.awt.Component;
 import java.awt.EventQueue;
+import java.awt.Window;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Runs component work on the event dispatch thread and waits for it with a timeout. Swing components are
@@ -112,23 +115,78 @@ final class Edt {
         void run(Component c) throws Exception;
     }
 
+    private static final long ACTION_POLL_MS = 20;
+
     /**
      * Like {@link #query}, for work that fires listeners (buttons, menu items, keys). A listener that opens a
      * modal dialog does not return until the dialog closes; Swing keeps dispatching events in a nested loop
-     * meanwhile, so reads and further actions still work, and this returns {@code status: pending} with an
-     * {@code actionId} after {@link #actionTimeoutMs()}. An action that has not started by then is cancelled and
-     * fails with {@code EDT_TIMEOUT} and {@code executed: false}.
+     * meanwhile, so reads and further actions still work. As soon as a modal dialog that was not open before the
+     * action is showing, this returns {@code status: pending} with an {@code actionId} and the dialog details.
+     * A listener that is busy without opening a dialog is waited for up to {@link #actionTimeoutMs()} first. An
+     * action that has not started by then is cancelled and fails with {@code EDT_TIMEOUT} and
+     * {@code executed: false}.
      */
-    static Map<String, Object> interact(Callable<Map<String, Object>> work) {
+    static Map<String, Object> interact(final Callable<Map<String, Object>> work) {
         if (EventQueue.isDispatchThread()) {
             return call(work);
         }
-        EdtTask<Map<String, Object>> task = new EdtTask<>(work);
+        final AtomicReference<Set<Window>> before = new AtomicReference<>();
+        EdtTask<Map<String, Object>> task = new EdtTask<>(new Callable<Map<String, Object>>() {
+            @Override
+            public Map<String, Object> call() throws Exception {
+                before.set(WindowInfo.modalWindows());
+                return work.call();
+            }
+        });
         EventQueue.invokeLater(task);
-        if (!await(task, actionTimeoutMs(), "the action")) {
+        long timeoutMs = actionTimeoutMs();
+        long deadline = System.nanoTime() + timeoutMs * 1000000L;
+        List<Map<String, Object>> opened = null;
+        try {
+            while (!task.isFinished()) {
+                long left = millisUntil(deadline);
+                if (left <= 0) {
+                    break;
+                }
+                if (task.await(Math.min(ACTION_POLL_MS, left))) {
+                    break;
+                }
+                Set<Window> baseline = before.get();
+                if (baseline == null) {
+                    // the action has not started yet; an already open dialog is not its doing
+                    continue;
+                }
+                List<Map<String, Object>> dialogs = newDialogs(baseline, millisUntil(deadline));
+                if (task.isFinished()) {
+                    break;
+                }
+                if (!dialogs.isEmpty()) {
+                    opened = dialogs;
+                    break;
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            if (task.cancel()) {
+                throw new SwingPilotException(500, Codes.INTERRUPTED, "interrupted before the action started",
+                        notExecuted());
+            }
+            throw new SwingPilotException(500, Codes.INTERRUPTED,
+                    "interrupted while the action was running; its outcome is unknown");
+        }
+        if (opened != null) {
             String id = task.follow();
             if (id != null) {
-                return pending(id);
+                return pending(id, before.get(), opened);
+            }
+        } else if (!task.isFinished()) {
+            if (task.cancel()) {
+                throw new SwingPilotException(504, Codes.EDT_TIMEOUT, "event dispatch thread did not respond within "
+                        + timeoutMs + " ms; the action was cancelled before it started and will not run", notExecuted());
+            }
+            String id = task.follow();
+            if (id != null) {
+                return pending(id, before.get());
             }
         }
         Throwable t = task.failure();
@@ -188,25 +246,64 @@ final class Edt {
 
     static final long DIALOG_QUERY_MS = 1000;
 
+    private static List<Map<String, Object>> newDialogs(final Set<Window> before, long timeoutMs)
+            throws InterruptedException {
+        try {
+            return query(new Callable<List<Map<String, Object>>>() {
+                @Override
+                public List<Map<String, Object>> call() {
+                    return WindowInfo.modalDialogs(before);
+                }
+            }, Math.max(1, timeoutMs));
+        } catch (SwingPilotException e) {
+            if (Codes.INTERRUPTED.equals(e.code)) {
+                Thread.currentThread().interrupt();
+                throw new InterruptedException();
+            }
+            if (!noAnswer(e)) {
+                throw e;
+            }
+            // the EDT is busy in a listener, not in a dialog
+            return Collections.emptyList();
+        }
+    }
+
+    /** Rounded up, so the whole time is waited. */
+    private static long millisUntil(long end) {
+        return (end - System.nanoTime() + 999999) / 1000000;
+    }
+
     /**
      * The answer for an action that has not returned. A modal dialog keeps a nested event loop running, so its
      * title, text and buttons can still be read; they go into the answer, so an agent sees the dialog (often an
      * error) before it sends the next action.
      */
     static Map<String, Object> pending(String actionId) {
+        return pending(actionId, Collections.<Window>emptySet(), null);
+    }
+
+    private static Map<String, Object> pending(String actionId, Set<Window> before) {
+        return pending(actionId, before, null);
+    }
+
+    private static Map<String, Object> pending(String actionId, Set<Window> before,
+            List<Map<String, Object>> knownDialogs) {
+        final Set<Window> exclude = before == null ? Collections.<Window>emptySet() : before;
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("status", "pending");
         result.put("actionId", actionId);
-        List<Map<String, Object>> dialogs = null;
-        try {
-            dialogs = query(new Callable<List<Map<String, Object>>>() {
-                @Override
-                public List<Map<String, Object>> call() {
-                    return WindowInfo.modalDialogs();
-                }
-            }, DIALOG_QUERY_MS);
-        } catch (SwingPilotException e) {
-            // the EDT is busy in a listener, not in a dialog
+        List<Map<String, Object>> dialogs = knownDialogs;
+        if (dialogs == null) {
+            try {
+                dialogs = query(new Callable<List<Map<String, Object>>>() {
+                    @Override
+                    public List<Map<String, Object>> call() {
+                        return WindowInfo.modalDialogs(exclude);
+                    }
+                }, DIALOG_QUERY_MS);
+            } catch (SwingPilotException e) {
+                // the EDT is busy in a listener, not in a dialog
+            }
         }
         if (dialogs != null && !dialogs.isEmpty()) {
             result.put("pendingReason", "modal-dialog");

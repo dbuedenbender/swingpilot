@@ -341,8 +341,12 @@ public class TableAndCommitUiTest {
 
     @Test
     public void lookupOpensTheDialogOfTheEditorButton() throws Exception {
+        long started = System.nanoTime();
         Map<?, ?> r = post("op=tableLookup&selector=table&row=" + q("Code=A") + "&column=Lookup");
+        long tookMs = (System.nanoTime() - started) / 1000000;
         assertEquals("pending", r.get("status"));
+        assertEquals("modal-dialog", r.get("pendingReason"));
+        assertTrue("answered in " + tookMs + " ms", tookMs < 300);
         Map<?, ?> dialog = (Map<?, ?>) ((List<?>) r.get("dialogs")).get(0);
         assertEquals("Pick", dialog.get("title"));
         assertEquals("the default button is what accept presses", "Cancel", dialog.get("defaultButton"));

@@ -37,6 +37,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -259,6 +260,20 @@ public class EdtActionTest {
         assertTrue(json, json.contains("\"name\":\"userField\"") && json.contains("\"matches\":2"));
         assertFalse(json, json.contains("typed-secret") || json.contains("pressed"));
         assertEquals(1, runs.get());
+    }
+
+    @Test
+    public void aListenerWithoutADialogStillWaitsTheActionTimeout() throws Exception {
+        long started = System.nanoTime();
+        Map<String, Object> pending = Edt.interact(hanging(done(), null));
+        long tookMs = (System.nanoTime() - started) / 1000000;
+        assertEquals("pending", pending.get("status"));
+        assertEquals("listener", pending.get("pendingReason"));
+        assertNull(pending.get("dialogs"));
+        assertNotNull(pending.get("actionId"));
+        assertTrue("waited the full timeout, took " + tookMs + " ms", tookMs >= 150);
+        release.countDown();
+        flush();
     }
 
     @Test

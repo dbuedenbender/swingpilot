@@ -18,7 +18,7 @@ Endpoint (system property or environment variable):
 | `swingpilot.notes` | | Notes for the agent, returned by `/health` |
 | `swingpilot.deny` | `SWINGPILOT_DENY` | Comma-separated selectors of components that must not be driven, or `bean=`/`class=` screen patterns |
 | `swingpilot.strictSelectors` | `SWINGPILOT_STRICT` | `true` rejects actions whose selector matches several components |
-| `swingpilot.actionTimeoutMs` | `SWINGPILOT_ACTION_TIMEOUT_MS` | How long an action may take before it answers `pending`, or `EDT_TIMEOUT` when it has not started (default 2000, 100–60000) |
+| `swingpilot.actionTimeoutMs` | `SWINGPILOT_ACTION_TIMEOUT_MS` | How long a listener may take before an action answers `pending` (a new modal dialog is reported as soon as it opens), or before `EDT_TIMEOUT` when it has not started (default 2000, 100–60000) |
 
 `readonly`, `dangerous`, `strictSelectors` and `hotreload` accept only `true` and `false` (in any case). Any other
 value, for example `yes`, keeps the endpoint off and is reported on stderr; the application itself runs on.
