@@ -26,6 +26,13 @@ uses JDK 11 directly.
 The normal build skips the contract tests; `contract-tests/run.ps1` and `run.sh` start the demo and pass
 `-Dcontract.skip=false`.
 
+The Spring compatibility matrix is not part of the Maven reactor. `spring-tests/run.ps1` and `run.sh` download
+the selected Spring version (3.2, 4.3, 5.3 or 6.2) into a temporary directory, compile the small XML/annotation
+demo with the target JDK and start it with the agent on Java 7, 8 or 17. They check context discovery, bean
+listing and opening screens, and keep Spring out of the published artifacts. See
+[spring-tests/README.md](../spring-tests/README.md) and [Compatibility](compatibility.md#spring). CI runs each
+combination in its own `spring` matrix job.
+
 Without a display, `mvnw -Pheadless verify` runs the unit tests only; `-Dtest.laf=...` selects another look and
 feel for the window tests and `-Dsurefire.jvmArgs=-Dsun.java2d.uiScale=1.5` runs the window tests with 150 %
 display scaling (CI does this on Windows with the Windows look and feel). Failed window tests write screenshots

@@ -72,6 +72,11 @@
   bean definitions and existing singletons only, never calls `getBean` and never reads property values, so listing
   creates no lazy bean instance and passwords or other property values never appear. See
   [Spring beans](docs/configuration.md#spring-beans).
+- Spring compatibility is now tested in CI against real contexts in Spring 3.2 (Java 7), Spring 4.3 and 5.3
+  (Java 8) and Spring 6.2 (Java 17), each with XML and annotation configuration. The `spring-tests` demo checks
+  finding the context, listing beans and opening window and panel beans; every combination is a separate CI job
+  named after its Spring version, and Spring stays out of all published SwingPilot artifacts. See
+  [Spring compatibility](docs/compatibility.md#spring).
 - The agent finds the Spring `ApplicationContext` of an application without a Spring dependency and without any
   change to the application, using reflection only. The bounded search (`maxDepth` default 8, maximum 32;
   `maxObjects` default 5000, maximum 100000) looks in static fields of application classes, registered shutdown

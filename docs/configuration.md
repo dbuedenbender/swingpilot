@@ -42,6 +42,8 @@ explicit `readonly=false` to allow actions. See [Maven plugin](maven-plugin.md#s
 
 ## Spring context discovery
 
+Tested against Spring 3.2, 4.3, 5.3 and 6.2; see [Compatibility](compatibility.md#spring).
+
 The agent can find the Spring `ApplicationContext` of an application without a Spring dependency and without
 any change to the application. It recognises `org.springframework.context.ApplicationContext` by class name and
 uses reflection only. The search looks in static fields of application classes (main class, classes on thread

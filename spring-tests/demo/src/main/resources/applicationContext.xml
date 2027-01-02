@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+    <bean id="greetingService" class="io.github.dbuedenbender.swingpilot.springdemo.GreetingService">
+        <property name="greeting" value="Hello from XML"/>
+    </bean>
+    <bean id="demoFrame" class="io.github.dbuedenbender.swingpilot.springdemo.DemoFrame" lazy-init="true"/>
+    <bean id="demoPanel" class="io.github.dbuedenbender.swingpilot.springdemo.DemoPanel" lazy-init="true"/>
+</beans>
