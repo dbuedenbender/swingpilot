@@ -38,6 +38,8 @@ import java.util.regex.Pattern;
  * attach config key {@code hotreload}) is set and is always rejected in read-only mode. Only class files below
  * the configured class folders ({@code swingpilot.hotreloadFolders} / {@code SWINGPILOT_HOTRELOAD_FOLDERS}) are
  * accepted, class deny patterns also apply, and every attempt is written to the audit log with the class names.
+ * The loaded class files are snapshotted in the background at startup; {@link #detectChanges} compares the
+ * compiled class files with that state by method, ignoring line numbers and the order of the constant pool.
  */
 final class HotReload {
 
@@ -94,6 +96,7 @@ final class HotReload {
 
     static void clear() {
         classFolders = Collections.emptyList();
+        ClassSnapshots.clear();
     }
 
     /** Effective permission: switched on and not read-only. */
@@ -144,6 +147,9 @@ final class HotReload {
             }
             Redefiner apply = redefiner == null ? new InstrumentationRedefiner() : redefiner;
             apply.redefine(classes);
+            for (Map.Entry<String, byte[]> entry : classes.entrySet()) {
+                ClassSnapshots.record(entry.getKey(), entry.getValue());
+            }
             if (audit != null) {
                 audit.reload("applied", names, null);
             }
@@ -166,6 +172,53 @@ final class HotReload {
             throw new SwingPilotException(409, Codes.HOTRELOAD_REJECTED,
                     "Hot reload was rejected: " + e.getMessage(), details);
         }
+    }
+
+    /**
+     * Compares the compiled classes in the configured folders with the recorded loaded state (or, when a
+     * class was loaded later, its original class file from its jar). Every class is reported as
+     * {@code unchanged}, {@code methodBodyChanged} or {@code structureChanged}, with the changed method
+     * signatures, structural differences and a readable explanation. No class is applied.
+     */
+    static synchronized Map<String, Object> detectChanges(List<String> requested) {
+        List<String> names = normalizeClassNames(requested);
+        requireEnabled();
+        List<Map<String, Object>> classes = new ArrayList<Map<String, Object>>();
+        List<String> changed = new ArrayList<String>();
+        List<String> unchanged = new ArrayList<String>();
+        for (String name : names) {
+            DenyList.checkClass(name, "Hot reload of class '" + name + "'");
+            byte[] currentBytes = loadClassBytes(name);
+            byte[] originalBytes = ClassSnapshots.originalBytes(name);
+            if (originalBytes == null) {
+                throw new SwingPilotException(409, Codes.HOTRELOAD_REJECTED,
+                        "Class '" + name + "' has no recorded state and its original class file could not be found");
+            }
+            ClassFile original;
+            ClassFile current;
+            try {
+                original = ClassFile.parse(originalBytes);
+                current = ClassFile.parse(currentBytes);
+            } catch (ClassFile.FormatException e) {
+                throw new SwingPilotException(409, Codes.HOTRELOAD_REJECTED,
+                        "Class '" + name + "' could not be compared: " + e.getMessage());
+            }
+            ClassChanges.Diff diff = ClassChanges.compare(original, current);
+            classes.add(diff.toMap());
+            if (diff.changed()) {
+                changed.add(name);
+            } else {
+                unchanged.add(name);
+            }
+        }
+        Map<String, Object> result = new LinkedHashMap<String, Object>();
+        result.put("classes", classes);
+        result.put("changed", changed);
+        result.put("unchanged", unchanged);
+        result.put("changedCount", Integer.valueOf(changed.size()));
+        result.put("checkedCount", Integer.valueOf(names.size()));
+        result.put("anyChanged", Boolean.valueOf(!changed.isEmpty()));
+        return result;
     }
 
     private static List<String> normalizeClassNames(List<String> requested) {

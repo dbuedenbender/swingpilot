@@ -68,6 +68,29 @@ Every reload attempt writes a `reload` entry to the audit log with outcome `appl
 names and, when rejected, the error code. Enabling hot reload allows code from the configured folders to run
 inside the application JVM; see [SECURITY.md](../SECURITY.md) for the risk and keep it off outside development.
 
+### Changed class detection
+
+When hot reload is enabled, the agent records the class files loaded by the application in a background daemon
+thread at startup. The JDK bootstrap classes and SwingPilot's own classes are skipped. For classes loaded after
+startup, or when no recorded state exists, the original class file is read from the jar or class folder the
+class was loaded from.
+
+Rebuilt class files are compared with the recorded state by method, using a dependency-free class file reader
+that works on Java 7. Line numbers, local variable tables and other debug attributes are ignored, constant pool
+references are resolved to their symbolic names, and `ldc`/`ldc_w` widths are normalised, so a rebuild without
+code changes reports no changed class even when the constant pool order or line numbers differ. Each checked
+class is reported as:
+
+- `unchanged` – no method body or structure difference was found.
+- `methodBodyChanged` – one or more existing method bodies differ; the answer lists the changed method names
+  and descriptors.
+- `structureChanged` – fields or methods were added or removed, method or field modifiers or constants changed,
+  the class header changed, or a new lambda added its synthetic method; the answer lists the structural
+  differences and any method bodies that also changed.
+
+Each result also carries a readable `message` for the agent. Applied classes update the recorded state, so the
+same class is not reported as changed again until it is rebuilt.
+
 ## Spring context discovery
 
 Tested against Spring 3.2, 4.3, 5.3 and 6.2; see [Compatibility](compatibility.md#spring).
