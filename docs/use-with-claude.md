@@ -127,7 +127,8 @@ Good follow-ups:
 - `-Dswingpilot.deny=text=Exit,postButton` blocks matching components; describe production effects in
   `SwingPilotServer.setNotes(...)` or `-Dswingpilot.notes=...`.
 - Hot reload is off by default (`swingpilot.hotreload=false`), rejected in read-only mode, and only loads classes
-  from `swingpilot.hotreloadFolders`. `swing_hot_reload` applies changed method bodies in one step and rejects
+  from `swingpilot.hotreloadFolders`. `swing_hot_reload` applies changed method bodies in one step, rebuilds
+  affected screens with `mode=automatic` (or `never`/`all`) and rejects
   structural changes before anything is applied; keep it off outside development. See [SECURITY.md](../SECURITY.md).
 - `swingpilot.dangerous=false` and `SWINGPILOT_DANGEROUS=false` turn off closing windows and file tools outside
   the working directory (the default).

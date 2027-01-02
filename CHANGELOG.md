@@ -68,6 +68,15 @@
 
 ### New
 
+- Hot reload now rebuilds affected open screens so a layout change appears at once while other screens keep
+  their typed text and selection. `swing_hot_reload` and the `hotReload` operation accept `mode=automatic`
+  (default), `never` or `all` (also `rebuild=...`). Automatic mode checks whether a constructor, an init method
+  (`init`, `initComponents`, `initialize`, ...) or a method they call changed; listener callbacks, painting and
+  business logic leave screens alone. Affected screens are rebuilt through a constructor without parameters (a
+  window keeps its bounds, a panel is replaced in its parent) or through their init method; a screen without
+  either is reported as `unrebuildable` with a message saying it has to be opened again. Listeners registered
+  elsewhere may be registered twice when a screen is rebuilt. See
+  [Rebuilding affected screens](docs/configuration.md#rebuilding-affected-screens).
 - New `swing_hot_reload` tool (`hotReload` write operation, `POST /exec?op=hotReload&classes=...`) applies compiled
   classes from `swingpilot.hotreloadFolders` to the running application through `Instrumentation.redefineClasses`
   in one step. It compares each class with its recorded state, returns the changed classes and their changed

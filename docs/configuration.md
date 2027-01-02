@@ -122,6 +122,37 @@ The contract tests exercise the full path on Java 7, 8 and 21: a changed button 
 entered field values and the open window are kept, a structural change is rejected without changing the class,
 and a mixed batch with a valid method change and a structural change applies neither.
 
+### Rebuilding affected screens
+
+Redefining a class changes its code, but a screen that was already built keeps its old layout until it is
+created again. `swing_hot_reload` therefore rebuilds affected open screens after applying the changed classes.
+Choose the mode with `mode=automatic` (default), `mode=never` or `mode=all` (`rebuild=...` is accepted as an
+alias). An unknown mode is rejected with `400 INVALID_VALUE` before any class is changed.
+
+- `automatic` inspects the class files of open screens. A screen is affected when one of its constructors, one of
+  its init methods (`init`, `initComponents`, `initialize`, ...) or a method they call directly or indirectly
+  changed. Listener callbacks such as `actionPerformed`, painting (`paintComponent`) and other business logic are
+  not called from a constructor and leave the screen alone. Typed text and selections in unaffected screens stay
+  as they are. In a Spring application the screens opened through `swing_open_screen` and showing windows with a
+  custom window class are considered.
+- `all` rebuilds every open screen after the classes were applied, even when the change detection cannot see a
+  layout dependency (for example reflection or a method called only through an interface).
+- `never` only redefines classes and leaves all screens alone.
+
+An affected screen is rebuilt through a constructor without parameters: a new window keeps the old bounds and
+replaces the old window, and a new panel replaces the old panel in its parent container. When a screen has no
+constructor without parameters but has an init method, that init method is called on the existing screen instead.
+If neither is available, nothing is destroyed: the answer names the screen in `unrebuildable` (with details in
+`unrebuildableScreens`) and in `message`, and says that it has to be opened again (for example with
+`swing_open_screen`). The answer also carries `mode`, `rebuilt`, `unaffected`, `screens`, `rebuiltCount`,
+`unaffectedCount` and `unrebuildableCount`.
+
+Rebuilding a screen runs its initialisation code again. The rebuilt screen itself starts with fresh components
+(its old field values are gone), and listeners or resources registered elsewhere (on a shared model, a timer, a
+static registry, a parent container or a Spring bean) may be registered twice. Use `mode=never` or `mode=all`
+deliberately for such screens; if only a listener, painting or business logic changed, the default
+`automatic` mode does not rebuild them and the duplication cannot happen.
+
 ## Spring context discovery
 
 Tested against Spring 3.2, 4.3, 5.3 and 6.2; see [Compatibility](compatibility.md#spring).

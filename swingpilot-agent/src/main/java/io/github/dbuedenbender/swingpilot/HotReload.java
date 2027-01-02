@@ -181,18 +181,29 @@ final class HotReload {
      * changed classes and their changed methods; an error carries a clear reason and {@code applied=false}.
      */
     static Map<String, Object> applyChanges(List<String> requested) {
-        return applyChanges(requested, null);
+        return applyChanges(requested, null, (String) null);
     }
 
-    static synchronized Map<String, Object> applyChanges(List<String> requested, Redefiner redefiner) {
+    static Map<String, Object> applyChanges(List<String> requested, Redefiner redefiner) {
+        return applyChanges(requested, redefiner, (String) null);
+    }
+
+    static Map<String, Object> applyChanges(List<String> requested, Redefiner redefiner, ScreenRebuild.Mode mode) {
+        return applyChanges(requested, redefiner, mode == null ? null : mode.wire);
+    }
+
+    static synchronized Map<String, Object> applyChanges(List<String> requested, Redefiner redefiner,
+            String rebuildMode) {
         List<String> names = normalizeClassNames(requested);
         requireEnabled();
+        ScreenRebuild.Mode mode = ScreenRebuild.parseMode(rebuildMode);
         List<Map<String, Object>> changes = new ArrayList<Map<String, Object>>();
         List<String> changed = new ArrayList<String>();
         List<String> unchanged = new ArrayList<String>();
         List<String> structuralMessages = new ArrayList<String>();
         List<Map<String, Object>> changedMethods = new ArrayList<Map<String, Object>>();
         Map<String, byte[]> changedBytes = new LinkedHashMap<String, byte[]>();
+        List<ClassChanges.Diff> changedDiffs = new ArrayList<ClassChanges.Diff>();
         for (String name : names) {
             DenyList.checkClass(name, "Hot reload of class '" + name + "'");
             byte[] currentBytes = loadClassBytes(name);
@@ -220,6 +231,7 @@ final class HotReload {
             if (diff.changed()) {
                 changed.add(name);
                 changedBytes.put(name, currentBytes);
+                changedDiffs.add(diff);
                 for (ClassChanges.MethodChange method : diff.changedMethods) {
                     Map<String, Object> entry = new LinkedHashMap<String, Object>();
                     entry.put("className", name);
@@ -254,9 +266,16 @@ final class HotReload {
         result.put("anyChanged", Boolean.valueOf(!changed.isEmpty()));
         result.put("changedMethods", changedMethods);
         result.put("changes", changes);
+        result.put("mode", mode.wire);
         if (changed.isEmpty()) {
+            Map<String, Object> screens = ScreenRebuild.rebuild(changedDiffs, mode);
+            putScreenResult(result, screens);
             result.put("outcome", "unchanged");
-            result.put("message", "No changed classes; nothing was reloaded.");
+            String message = "No changed classes; nothing was reloaded.";
+            if (screens.get("message") != null && mode != ScreenRebuild.Mode.AUTOMATIC) {
+                message = message + " " + screens.get("message");
+            }
+            result.put("message", message);
             return result;
         }
         Redefiner apply = redefiner == null ? new InstrumentationRedefiner() : redefiner;
@@ -292,9 +311,22 @@ final class HotReload {
         for (Map.Entry<String, byte[]> entry : changedBytes.entrySet()) {
             ClassSnapshots.record(entry.getKey(), entry.getValue());
         }
+        Map<String, Object> screens = ScreenRebuild.rebuild(changedDiffs, mode);
+        putScreenResult(result, screens);
         result.put("outcome", "applied");
-        result.put("message", "Applied method body changes to " + changed.size() + " class(es): " + join(changed));
+        String message = "Applied method body changes to " + changed.size() + " class(es): " + join(changed);
+        Object screenMessage = screens.get("message");
+        if (screenMessage != null && !"No open screen was rebuilt.".equals(screenMessage)) {
+            message = message + " " + screenMessage;
+        }
+        result.put("message", message);
         return result;
+    }
+
+    private static void putScreenResult(Map<String, Object> result, Map<String, Object> screens) {
+        for (Map.Entry<String, Object> entry : screens.entrySet()) {
+            result.put(entry.getKey(), entry.getValue());
+        }
     }
 
     /** Splits a comma-separated class list; blank entries are ignored. */

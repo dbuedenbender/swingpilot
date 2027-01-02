@@ -309,7 +309,8 @@ final class Operations {
         write("hotReload", new Handler() {
             @Override
             public Map<String, Object> apply(Map<String, String> p) {
-                return HotReload.applyChanges(HotReload.parseClassList(p.get("classes")));
+                ScreenRebuild.Mode mode = ScreenRebuild.requestedMode(p);
+                return HotReload.applyChanges(HotReload.parseClassList(p.get("classes")), null, mode);
             }
         });
     }

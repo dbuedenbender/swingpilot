@@ -54,7 +54,13 @@ is rejected with `409 HOTRELOAD_REJECTED` before anything is applied, with `deta
 `details.executed=false`, `details.reason` and the structural differences. `details.executed=false` also applies
 when redefinition fails or the Java agent is missing, so repeating a rejected request is safe. Requires
 `swingpilot.hotreload=true`, is rejected in read-only mode with `READ_ONLY`, honours `class=` deny patterns and
-writes a `reload` audit entry. See [Applying changed classes](configuration.md#applying-changed-classes).
+writes a `reload` audit entry. The optional `mode` (or `rebuild`) parameter selects screen rebuilding:
+`automatic` (default) rebuilds only screens whose constructor, init method or code they call changed, `never`
+leaves all screens alone and `all` rebuilds every open screen. The answer reports `mode`, `rebuilt`,
+`unaffected`, `unrebuildable`, their details in `screens`/`rebuiltScreens`/`unrebuildableScreens` and a message
+that says when a screen cannot be rebuilt and has to be opened again. See
+[Applying changed classes](configuration.md#applying-changed-classes) and
+[Rebuilding affected screens](configuration.md#rebuilding-affected-screens).
 
 ## Actions
 

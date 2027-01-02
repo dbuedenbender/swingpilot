@@ -58,8 +58,28 @@ final class OpenScreen {
     private static final int MAX_SEARCH_COMPONENTS = 5000;
 
     /** Screens opened by the agent, keyed by class name or context and bean name. All access runs on the EDT. */
-    private static final Map<String, WeakReference<Component>> OPENED =
-            new LinkedHashMap<String, WeakReference<Component>>();
+    private static final Map<String, Tracked> OPENED = new LinkedHashMap<String, Tracked>();
+
+    /** One screen opened by the agent with the information needed to rebuild or report it. */
+    static final class Tracked {
+        final String key;
+        final String source;
+        final String bean;
+        final String className;
+        private final WeakReference<Component> reference;
+
+        Tracked(String key, String source, String bean, String className, Component component) {
+            this.key = key;
+            this.source = source;
+            this.bean = bean;
+            this.className = className;
+            this.reference = new WeakReference<Component>(component);
+        }
+
+        Component component() {
+            return reference.get();
+        }
+    }
 
     private OpenScreen() {
     }
@@ -455,7 +475,7 @@ final class OpenScreen {
             window.setVisible(true);
         }
         bringToFront(window);
-        track(key, component);
+        track(key, component, source, bean, className);
 
         Map<String, Object> result = new LinkedHashMap<String, Object>();
         result.put("status", "done");
@@ -510,11 +530,11 @@ final class OpenScreen {
     // ---------------------------------------------------------------- tracking and reflection helpers
 
     private static synchronized Component reusableTracked(String key) {
-        WeakReference<Component> reference = OPENED.get(key);
-        if (reference == null) {
+        Tracked tracked = OPENED.get(key);
+        if (tracked == null) {
             return null;
         }
-        Component component = reference.get();
+        Component component = tracked.component();
         if (component == null || !isReusable(component)) {
             OPENED.remove(key);
             return null;
@@ -533,13 +553,39 @@ final class OpenScreen {
         return false;
     }
 
-    private static synchronized void track(String key, Component component) {
-        for (Iterator<Map.Entry<String, WeakReference<Component>>> it = OPENED.entrySet().iterator(); it.hasNext();) {
-            if (it.next().getValue().get() == null) {
+    private static synchronized void track(String key, Component component, String source, String bean,
+            String className) {
+        for (Iterator<Map.Entry<String, Tracked>> it = OPENED.entrySet().iterator(); it.hasNext();) {
+            if (it.next().getValue().component() == null) {
                 it.remove();
             }
         }
-        OPENED.put(key, new WeakReference<Component>(component));
+        OPENED.put(key, new Tracked(key, source, bean, className, component));
+    }
+
+    /** Screens opened by the agent that are still open. All access runs on the EDT. */
+    static synchronized List<Tracked> trackedScreens() {
+        List<Tracked> screens = new ArrayList<Tracked>();
+        for (Iterator<Map.Entry<String, Tracked>> it = OPENED.entrySet().iterator(); it.hasNext();) {
+            Tracked tracked = it.next().getValue();
+            if (tracked.component() == null) {
+                it.remove();
+            } else if (isReusable(tracked.component())) {
+                screens.add(tracked);
+            }
+        }
+        return screens;
+    }
+
+    /** Replaces the tracked component after a screen was rebuilt under the same key. */
+    static synchronized void replaceTracked(Component oldComponent, Component newComponent) {
+        for (Map.Entry<String, Tracked> entry : OPENED.entrySet()) {
+            Tracked tracked = entry.getValue();
+            if (tracked.component() == oldComponent) {
+                entry.setValue(new Tracked(tracked.key, tracked.source, tracked.bean, tracked.className, newComponent));
+                return;
+            }
+        }
     }
 
     private static Object invoke(Object target, String method, Class<?>[] types, Object... args) {
