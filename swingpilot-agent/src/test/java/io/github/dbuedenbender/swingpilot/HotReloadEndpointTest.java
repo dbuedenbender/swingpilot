@@ -165,6 +165,32 @@ public class HotReloadEndpointTest {
     }
 
     @Test
+    public void screenRebuildModeValidatesAcceptsAliasesAndAppearsInTheAnswer() throws Exception {
+        Path folder = temp.newFolder("modes").toPath();
+        byte[] baseline = valueClass("example.Mode", 1);
+        writeClass(folder, "example.Mode", baseline);
+        ClassSnapshots.record("example.Mode", baseline);
+        start(folder, null, false);
+
+        RawHttp alias = RawHttp.post("/exec", "op=hotReload&classes=example.Mode&rebuild=never", CLIENT);
+        assertEquals(alias.body, 200, alias.status);
+        Map<?, ?> aliasBody = (Map<?, ?>) Json.parse(alias.body);
+        assertEquals("unchanged", aliasBody.get("outcome"));
+        assertEquals("never", aliasBody.get("mode"));
+        assertTrue(aliasBody.containsKey("rebuilt"));
+        assertTrue(aliasBody.containsKey("unrebuildable"));
+
+        RawHttp all = RawHttp.post("/exec", "op=hotReload&classes=example.Mode&mode=all", CLIENT);
+        assertEquals(all.body, 200, all.status);
+        assertEquals("all", ((Map<?, ?>) Json.parse(all.body)).get("mode"));
+
+        RawHttp invalid = RawHttp.post("/exec", "op=hotReload&classes=example.Mode&mode=sometimes", CLIENT);
+        assertEquals(400, invalid.status);
+        assertTrue(invalid.body, invalid.hasCode("INVALID_VALUE"));
+        assertTrue(invalid.body, invalid.body.contains("automatic, never or all"));
+    }
+
+    @Test
     public void unchangedClassesReportNoChangesAndAreAudited() throws Exception {
         Path folder = temp.newFolder("unchanged").toPath();
         Path audit = temp.newFile("unchanged-audit.jsonl").toPath();

@@ -47,7 +47,9 @@ application. It goes further than operating the UI: a class reloaded from a conf
 anything the application process can do, including file and network access, and its effect lasts until the JVM
 restarts. Enable `swingpilot.hotreload=true` only for development on a test application, point
 `swingpilot.hotreloadFolders` only at the build output folders you control, and keep the audit log enabled to
-record which classes were loaded or rejected. The `swing_hot_reload` tool applies only method body changes from
+record which classes were loaded or rejected. Hot reload can also rebuild affected open screens after applying
+method body changes; this runs their constructor or init method again, so listeners registered outside the screen
+may be registered twice. The `swing_hot_reload` tool applies only method body changes from
 the configured class folders and rejects structural changes before anything is applied. The switch is off by
 default, read-only mode rejects hot reload even when it is on, classes outside the configured folders (including
 symbolic links that resolve outside) are

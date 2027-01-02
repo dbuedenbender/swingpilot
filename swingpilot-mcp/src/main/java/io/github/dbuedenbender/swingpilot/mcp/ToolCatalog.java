@@ -504,10 +504,12 @@ final class ToolCatalog {
         hotReload.put("classes", Map.of("type", List.of("string", "array"),
                 "items", Map.of("type", "string"),
                 "description", "Class names in hotreloadFolders (array or comma separated)"));
+        hotReload.put("mode", Map.of("type", "string",
+                "description", "Screen rebuild mode: automatic (default), never or all"));
         t.add(tool("swing_hot_reload", Profile.STANDARD, Kind.WRITE, NOT_RECORDED,
                 (a, base) -> ToolHandlers.hotReload(a, base),
                 "Reload compiled classes from hotreloadFolders: applies changed method bodies in one step or rejects "
-                + "structural changes; needs hotreload=true.",
+                + "structural changes; mode automatic/never/all rebuilds affected screens; needs hotreload=true.",
                 hotReload, "classes"));
 
         t.add(tool("swing_batch", Profile.CORE, Kind.WRITE, NOT_RECORDED,
