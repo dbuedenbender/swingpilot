@@ -127,13 +127,13 @@ jobs:
           echo "Maven JVM: $(java -version 2>&1 | head -n 1)"
           sample="$RUNNER_TEMP/swingpilot-run-java-home"
           rm -rf "$sample"
-          cp -R swingpilot-maven-plugin/src/it/run-basic "$sample"
+          cp -R swingpilot-maven-plugin/src/it-toolchain "$sample"
           ./mvnw -B -f "$sample/pom.xml" -Dswingpilot.version="$PLUGIN_VERSION" \
             -Dswingpilot.javaHome="$JAVA7_HOME" swingpilot:run > "$sample/java-home.log"
           cat "$sample/java-home.log"
           grep -q '(parameter javaHome)' "$sample/java-home.log"
           grep -q 'Java version: .*1\.7' "$sample/java-home.log"
-          grep -q 'Started example.run.RunApp' "$sample/java-home.log"
+          grep -q 'Started example.toolchain.ToolchainApp' "$sample/java-home.log"
           grep -q '^java.version=1\.7' "$sample/target/run-marker.txt"
 
           toolchain="$RUNNER_TEMP/swingpilot-run-toolchain"
@@ -150,7 +150,7 @@ jobs:
           </toolchains>
           EOF
           ./mvnw -B -f "$toolchain/pom.xml" -Dswingpilot.version="$PLUGIN_VERSION" \
-            -t "$toolchain/toolchains.xml" swingpilot:run > "$toolchain/toolchain.log"
+            -Ptoolchain -t "$toolchain/toolchains.xml" swingpilot:run > "$toolchain/toolchain.log"
           cat "$toolchain/toolchain.log"
           grep -q '(Maven toolchain)' "$toolchain/toolchain.log"
           grep -q 'Java version: .*1\.7' "$toolchain/toolchain.log"

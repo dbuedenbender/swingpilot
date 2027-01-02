@@ -8,7 +8,7 @@
     <packaging>jar</packaging>
 
     <properties>
-        <maven.compiler.release>7</maven.compiler.release>
+        <maven.compiler.release>8</maven.compiler.release>
         <swingpilot.app.javaHome>${java.home}</swingpilot.app.javaHome>
     </properties>
 
