@@ -133,6 +133,24 @@ class ToolHandlersTest {
     }
 
     @Test
+    void getViewPassesFormatAndReturnsPlainText() throws Exception {
+        try (StubEndpoint stub = new StubEndpoint()) {
+            String text = "window \"Demo\" JFrame uid=c1\n  button saveButton text=\"Save\" uid=c2\n";
+            stub.node(200, text);
+            stub.node(200, "{\"count\":0}");
+            Map<String, Object> result = ToolCatalog.invoke("swing_get_view",
+                    Map.of("window", "0", "format", "text"), stub.base());
+            assertFalse(Boolean.TRUE.equals(result.get("isError")), Results.textOf(result));
+            assertEquals(text, Results.textOf(result));
+            assertEquals(List.of("/view?window=0&format=text"), stub.gets);
+
+            Map<String, Object> json = ToolCatalog.invoke("swing_get_view", Map.of("window", "0"), stub.base());
+            assertEquals("{\"count\":0}", Results.textOf(json));
+            assertEquals("/view?window=0", stub.gets.get(1));
+        }
+    }
+
+    @Test
     void springBeansToolSendsFilterLimitAndIncludeSpring() throws Exception {
         try (StubEndpoint stub = new StubEndpoint()) {
             stub.node(200, "{\"found\":true,\"beans\":[]}");

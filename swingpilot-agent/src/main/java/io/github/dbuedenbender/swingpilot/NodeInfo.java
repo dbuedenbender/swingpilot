@@ -269,7 +269,7 @@ final class NodeInfo {
         }
     }
 
-    private static List<String> menuItems(JMenu menu) {
+    static List<String> menuItems(JMenu menu) {
         List<String> items = new ArrayList<>();
         for (Component item : menu.getMenuComponents()) {
             if (item instanceof JMenu) {

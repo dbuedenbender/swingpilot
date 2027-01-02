@@ -29,6 +29,7 @@ import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import java.awt.GraphicsEnvironment;
 import java.io.File;
+import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
@@ -151,6 +152,17 @@ class ReplayMojoTest {
             return Boolean.TRUE.equals(processHandle.getMethod("isAlive").invoke(handle));
         } catch (Exception e) {
             throw new AssertionError(e);
+        }
+    }
+
+    /** Windows may keep a killed application's agent jar locked for a moment while the JVM exits. */
+    private static void deleteWhenUnlocked(Path file) throws InterruptedException {
+        for (int attempt = 0; attempt < 100 && Files.exists(file); attempt++) {
+            try {
+                Files.deleteIfExists(file);
+            } catch (IOException e) {
+                Thread.sleep(50L);
+            }
         }
     }
 
@@ -285,6 +297,7 @@ class ReplayMojoTest {
             assertFalse(processAlive(pid), "application " + pid + " is still running");
         } finally {
             restoreTokenDirValue(previousTokenDir);
+            deleteWhenUnlocked(temp.resolve("target/swingpilot/swingpilot-agent.jar"));
         }
     }
 

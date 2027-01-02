@@ -207,12 +207,14 @@ final class ToolCatalog {
         t.add(tool("swing_get_tree", Profile.STANDARD, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/tree", ToolHandlers.withSelector(a, "window", "full", "maxDepth", "limit"), base)),
                 "Component tree with type, name, text, value, bounds, ref; prefer swing_get_view.", tree));
+        Map<String, Object> viewProps = props("window", "string", "Window index or title:<text> (default: focused)",
+                "maxDepth", "integer", "Maximum depth (default 50)",
+                "limit", "integer", "Maximum components (default 200, max 500)");
+        viewProps.put("format", prop("string", "json/text"));
         t.add(tool("swing_get_view", Profile.CORE, Kind.READ, NOT_RECORDED,
-                (a, base) -> Results.text(EndpointClient.get("/view", ToolHandlers.pick(a, "window", "maxDepth", "limit"), base)),
-                "Compact flat list of showing components with ref, label, state, value; prefer to tree for large UIs.",
-                props("window", "string", "Window index or title:<text> (default: focused)",
-                        "maxDepth", "integer", "Maximum depth (default 50)",
-                        "limit", "integer", "Maximum components (default 200, max 500)")));
+                (a, base) -> Results.text(EndpointClient.get("/view",
+                        ToolHandlers.pick(a, "window", "maxDepth", "limit", "format"), base)),
+                "Compact component list; format=text = outline with data, uid.", viewProps));
         t.add(tool("swing_get_node", Profile.CORE, Kind.READ, NOT_RECORDED,
                 (a, base) -> Results.text(EndpointClient.get("/node", ToolHandlers.withSelector(a), base)),
                 "Current state of one component, including rows and columns of JTable, JList and JTree. If the selector "

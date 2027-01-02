@@ -98,6 +98,28 @@ public class EndpointUiTest {
     }
 
     @Test
+    public void textViewIsCompactPlainTextWithTheScreenData() throws Exception {
+        RawHttp r = RawHttp.get("/view?window=" + q("title:endpoint ui") + "&format=text");
+        assertEquals(r.toString(), 200, r.status);
+        assertFalse("plain text, not JSON", r.body.startsWith("{"));
+        assertTrue(r.body, r.body.startsWith("window \"Endpoint UI Test\" JFrame"));
+        assertTrue(r.body, r.body.contains("tabs tabs"));
+        assertTrue(r.body, r.body.contains("selected=\"Form\""));
+        assertTrue(r.body, r.body.contains("\"Form\" | \"Table\" | \"Lists\" | \"Tree\""));
+        assertTrue(r.body, r.body.contains("button saveButton text=\"Save\""));
+        assertTrue(r.body, r.body.contains("label=\"Password:\"") && r.body.contains("value=\"***\" redacted"));
+        assertTrue(r.body, r.body.contains("tooltip=\"Show help\""));
+        assertTrue(r.body, r.body.contains("title=\"Customer\""));
+        assertFalse("password leaked", r.body.contains("secret"));
+        assertFalse("hidden tabs are not in the view", r.body.contains("orders"));
+        assertTrue("compact: " + r.body.length(), r.body.length() < 1400);
+        RawHttp bad = RawHttp.get("/view?format=yaml");
+        assertEquals(400, bad.status);
+        assertTrue(bad.body, bad.hasCode("INVALID_VALUE"));
+        assertTrue("json stays the default", RawHttp.get("/view?window=" + q("title:endpoint ui")).body.startsWith("{"));
+    }
+
+    @Test
     public void nodeByRefRoundTrips() throws Exception {
         Map<?, ?> save = json("/node?selector=saveButton");
         assertEquals(true, save.get("visible"));
@@ -137,6 +159,7 @@ public class EndpointUiTest {
         assertTrue(RawHttp.get("/view?window=7").hasCode("WINDOW_NOT_FOUND"));
         assertTrue(RawHttp.get("/view?window=" + q("title:nope")).hasCode("WINDOW_NOT_FOUND"));
         assertTrue(RawHttp.get("/view?window=x").hasCode("BAD_REQUEST"));
+        assertTrue(RawHttp.get("/view?format=html").hasCode("INVALID_VALUE"));
         assertTrue(RawHttp.get("/tree?maxDepth=x").hasCode("INVALID_NUMBER"));
         assertTrue(RawHttp.get("/screenshot?x=NaN").hasCode("INVALID_NUMBER"));
         assertTrue(RawHttp.get("/screenshot?mode=camera").hasCode("INVALID_VALUE"));

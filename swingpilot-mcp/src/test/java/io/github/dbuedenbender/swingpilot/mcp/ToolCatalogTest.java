@@ -268,6 +268,15 @@ class ToolCatalogTest {
     }
 
     @Test
+    public void getViewOffersJsonAndCompactText() {
+        Map<?, ?> props = (Map<?, ?>) ((Map<?, ?>) definition("swing_get_view").get("inputSchema")).get("properties");
+        Map<?, ?> format = (Map<?, ?>) props.get("format");
+        assertNotNull(format);
+        assertTrue(String.valueOf(format.get("description")).contains("text"), String.valueOf(format));
+        assertTrue(String.valueOf(definition("swing_get_view").get("description")).contains("format=text"));
+    }
+
+    @Test
     public void dragDescribesTheFileListInput() {
         Map<?, ?> props = (Map<?, ?>) ((Map<?, ?>) definition("swing_drag").get("inputSchema")).get("properties");
         Map<?, ?> files = (Map<?, ?>) props.get("files");
